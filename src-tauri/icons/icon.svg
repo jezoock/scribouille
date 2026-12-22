@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A scribble that becomes a line of writing, in the light colors of the application (scss/_palette.scss). -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#fbf8f1" />
+  <rect x="76" y="76" width="872" height="872" rx="188" fill="none" stroke="#d3cab6" stroke-width="24" />
+  <path
+    d="M236 604 C 250 380 372 262 420 330 C 468 398 300 640 372 668 C 444 696 500 356 578 384 C 650 410 520 640 596 662 C 660 680 700 560 790 540"
+    fill="none"
+    stroke="#2f5d73"
+    stroke-width="60"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path d="M250 782 H 640" fill="none" stroke="#2b2721" stroke-width="36" stroke-linecap="round" />
+</svg>

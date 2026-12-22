@@ -1,0 +1,54 @@
+{
+  "name": "scribouille",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A distraction-free writing app (code name), built with Tauri, Stencil, dot-stash and k-meleon.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jezoock/scribouille.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "stencil build --dev --watch --serve",
+    "build": "stencil build --prod",
+    "clean": "node -e \"for (const dir of ['www', '.stencil']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "test": "vitest run --project unit --project node",
+    "test:watch": "vitest --project unit --project node",
+    "test:browser": "vitest run --project browser",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:css": "stylelint \"src/**/*.scss\" \"scss/**/*.scss\"",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,mts,scss,json,html,yml,yaml,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,mts,scss,json,html,yml,yaml,md}\""
+  },
+  "dependencies": {
+    "dot-stash": "https://github.com/jezoock/dot-stash/releases/download/v0.4.0/dot-stash-0.4.0.tgz",
+    "k-meleon": "https://github.com/jezoock/k-meleon/releases/download/v0.2.0/k-meleon-0.2.0.tgz"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stencil/core": "^4.45.2",
+    "@stencil/vitest": "1.16.1",
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/node": "22.20.5",
+    "@vitest/browser-playwright": "5.0.5",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "playwright": "1.64.1",
+    "prettier": "^3.9.10",
+    "sass": "^1.107.1",
+    "stylelint": "^17.16.0",
+    "stylelint-config-standard-scss": "^17.0.0",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.72.1",
+    "vite": "8.4.5",
+    "vitest": "5.0.5"
+  }
+}

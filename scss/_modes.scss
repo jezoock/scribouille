@@ -1,0 +1,46 @@
+// The light and the dark mode. Only the colors of the application change with the mode; those of dot-stash and k-meleon refer to
+// them, once. The system chooses the mode, until a class of the root element forces one: `km-theme-light` or `km-theme-dark`, the
+// classes of k-meleon. This file loads after the themes of the libraries: at the same specificity, its rules win.
+
+@use './palette';
+
+@mixin -mode($scheme, $colors) {
+  --sc-color-scheme: #{$scheme};
+
+  @each $role, $color in $colors {
+    --sc-color-#{$role}: #{$color};
+  }
+}
+
+:root {
+  @include -mode(light, palette.$light);
+
+  color-scheme: var(--sc-color-scheme);
+
+  @each $family, $shades in palette.$dot-stash {
+    @each $shade, $role in $shades {
+      // `'' +`: some of these keys are also color names (`gray`, `white`), which Sass would write as a color.
+      --ds-color-#{'' + $family}-#{'' + $shade}: var(--sc-color-#{$role});
+    }
+  }
+
+  --km-color-scheme: var(--sc-color-scheme);
+
+  @each $color, $role in palette.$k-meleon {
+    --km-color-#{$color}: var(--sc-color-#{$role});
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    @include -mode(dark, palette.$dark);
+  }
+}
+
+:root.km-theme-light {
+  @include -mode(light, palette.$light);
+}
+
+:root.km-theme-dark {
+  @include -mode(dark, palette.$dark);
+}

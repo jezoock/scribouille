@@ -1,0 +1,28 @@
+[package]
+name = "scribouille"
+version = "0.0.0"
+description = "A distraction-free writing app"
+authors = ["jezoock"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+# A name of its own: on Windows, the library and the binary of a package cannot share one.
+name = "scribouille_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
+# A small binary: optimised for size, in one unit, without symbols.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

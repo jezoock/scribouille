@@ -1,0 +1,10 @@
+// The engine of dot-stash with the tokens of the application. Loaded before the skins of dot-stash and k-meleon, which read them.
+
+@use './palette';
+
+// Fonts of the system: no file to load. The text is set in a book face, the interface in the font of the system.
+$font-family-writing: 'Iowan Old Style', 'Palatino Linotype', palatino, 'Book Antiqua', charter, georgia, 'Noto Serif', 'DejaVu Serif', serif;
+
+@forward 'pkg:dot-stash/scss/engine' with (
+  $colors: palette.dot-stash-colors()
+);
