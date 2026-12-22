@@ -1,5 +1,7 @@
 import { h, render } from '@stencil/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Backend } from '../../backend/backend';
+import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 import './sc-app';
 
@@ -24,8 +26,8 @@ beforeEach(() => {
   }));
 });
 
-const mount = async () => {
-  const { root, waitForChanges } = await render(<sc-app></sc-app>);
+const mount = async (backend: Backend = createSimulation()) => {
+  const { root, waitForChanges } = await render(<sc-app backend={backend}></sc-app>);
   const button = root.querySelector('ds-trigger') as HTMLElement;
   return { root, button, waitForChanges };
 };
@@ -57,6 +59,22 @@ describe('sc-app', () => {
     setSystemDark(true);
     await waitForChanges();
     expect(button.textContent).toBe(texts.themeToDark);
+  });
+
+  it('starts with the mode of the settings', async () => {
+    const backend = createSimulation();
+    await backend.settings.write({ theme: 'dark', provider: null });
+    const { button } = await mount(backend);
+    expect(button.textContent).toBe(texts.themeToLight);
+    expect(isForced('dark')).toBe(true);
+  });
+
+  it('follows the system when the settings cannot be read', async () => {
+    const backend = createSimulation();
+    backend.controls.failNext({ code: 'diskFailed', detail: 'boom' });
+    const { root } = await mount(backend);
+    expect(root.querySelector('km-editor')).not.toBeNull();
+    expect(isForced('light') || isForced('dark')).toBe(false);
   });
 
   it('forces one mode at a time', async () => {

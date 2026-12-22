@@ -95,6 +95,14 @@ describe('sc-app', () => {
     await expect.poll(colors).toEqual(light);
   });
 
+  it('has the simulation as its backend in a browser', async () => {
+    await mount();
+    const { backend } = find<HTMLScAppElement>('sc-app');
+    const [{ id }] = await backend!.projects.recent();
+    await backend!.projects.reopen(id);
+    expect((await backend!.documents.tree(id)).length).toBeGreaterThan(0);
+  });
+
   it('loads everything from its own origin', async () => {
     await mount();
     const origins = performance.getEntriesByType('resource').map(({ name }) => new URL(name).origin);
