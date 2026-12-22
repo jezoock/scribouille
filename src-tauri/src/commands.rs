@@ -1,0 +1,73 @@
+// Every command the page can call: the contract with the interface, described in docs/contracts.md.
+//
+// `domain::function as command_name(argument: Type; events: Type) -> Result;` is a command that runs `domain::function`, and
+// sends its `events`, if any, while it runs. `src/ipc.rs` makes the commands, `build.rs` their permissions, and `cargo test` their
+// types in TypeScript (`src/backend/generated.ts`). A new command also needs its permission in `capabilities/default.json`.
+//
+// Names of arguments are single words: they are the same in TypeScript.
+commands! {
+    /// Asks the user for a folder and opens it. Null when the user gives up. Writes nothing in the folder.
+    projects::open as project_open() -> Option<Project>;
+    /// Asks the user where to create a folder of this name (a path of one segment), creates it and opens it. Null when the user
+    /// gives up.
+    projects::create as project_create(name: EntryPath) -> Option<Project>;
+    /// The projects opened before, the last one first.
+    projects::recent as project_recent() -> Vec<Project>;
+    /// Opens one of the recent projects.
+    projects::reopen as project_reopen(project: ProjectId) -> Project;
+    /// Closes the project, which is then no longer the last one of the settings.
+    projects::close as project_close(project: ProjectId) -> ();
+
+    /// The folders and files of the project, in no particular order.
+    documents::tree as tree_read(project: ProjectId) -> Vec<Entry>;
+    /// Creates an empty folder. Its parent exists.
+    documents::create_folder as folder_create(project: ProjectId, path: EntryPath) -> ();
+    /// Renames or moves a document or a folder, and never replaces another one. The tags follow: see `ProjectTags`.
+    documents::rename as entry_move(project: ProjectId, from: EntryPath, to: EntryPath) -> ();
+    /// Sends a document or a folder to the trash of the system. Never deletes it for good.
+    documents::trash as entry_trash(project: ProjectId, path: EntryPath) -> ();
+    /// Reads a document.
+    documents::read as document_read(project: ProjectId, path: EntryPath) -> DocumentContent;
+    /// Writes a document that has not changed on the disk since the revision `base`: else, it is a `conflict` and nothing is
+    /// written. Gives the new revision.
+    documents::write as document_write(project: ProjectId, path: EntryPath, text: String, base: Revision) -> Revision;
+    /// Creates a document, and never replaces another one.
+    documents::create as document_create(project: ProjectId, path: EntryPath, text: String) -> Revision;
+
+    /// The tags of the project and the entries that have them.
+    tags::list as tag_list(project: ProjectId) -> ProjectTags;
+    /// Defines a tag, whose name no other tag has.
+    tags::create as tag_create(project: ProjectId, name: String, color: TagColor) -> Tag;
+    /// Changes the name and the color of a tag.
+    tags::update as tag_update(project: ProjectId, tag: Tag) -> ();
+    /// Deletes a tag, and takes it off every entry.
+    tags::delete as tag_delete(project: ProjectId, tag: TagId) -> ();
+    /// Replaces the tags of a document or of a folder.
+    tags::assign as tag_assign(project: ProjectId, path: EntryPath, tags: Vec<TagId>) -> ();
+
+    /// Every LLM the application knows, and whether it can run.
+    llm::providers as llm_providers() -> Vec<Provider>;
+    /// Starts a run, one at a time. The events may start before the command returns; the last one is not `output`.
+    llm::run as llm_run(request: RunRequest; events: RunEvent) -> RunId;
+    /// Stops a run, which ends with `cancelled`. Nothing happens when it has already ended.
+    llm::cancel as llm_cancel(run: RunId) -> ();
+
+    /// The state of the repository of the project, without a network request.
+    git::status as git_status(project: ProjectId) -> GitStatus;
+    /// Links the project to a repository of GitHub, after a native confirmation. False when the user refuses.
+    git::link as git_link(project: ProjectId, repository: Repository) -> bool;
+    /// Asks the user for a folder, clones a repository of GitHub in it and opens the project. Null when the user gives up.
+    git::clone as git_clone(repository: Repository; events: SyncProgress) -> Option<Project>;
+    /// Commits, pulls and pushes. Gives the state it ends with, conflicts included.
+    git::sync as git_sync(project: ProjectId; events: SyncProgress) -> GitStatus;
+    /// Ends the conflict of a document by keeping one of its two versions.
+    git::resolve as git_resolve(project: ProjectId, path: EntryPath, keep: ConflictSide) -> GitStatus;
+
+    /// The settings of the application.
+    settings::read as settings_read() -> Settings;
+    /// Replaces the settings the page may change.
+    settings::write as settings_write(preferences: Preferences) -> ();
+    /// Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
+    /// command. Null when the user gives up.
+    settings::choose_command as settings_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
+}

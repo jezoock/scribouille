@@ -1,0 +1,208 @@
+{
+  "project_open": [
+    {}
+  ],
+  "project_create": [
+    {
+      "name": "Roman"
+    }
+  ],
+  "project_recent": [
+    {}
+  ],
+  "project_reopen": [
+    {
+      "project": "p1"
+    }
+  ],
+  "project_close": [
+    {
+      "project": "p1"
+    }
+  ],
+  "tree_read": [
+    {
+      "project": "p1"
+    }
+  ],
+  "folder_create": [
+    {
+      "project": "p1",
+      "path": "Chapitres"
+    }
+  ],
+  "entry_move": [
+    {
+      "project": "p1",
+      "from": "Chapitres/01.md",
+      "to": "Chapitres/02.md"
+    }
+  ],
+  "entry_trash": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md"
+    }
+  ],
+  "document_read": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md"
+    }
+  ],
+  "document_write": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md",
+      "text": "Il était",
+      "base": "r1"
+    }
+  ],
+  "document_create": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md",
+      "text": ""
+    }
+  ],
+  "tag_list": [
+    {
+      "project": "p1"
+    }
+  ],
+  "tag_create": [
+    {
+      "project": "p1",
+      "name": "À relire",
+      "color": "orange"
+    }
+  ],
+  "tag_update": [
+    {
+      "project": "p1",
+      "tag": {
+        "id": "t1",
+        "name": "Fini",
+        "color": "green"
+      }
+    }
+  ],
+  "tag_delete": [
+    {
+      "project": "p1",
+      "tag": "t1"
+    }
+  ],
+  "tag_assign": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md",
+      "tags": [
+        "t1"
+      ]
+    }
+  ],
+  "llm_providers": [
+    {}
+  ],
+  "llm_run": [
+    {
+      "request": {
+        "provider": "claude",
+        "text": "Il était",
+        "type": "markdown",
+        "action": {
+          "kind": "clean"
+        }
+      },
+      "events": "__CHANNEL__:0"
+    },
+    {
+      "request": {
+        "provider": "claude",
+        "text": "Il était",
+        "type": "markdown",
+        "action": {
+          "kind": "improve"
+        }
+      },
+      "events": "__CHANNEL__:0"
+    },
+    {
+      "request": {
+        "provider": "claude",
+        "text": "Il était",
+        "type": "markdown",
+        "action": {
+          "kind": "modify",
+          "instruction": "Plus court"
+        }
+      },
+      "events": "__CHANNEL__:0"
+    }
+  ],
+  "llm_cancel": [
+    {
+      "run": "1"
+    }
+  ],
+  "git_status": [
+    {
+      "project": "p1"
+    }
+  ],
+  "git_link": [
+    {
+      "project": "p1",
+      "repository": "moi/roman"
+    }
+  ],
+  "git_clone": [
+    {
+      "repository": "moi/roman",
+      "events": "__CHANNEL__:0"
+    }
+  ],
+  "git_sync": [
+    {
+      "project": "p1",
+      "events": "__CHANNEL__:0"
+    }
+  ],
+  "git_resolve": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md",
+      "keep": "mine"
+    },
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md",
+      "keep": "theirs"
+    }
+  ],
+  "settings_read": [
+    {}
+  ],
+  "settings_write": [
+    {
+      "preferences": {
+        "theme": "dark",
+        "provider": "claude"
+      }
+    },
+    {
+      "preferences": {
+        "theme": "system",
+        "provider": null
+      }
+    }
+  ],
+  "settings_choose_command": [
+    {
+      "arguments": [
+        "--quiet"
+      ]
+    }
+  ]
+}

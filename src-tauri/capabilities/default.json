@@ -1,7 +1,40 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the page of the main window may call: nothing yet. Add the exact permission a feature needs, never a whole default set.",
-  "windows": ["main"],
-  "permissions": []
+  "description": "What the page of the main window may call: the commands of src/commands.rs, one by one, and listening to the events. Never a whole default set.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-project-open",
+    "allow-project-create",
+    "allow-project-recent",
+    "allow-project-reopen",
+    "allow-project-close",
+    "allow-tree-read",
+    "allow-folder-create",
+    "allow-entry-move",
+    "allow-entry-trash",
+    "allow-document-read",
+    "allow-document-write",
+    "allow-document-create",
+    "allow-tag-list",
+    "allow-tag-create",
+    "allow-tag-update",
+    "allow-tag-delete",
+    "allow-tag-assign",
+    "allow-llm-providers",
+    "allow-llm-run",
+    "allow-llm-cancel",
+    "allow-git-status",
+    "allow-git-link",
+    "allow-git-clone",
+    "allow-git-sync",
+    "allow-git-resolve",
+    "allow-settings-read",
+    "allow-settings-write",
+    "allow-settings-choose-command"
+  ]
 }
