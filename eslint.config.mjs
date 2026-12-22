@@ -1,0 +1,30 @@
+// @ts-check
+import eslint from '@eslint/js';
+import { defineConfig } from 'eslint/config';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  {
+    ignores: ['www/', '.stencil/', 'src/components.d.ts', 'src-tauri/'],
+  },
+  eslint.configs.recommended,
+  tseslint.configs.recommended,
+  {
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      globals: globals.browser,
+    },
+    rules: {
+      // `h` is the JSX factory: it must be imported even though the source never calls it.
+      '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^h$' }],
+    },
+  },
+  {
+    // The configuration files and the tests of the repository, run by Node.
+    files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+);

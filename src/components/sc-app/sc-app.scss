@@ -1,0 +1,21 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-app {
+  display: block;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding: ds.ds-spacing(5);
+}
+
+.sc-app__header {
+  display: flex;
+  gap: ds.ds-spacing(4);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: ds.ds-spacing(5);
+}
+
+.sc-app__name {
+  margin: 0;
+  font-size: ds.ds-token(font-size, 400);
+}

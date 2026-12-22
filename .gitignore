@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+www/
+.stencil/
+src/components.d.ts
+src-tauri/target/
+src-tauri/gen/
+
+# Local files
+.env
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

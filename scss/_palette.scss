@@ -1,0 +1,143 @@
+// The colors of the application, by role, in a light and a dark mode: the only place with color values. `_modes.scss` writes them
+// as `--sc-color-<role>`, and gives them to the tokens of dot-stash (`--ds-color-*`) and to the roles of k-meleon
+// (`--km-color-*`), so everything on the page follows one palette. `theme.spec.ts` checks their contrast.
+
+@use 'sass:map';
+
+$light: (
+  // The page, then the fills, from the closest to the page to the most visible.
+  surface: #fbf8f1,
+  surface-alt: #f4efe4,
+  surface-sunken: #efe9dc,
+  fill: #e6dfcf,
+  line: #d3cab6,
+  // The text, from the quietest to the strongest.
+  ink-muted: #655d4f,
+  ink-soft: #4a4439,
+  ink: #2b2721,
+  ink-strong: #15120e,
+  // The accent: a text or a border on the page, or a fill under a text of the color of the page.
+  accent-soft: #d9e5ea,
+  accent: #2f5d73,
+  accent-strong: #24485a,
+  accent-deep: #1b3745,
+  success: #2e6b3c,
+  warning: #855000,
+  error: #b3261e,
+  shadow: rgb(43 39 33 / 16%),
+  shadow-strong: rgb(21 18 14 / 60%),
+);
+$dark: (
+  surface: #1d1b18,
+  surface-alt: #252320,
+  surface-sunken: #2b2925,
+  fill: #36332e,
+  line: #4a463f,
+  ink-muted: #a89f90,
+  ink-soft: #c9c1b2,
+  ink: #e4ddcf,
+  ink-strong: #f6f1e6,
+  accent-soft: #2b3f49,
+  accent: #8fbdd1,
+  accent-strong: #aed2e1,
+  accent-deep: #cde4ed,
+  success: #8fca9a,
+  warning: #e3b26a,
+  error: #f2a097,
+  shadow: rgb(0 0 0 / 40%),
+  shadow-strong: rgb(0 0 0 / 70%),
+);
+
+// The role of each color of dot-stash. dot-stash has one mode: its grays go from the page (`white`) to the text (`black`), and
+// this order is kept in the dark mode, where `white` is dark.
+$dot-stash: (
+  primary: (
+    darker: accent-deep,
+    dark: accent-strong,
+    base: accent,
+    light: accent-soft,
+  ),
+  secondary: (
+    darker: ink-strong,
+    dark: ink,
+    base: ink-soft,
+    light: ink-muted,
+  ),
+  gray: (
+    white: surface,
+    lightest: surface-alt,
+    lighter: surface-sunken,
+    light: fill,
+    base: line,
+    dark: ink-muted,
+    darker: ink-soft,
+    darkest: ink,
+    black: ink-strong,
+  ),
+  status: (
+    success: success,
+    warning: warning,
+    error: error,
+    info: accent,
+    busy: ink-muted,
+    disabled: ink-muted,
+    discount: error,
+    new: accent,
+  ),
+  input: (
+    caret: accent,
+    unchecked: ink-muted,
+    checked: accent,
+    disabled: line,
+    track: line,
+    track-disabled: fill,
+    knob: ink-muted,
+    knob-checked: accent,
+    knob-disabled: line,
+  ),
+  shadow: (
+    base: shadow,
+    strong: shadow-strong,
+  ),
+  indicator: (
+    base: ink-muted,
+    active: accent,
+  ),
+);
+
+// The role of each color of k-meleon.
+$k-meleon: (
+  surface: surface,
+  surface-alt: surface-alt,
+  text: ink,
+  text-muted: ink-muted,
+  border: ink-muted,
+  separator: line,
+  hover: fill,
+  pressed: accent-soft,
+  pressed-border: accent,
+  accent: accent,
+  caret: accent,
+  link: accent,
+  code-background: surface-sunken,
+  selection-background: accent-soft,
+  selection-text: ink,
+  invalid: error,
+  readonly-background: surface-alt,
+  menu-background: surface,
+  shadow: shadow,
+);
+
+// The palette of dot-stash with the values of the light mode, to configure its engine: a few skins compute a color in Sass, which
+// needs a value and not a custom property.
+@function dot-stash-colors() {
+  $colors: ();
+
+  @each $family, $shades in $dot-stash {
+    @each $shade, $role in $shades {
+      $colors: map.set($colors, $family, $shade, map.get($light, $role));
+    }
+  }
+
+  @return $colors;
+}

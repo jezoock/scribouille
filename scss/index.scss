@@ -1,0 +1,8 @@
+// The stylesheet of the application (www/build/scribouille.css): the engine configured, the skins of the libraries, then the colors
+// and the rules of the application. The structure of a component is in its own stylesheet (src/components/).
+
+@use './tokens';
+@use 'pkg:dot-stash/scss/themes/default' as dot-stash;
+@use 'pkg:k-meleon/scss/themes/default' as k-meleon;
+@use './modes';
+@use './writing';
