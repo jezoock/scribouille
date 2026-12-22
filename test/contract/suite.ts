@@ -372,6 +372,8 @@ export const describeTags = (create: () => Harness) => {
         writeFile('.scribouille/project.json', content);
         expect(await refusal(backend.tags.list(id))).toBe(code);
         expect(await refusal(backend.tags.create(id, 'Fini', 'green'))).toBe(code);
+        expect(await refusal(backend.documents.move(id, 'a.md', 'b.md'))).toBe(code);
+        expect(await refusal(backend.documents.trash(id, 'a.md'))).toBe(code);
         expect(readFile('.scribouille/project.json')).toEqual(bytes(content));
         expect((await backend.documents.read(id, 'a.md')).text).toBe('a');
       }
