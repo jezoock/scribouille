@@ -22,7 +22,7 @@ Both libraries are Stencil **collections**: when a source file imports one of th
 - **Everything is local**: each component and each text type of the editor is a chunk in `www/build/`. Nothing to copy, no computed address, no request outside the application.
 - **The text types of k-meleon are registered**: Stencil also runs the global script of the collection, which pre-registers `markdown` and `screenplay` as lazy loaders.
 
-The build has a chunk for every component of dot-stash, used or not: about 200 kB on disk, never loaded by the page.
+The build has a chunk for every component of dot-stash, used or not: about 150 kB on disk, never loaded by the page.
 
 To update a library, install the address of its new release. The lockfile must be written with npm 11 (`npx npm@11 install …`): npm 10 fails on the optional peer dependencies of Vitest. `npm ci` works with both.
 
