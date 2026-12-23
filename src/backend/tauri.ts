@@ -65,4 +65,8 @@ export const createTauriBackend = (): Backend => ({
     write: preferences => run('settings_write', { preferences }),
     chooseCommand: args => call('settings_choose_command', { arguments: args }),
   },
+  window: {
+    onCloseRequest: listener => on('close-requested', () => listener()),
+    close: saved => run('window_close', { saved }),
+  },
 });

@@ -9,6 +9,7 @@ import { sampleFiles } from './sample';
 import { simulateSettings } from './settings';
 import { State, fail, type Folder, type RunScript } from './state';
 import { simulateTags } from './tags';
+import { simulateWindow } from './window';
 
 /** What the user, the system and other applications do, that a test decides. The paths are those of the open project. */
 export interface Controls {
@@ -21,6 +22,9 @@ export interface Controls {
   writeFile(path: string, content: Content): void;
   /** Another application removes a file or a folder. */
   removeEntry(path: string): void;
+  /** The user closes the window. */
+  requestClose(): void;
+  isWindowClosed(): boolean;
   /** The next command fails. */
   failNext(error: CommandError): void;
   /** What the next run of an LLM does. */
@@ -54,6 +58,7 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
     llm: simulateLlm(state),
     git: simulateGit(state),
     settings: simulateSettings(state),
+    window: simulateWindow(state),
     controls: {
       chooseFolder: (name, files) => void (state.nextFolder = state.addFolder(name, files)),
       cancelNextDialog: () => void (state.nextDialogCancelled = true),
@@ -66,6 +71,11 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
         opened().disk.remove(path);
         state.changed([path]);
       },
+      requestClose: () => {
+        state.window.closing = true;
+        state.window.listeners.forEach(listener => listener());
+      },
+      isWindowClosed: () => state.window.closed,
       failNext: error => void (state.nextError = error),
       scriptNextRun: script => void (state.nextRun = script),
       conflictNextSync: (paths, kind = 'bothChanged') => void (state.nextConflicts = paths.map(path => ({ path, kind }))),

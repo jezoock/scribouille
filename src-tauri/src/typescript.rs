@@ -78,7 +78,7 @@ mod tests {
     use crate::documents::{DocumentContent, DocumentType, Entry, Revision};
     use crate::error::Error;
     use crate::git::{Conflict, ConflictKind, GitLimit, GitStatus, SyncProgress, SyncStep};
-    use crate::ipc::{self, results, COMMANDS, PROJECT_CHANGED};
+    use crate::ipc::{self, results, CLOSE_REQUESTED, COMMANDS, PROJECT_CHANGED};
     use crate::llm::{Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
     use crate::projects::{Project, ProjectChange, ProjectId};
@@ -104,7 +104,7 @@ mod tests {
                  /** The type of a document, by extension in lower case. */\n\
                  export const documentTypes: Readonly<Record<string, DocumentType | undefined>> = {{\n{extensions}}};\n\n\
                  /** The events of the backend, by name. */\n\
-                 export interface Events {{\n  '{PROJECT_CHANGED}': {change};\n}}\n\n\
+                 export interface Events {{\n  '{PROJECT_CHANGED}': {change};\n  /** The user closes the window: save everything, then answer with `window_close`. */\n  '{CLOSE_REQUESTED}': null;\n}}\n\n\
                  /** The commands of the backend, by name. `events` is what a command sends while it runs. */\n\
                  export interface Commands {{\n{}}}\n",
                 declarations.join("\n"),
@@ -223,6 +223,7 @@ mod tests {
                 Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec![] }),
                 None
             ],
+            window_close: [()],
         }
         assert_eq!(lines.len(), COMMANDS.len(), "a command has no sample");
 
@@ -273,7 +274,7 @@ mod tests {
                  /** Events of the commands that send some. */\n\
                  export const commandEvents: {{ [Name in keyof Commands]?: Commands[Name]['events'][] }} = {{\n  \
                  llm_run: {},\n  git_clone: {},\n  git_sync: {},\n}};\n\n\
-                 export const events: {{ [Name in keyof Events]: Events[Name][] }} = {{\n  '{PROJECT_CHANGED}': {},\n}};\n\n\
+                 export const events: {{ [Name in keyof Events]: Events[Name][] }} = {{\n  '{PROJECT_CHANGED}': {},\n  '{CLOSE_REQUESTED}': [null],\n}};\n\n\
                  /** An error of each code. */\n\
                  export const errors: CommandError[] = [\n{}];\n",
                 lines.concat(),

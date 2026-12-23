@@ -45,6 +45,8 @@ export default defineVitestConfig({
           name: 'unit',
           include: ['src/**/*.spec.{ts,tsx}'],
           environment: 'stencil',
+          // The modules of the editor that protection.ts reads: they are written for a bundler.
+          server: { deps: { inline: [/k-meleon/] } },
           restoreMocks: true,
           unstubGlobals: true,
         },
@@ -64,6 +66,8 @@ export default defineVitestConfig({
           name: 'browser',
           include: ['src/**/*.browser.ts'],
           setupFiles: ['./test/setup/browser.ts'],
+          // A busy machine, as those of the CI, takes more than the second there is by default.
+          expect: { poll: { timeout: 4000 } },
           browser: {
             enabled: true,
             headless: true,

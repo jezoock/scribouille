@@ -55,14 +55,14 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 `sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project, the theme, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
 
-| Component      | What                                                      | Lives                                                  |
-| -------------- | --------------------------------------------------------- | ------------------------------------------------------ |
-| `sc-welcome`   | Without an open project: open, create, recent projects    | While no project is open                               |
-| `sc-documents` | Left panel: the documents. Placeholder, for T10           | As long as its project: a new one for each             |
-| `sc-editor`    | Middle: the text. A sample that is saved nowhere, for T11 | As long as its project: a new one for each             |
-| `sc-music`     | Right panel: the music. Placeholder, for T15              | As long as the application, also on the welcome screen |
-| `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter            | With the panels                                        |
-| `sc-theme`     | System, light or dark                                     | In the bar                                             |
+| Component      | What                                                   | Lives                                                  |
+| -------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| `sc-welcome`   | Without an open project: open, create, recent projects | While no project is open                               |
+| `sc-documents` | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
+| `sc-editor`    | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
+| `sc-music`     | Right panel: the music. Placeholder, for T15           | As long as the application, also on the welcome screen |
+| `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
+| `sc-theme`     | System, light or dark                                  | In the bar                                             |
 
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
 - **Panels**: their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
@@ -81,6 +81,7 @@ The types of the details are in `src/zones.ts`.
 | `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                           |
 | `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash |
 | the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                 |
+| the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                  |
 | `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                   |
 | `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
 | `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
@@ -91,11 +92,15 @@ The types of the details are in `src/zones.ts`.
 
 A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` and the components of the libraries it renders to `src/libraries.ts`. It does not change `sc-app`, `sc-splitter`, `sc-welcome`, `sc-theme`, `layout.ts`, the other zones, nor the names and details of the properties, methods and events above.
 
-- **T10** fills in `sc-documents`: the tree (`ds-tree`), from `backend.documents.tree` and `project-changed`. It emits `scOpenDocument` when the user opens a file, marks `current`, calls `save()` before `documents.move` or `documents.trash` and does nothing when it is false, and emits `scEntryMoved` after. The zone scrolls: its height is the one of the panel.
-- **T11** fills in `sc-editor`: the tabs and the editors, autosave and conflicts ("The life of a document" in contracts.md). `openDocument` shows a document in its tab; `save` writes all that is not saved and resolves to false, having said why, when it cannot; `entryMoved` follows the move or closes what is gone; `focusText` puts the keyboard in the text of the tab in front. It emits `scCurrentDocument` when this tab changes. The zone scrolls, and `km-toolbar` sticks to its top (`sc-editor.scss`); in the focus mode, tabs and toolbar are hidden. The sample text goes.
+- **T10** is done: `sc-documents` is the tree (`ds-tree`, one node selected at a time) with its menu, the question before the trash and the choice of a folder. It reads `backend.documents.tree` again after each of its changes and on `project-changed`, never shows what the disk does not have, and keeps the open folders of each project in `localStorage` (`sc-expanded:<id>`). The sibling order is the one of the names (folders first, `10` after `2`). For **T12**: the tree is made by the pure function `toNodes` (`sc-documents/nodes.ts`, keys are the paths), where the tags become badges and a filter or a sort by tag applies; the `sc-*` badges are only read aloud (a tag badge is another `type`, so it shows), and the menu of a node takes more `MenuGroup`s in `openNodeMenu` (`sc-documents.tsx`); `sc-menu` follows the WAI-ARIA menu pattern and knows nothing of documents.
+- **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
 - **T15** fills in `sc-music`: mPlay3r, with the theme of the application (decision D8). It is created once, at the first start, and never removed: nothing in it depends on the project. Its panel is between 240 and 480 px wide, and can be hidden at any time.
 
-**The window closing is not covered.** Closing a project asks the text to save; closing the window does not. The page would need either a permission of Tauri (`core:window:allow-destroy`, which the contract forbids today) or a command of the shell that asks the page to save before the window closes. T11 needs one of them, as an amendment of the contract.
+### Closing the window
+
+Rust holds the closing (`src-tauri/src/closing.rs`), and the page has no permission on the window: `close-requested` → `sc-app` saves as for the closing of a project → `window_close`. When a text is not saved, or when the page says nothing for 5 seconds, a native dialog lets the user choose. The rules are WIN-1 to WIN-3 in contracts.md.
+
+On macOS, the application has its own menu. The one of Tauri has a "Quit" that ends the process without closing the window first, and a "Close Window" on Cmd+W, which here closes a document. "Quitter" (Cmd+Q) closes the window as its button does. No event that can wait exists for the end of the session (on any system) nor for "Quit" in the Dock: the autosave, and the save when the window loses the focus, are what is left.
 
 ## Content security policy
 

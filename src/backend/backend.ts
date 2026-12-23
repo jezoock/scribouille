@@ -34,6 +34,7 @@ export interface Backend {
   readonly llm: Llm;
   readonly git: Git;
   readonly settings: AppSettings;
+  readonly window: AppWindow;
 }
 
 export interface Projects {
@@ -82,4 +83,11 @@ export interface AppSettings {
   read(): Promise<Settings>;
   write(preferences: Preferences): Promise<void>;
   chooseCommand(arguments_: string[]): Promise<CustomCommand | null>;
+}
+
+export interface AppWindow {
+  /** Calls the listener when the user closes the window: it saves everything, then calls `close`. Gives the function that stops it. */
+  onCloseRequest(listener: () => void): Promise<() => void>;
+  /** Answers a request to close: whether everything is saved. Else, the user chooses. */
+  close(saved: boolean): Promise<void>;
 }

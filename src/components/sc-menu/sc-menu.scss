@@ -1,0 +1,82 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+// Fixed to the window: no panel cuts it.
+sc-menu {
+  position: fixed;
+  z-index: 10;
+  display: block;
+  min-inline-size: 12rem;
+  max-inline-size: calc(100vw - 8px);
+  max-block-size: calc(100vh - 8px);
+  overflow-y: auto;
+  padding: ds.ds-spacing(1);
+  border: 1px solid var(--sc-color-line);
+  border-radius: ds.ds-radius(md);
+  background: var(--sc-color-surface);
+  box-shadow: 0 0.25rem 1rem var(--sc-color-shadow);
+}
+
+.sc-menu__separator {
+  margin-block: ds.ds-spacing(1);
+  border-block-start: 1px solid var(--sc-color-line);
+}
+
+.sc-menu__heading {
+  padding: ds.ds-spacing(1) ds.ds-spacing(3);
+  overflow: hidden;
+  max-inline-size: 18rem;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sc-menu__item {
+  display: flex;
+  gap: ds.ds-spacing(4);
+  align-items: baseline;
+  inline-size: 100%;
+  padding: ds.ds-spacing(1) ds.ds-spacing(3);
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  color: var(--sc-color-ink);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus {
+    background: var(--sc-color-surface-sunken);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  // The mark of the choice taken, in a column of its own.
+  &[role='menuitemradio']::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-end: calc(#{ds.ds-spacing(3)} * -1);
+    border-radius: 50%;
+  }
+
+  &[aria-checked='true']::before {
+    background: currentcolor;
+
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+}
+
+.sc-menu__hint {
+  margin-inline-start: auto;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}

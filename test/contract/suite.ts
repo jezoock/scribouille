@@ -18,6 +18,9 @@ export interface Harness {
   readFile(path: string): Uint8Array | undefined;
   writeFile(path: string, content: string | Uint8Array): void;
   removeEntry(path: string): void;
+  /** The user closes the window. */
+  requestClose(): void;
+  isWindowClosed(): boolean;
   /** Another computer has sent these files: the next synchronisation brings them. */
   receiveNextSync(files: Record<string, string>): void;
   /** Another computer has changed these documents of the open project too. */
@@ -602,6 +605,40 @@ export const describeSettings = (create: () => Harness) => {
   });
 };
 
+export const describeWindow = (create: () => Harness) => {
+  describe('window', () => {
+    it('WIN-1: asks the page before it closes, and closes once everything is saved', async () => {
+      const { backend, requestClose, isWindowClosed } = create();
+      const asked = vi.fn();
+      const stop = await backend.window.onCloseRequest(asked);
+      requestClose();
+      await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
+      expect(isWindowClosed()).toBe(false);
+      await backend.window.close(true);
+      await vi.waitFor(() => expect(isWindowClosed()).toBe(true));
+      stop();
+    });
+
+    it('WIN-2: lets the user go back to the text, or close, when something is not saved', async () => {
+      const { backend, requestClose, isWindowClosed, cancelNextDialog } = create();
+      requestClose();
+      cancelNextDialog();
+      await backend.window.close(false);
+      expect(isWindowClosed()).toBe(false);
+      requestClose();
+      await backend.window.close(false);
+      await vi.waitFor(() => expect(isWindowClosed()).toBe(true));
+    });
+
+    it('WIN-3: does nothing when the user is not closing the window', async () => {
+      const { backend, isWindowClosed } = create();
+      await backend.window.close(true);
+      await backend.window.close(false);
+      expect(isWindowClosed()).toBe(false);
+    });
+  });
+};
+
 export const describeBackend = (create: () => Harness) => {
   describeProjects(create);
   describeDocuments(create);
@@ -609,4 +646,5 @@ export const describeBackend = (create: () => Harness) => {
   describeLlm(create);
   describeGit(create);
   describeSettings(create);
+  describeWindow(create);
 };

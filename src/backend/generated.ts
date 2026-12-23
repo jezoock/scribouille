@@ -234,6 +234,8 @@ export const documentTypes: Readonly<Record<string, DocumentType | undefined>> =
 /** The events of the backend, by name. */
 export interface Events {
   'project-changed': ProjectChange;
+  /** The user closes the window: save everything, then answer with `window_close`. */
+  'close-requested': null;
 }
 
 /** The commands of the backend, by name. `events` is what a command sends while it runs. */
@@ -297,4 +299,7 @@ export interface Commands {
   /** Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
    * command. Null when the user gives up. */
   settings_choose_command: { arguments: { arguments: Array<string>; }; events: never; result: CustomCommand | null };
+  /** Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing
+   * happens when the user is not closing the window. */
+  window_close: { arguments: { saved: boolean; }; events: never; result: null };
 }
