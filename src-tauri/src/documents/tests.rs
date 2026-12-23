@@ -1,0 +1,649 @@
+use super::*;
+use crate::testing::{code, link, path, Computer, Opened};
+use std::thread;
+
+impl Opened {
+    fn read(&self, at: &str) -> Result<DocumentContent> {
+        read(self.app(), self.id(), path(at))
+    }
+
+    fn write(&self, at: &str, text: &str, base: &Revision) -> Result<Revision> {
+        write(self.app(), self.id(), path(at), text.into(), base.clone())
+    }
+
+    fn create(&self, at: &str, text: &str) -> Result<Revision> {
+        create(self.app(), self.id(), path(at), text.into())
+    }
+
+    fn create_folder(&self, at: &str) -> Result<()> {
+        create_folder(self.app(), self.id(), path(at))
+    }
+
+    fn rename(&self, from: &str, to: &str) -> Result<()> {
+        rename(self.app(), self.id(), path(from), path(to))
+    }
+
+    fn trash(&self, at: &str) -> Result<()> {
+        trash(self.app(), self.id(), path(at))
+    }
+
+    fn tree(&self) -> Vec<String> {
+        fn add(entries: Vec<Entry>, paths: &mut Vec<String>) {
+            for entry in entries {
+                match entry {
+                    Entry::Folder { path, children } => {
+                        paths.push(path.to_string());
+                        add(children, paths);
+                    }
+                    Entry::File { path, .. } => paths.push(path.to_string()),
+                }
+            }
+        }
+        let mut paths = Vec::new();
+        add(tree(self.app(), self.id()).expect("the tree"), &mut paths);
+        paths.sort();
+        paths
+    }
+}
+
+#[test]
+fn the_extension_gives_the_type_of_a_document() {
+    let document_type = |at: &str| DocumentType::of(&path(at));
+
+    assert_eq!(document_type("Chapitres/01.md"), Some(DocumentType::Markdown));
+    assert_eq!(document_type("notes.TXT"), Some(DocumentType::Plain));
+    assert_eq!(document_type("film.v2.fountain"), Some(DocumentType::Screenplay));
+    for path in ["image.png", "page.html", "sans-extension", "dossier.md/fichier"] {
+        assert_eq!(document_type(path), None, "{path}");
+    }
+}
+
+#[test]
+fn doc_2_the_tree_has_the_folders_and_the_files_with_their_type() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[
+            ("Chapitres/01.md", b""),
+            ("notes.TXT", b""),
+            ("carte.png", b""),
+            (".gitignore", b""),
+            (".git/config", b""),
+            (".scribouille/project.json", b"{ \"version\": 1 }"),
+        ],
+    );
+    fs::create_dir(project.folder.join("Vide")).expect("a folder");
+    if link(&project.folder.join("Chapitres"), &project.folder.join("Lien")) {
+        link(&project.folder.join("notes.TXT"), &project.folder.join("lien.md"));
+    }
+
+    let mut entries = tree(project.app(), project.id()).expect("the tree");
+    entries.sort_by_key(|entry| match entry {
+        Entry::Folder { path, .. } | Entry::File { path, .. } => path.to_string(),
+    });
+    let file = |at: &str, document_type| Entry::File {
+        path: path(at),
+        document_type,
+    };
+    assert_eq!(
+        entries,
+        [
+            Entry::Folder {
+                path: path("Chapitres"),
+                children: vec![file("Chapitres/01.md", Some(DocumentType::Markdown))]
+            },
+            Entry::Folder {
+                path: path("Vide"),
+                children: vec![]
+            },
+            file("carte.png", None),
+            file("notes.TXT", Some(DocumentType::Plain)),
+        ]
+    );
+}
+
+#[test]
+fn doc_2_a_name_that_is_not_unicode_or_not_allowed_is_left_out() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"")]);
+    #[cfg(unix)]
+    let strange: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(b"\xff.md".to_vec());
+    #[cfg(windows)]
+    let strange: std::ffi::OsString = std::os::windows::ffi::OsStringExt::from_wide(&[0xd800, 0x2e, 0x6d, 0x64]);
+    // The disks of macOS refuse it.
+    let exists = fs::write(project.folder.join(&strange), b"a").is_ok();
+    assert!(exists || cfg!(target_os = "macos"));
+    #[cfg(unix)]
+    fs::write(project.folder.join("a\\b.md"), b"a").expect("a file");
+
+    assert_eq!(project.tree(), ["notes.md"]);
+    assert_eq!(project.folder.join(strange).exists(), exists);
+}
+
+#[cfg(unix)]
+#[test]
+fn doc_2_what_is_not_a_file_is_left_out_and_never_read() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    let made = std::process::Command::new("mkfifo")
+        .arg(project.folder.join("tube.md"))
+        .status();
+    assert!(made.is_ok_and(|status| status.success()));
+
+    assert_eq!(project.tree(), [""; 0]);
+    assert_eq!(code(project.read("tube.md")), "notEditable");
+}
+
+#[cfg(unix)]
+#[test]
+fn doc_2_a_tree_deeper_than_any_project_is_cut() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    let mut folder = project.folder.clone();
+    folder.extend(std::iter::repeat_n("a", 300));
+    fs::create_dir_all(folder).expect("the folders");
+
+    assert_eq!(project.tree().len(), DEEPEST_FOLDER);
+}
+
+const CONTENTS: &[&str] = &[
+    "a\nb\n",
+    "\u{feff}a\r\nb\r\n",
+    "a\nb",
+    "a\r\nb",
+    "a\nb\n\n\n",
+    "a\r\nb\nc\r\n",
+    "a\r\nb\nc\n",
+    "a\rb\r\r\nc",
+    "\r\n",
+    "\n",
+    "",
+    "\u{feff}",
+    "\u{feff}\u{feff}a",
+    "été 👩‍💻\u{2028}\n",
+];
+
+#[test]
+fn doc_3_the_text_that_was_read_is_written_without_changing_a_byte() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    for content in CONTENTS {
+        project.write_file("notes.md", content.as_bytes());
+        let DocumentContent { text, revision, .. } = project.read("notes.md").expect("a document");
+        assert_eq!(
+            text,
+            content
+                .strip_prefix('\u{feff}')
+                .unwrap_or(content)
+                .replace("\r\n", "\n"),
+            "{content:?}"
+        );
+        assert_eq!(project.write("notes.md", &text, &revision), Ok(revision), "{content:?}");
+        assert_eq!(project.read_file("notes.md"), content.as_bytes(), "{content:?}");
+    }
+}
+
+#[test]
+fn doc_4_a_document_keeps_its_format_when_its_text_changes() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    for (content, texts, expected) in [
+        ("\u{feff}a\r\n", &["a\nb\n"][..], "\u{feff}a\r\nb\r\n"),
+        ("\u{feff}a\r\n", &["c"], "\u{feff}c\r\n"),
+        // Even when a save comes while the document is empty.
+        ("\u{feff}a\r\n", &["", "d\ne"], "\u{feff}d\r\ne\r\n"),
+        ("a\nb", &["c\n\n"], "c"),
+        ("a\nb", &["", "d\n"], "d"),
+        ("a\nb", &["\n"], ""),
+        ("a\r\nb\r\nc\n", &["d\ne\n"], "d\r\ne\r\n"),
+        ("a\r\nb\n", &["d\ne\n"], "d\ne\n"),
+        ("a\nb\n\n\n", &["c\n\n\n"], "c\n\n\n"),
+        ("", &["a"], "a\n"),
+        ("\u{feff}", &["a"], "\u{feff}a\n"),
+        ("a", &["b\r\nc"], "b\nc"),
+    ] {
+        project.write_file("notes.md", content.as_bytes());
+        let mut revision = project.read("notes.md").expect("a document").revision;
+        for text in texts {
+            revision = project
+                .write("notes.md", text, &revision)
+                .expect("the document is written");
+        }
+        let written = String::from_utf8(project.read_file("notes.md")).expect("UTF-8");
+        assert_eq!(written, expected, "{content:?} {texts:?}");
+    }
+}
+
+#[test]
+fn doc_5_a_document_that_changed_on_the_disk_is_not_written() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n")]);
+    let base = project.read("notes.md").expect("a document").revision;
+
+    for content in [&b"b\n"[..], b"\xe9", b"a\r\n", b""] {
+        project.write_file("notes.md", content);
+        assert_eq!(code(project.write("notes.md", "c\n", &base)), "conflict");
+        assert_eq!(project.read_file("notes.md"), content);
+    }
+    let theirs = project.read("notes.md").expect("a document").revision;
+    project
+        .write("notes.md", "c\n", &theirs)
+        .expect("the document is written");
+    assert_eq!(project.read_file("notes.md"), b"c\n");
+
+    fs::remove_file(project.folder.join("notes.md")).expect("removed");
+    assert_eq!(code(project.write("notes.md", "c\n", &base)), "notFound");
+    assert_eq!(project.all_files(), [""; 0]);
+}
+
+#[test]
+fn doc_5_only_one_of_the_writes_that_start_from_a_revision_succeeds() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n")]);
+    for _ in 0..10 {
+        let base = project.read("notes.md").expect("a document").revision;
+        let results: Vec<_> = thread::scope(|scope| {
+            let write = |number: usize| {
+                let (project, base) = (&project, &base);
+                scope.spawn(move || {
+                    let text = format!("{number} {}\n", uuid::Uuid::new_v4());
+                    (project.write("notes.md", &text, base), text)
+                })
+            };
+            let threads: Vec<_> = (0..8).map(write).collect();
+            threads
+                .into_iter()
+                .map(|thread| thread.join().expect("no panic"))
+                .collect()
+        });
+        let written: Vec<_> = results.iter().filter(|(result, _)| result.is_ok()).collect();
+        assert_eq!(written.len(), 1, "{results:?}");
+        assert_eq!(project.read_file("notes.md"), written[0].1.as_bytes());
+        assert_eq!(results.iter().filter(|(result, _)| result.is_err()).count(), 7);
+    }
+    assert_eq!(project.all_files(), ["notes.md"]);
+}
+
+#[test]
+fn doc_5_a_revision_that_the_backend_did_not_give_writes_nothing() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n"), ("latin1.md", b"\xe9")]);
+    for (base, expected) in [("", "invalidArgument"), (":n", "conflict"), ("é:bwn", "conflict")] {
+        assert_eq!(
+            code(project.write("notes.md", "b\n", &Revision(base.into()))),
+            expected,
+            "{base}"
+        );
+    }
+    let forged = Revision::new(&hash(b"\xe9"), Format::NEW);
+    assert_eq!(code(project.write("latin1.md", "b\n", &forged)), "notUtf8");
+    assert_eq!(project.read_file("notes.md"), b"a\n");
+    assert_eq!(project.read_file("latin1.md"), b"\xe9");
+}
+
+#[test]
+fn doc_6_the_same_bytes_have_the_same_revision() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n")]);
+    let base = project.read("notes.md").expect("a document").revision;
+
+    let written = project
+        .write("notes.md", "b\n", &base)
+        .expect("the document is written");
+    assert_ne!(written, base);
+    assert_eq!(project.read("notes.md").expect("a document").revision, written);
+    assert_eq!(project.write("notes.md", "a\n", &written), Ok(base.clone()));
+
+    project.rename("notes.md", "idées.md").expect("moved");
+    project.write("idées.md", "c\n", &base).expect("the revision follows");
+}
+
+#[test]
+fn doc_7_what_is_not_utf_8_or_has_no_type_is_refused() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[
+            ("latin1.md", b"L\xe9a"),
+            ("utf16.txt", b"\xff\xfea\0"),
+            ("carte.png", b""),
+            ("Notes.md/a.md", b""),
+        ],
+    );
+    assert_eq!(code(project.read("latin1.md")), "notUtf8");
+    assert_eq!(code(project.read("utf16.txt")), "notUtf8");
+    for path in ["carte.png", "Notes.md"] {
+        assert_eq!(code(project.read(path)), "notEditable", "{path}");
+        assert_eq!(
+            code(project.write(path, "", &Revision(":".into()))),
+            "notEditable",
+            "{path}"
+        );
+    }
+    assert_eq!(code(project.create("plan.png", "")), "notEditable");
+    assert_eq!(code(project.read("absent.md")), "notFound");
+    assert_eq!(code(project.read("latin1.md/a.md")), "notFound");
+}
+
+#[test]
+fn doc_8_a_creation_replaces_nothing_and_needs_its_folder() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a")]);
+
+    project.create_folder("Chapitres").expect("created");
+    let revision = project.create("Chapitres/01.md", "un\ndeux").expect("created");
+    assert_eq!(project.read_file("Chapitres/01.md"), b"un\ndeux\n");
+    assert_eq!(project.read("Chapitres/01.md").expect("a document").revision, revision);
+    project.create("vide.md", "").expect("created");
+    assert_eq!(project.read_file("vide.md"), b"");
+
+    assert_eq!(code(project.create("notes.md", "")), "alreadyExists");
+    assert_eq!(code(project.create_folder("notes.md")), "alreadyExists");
+    assert_eq!(code(project.create_folder("Chapitres")), "alreadyExists");
+    assert_eq!(code(project.create("Absent/01.md", "")), "notFound");
+    assert_eq!(code(project.create_folder("notes.md/Notes")), "notFound");
+    assert_eq!(
+        project.all_files(),
+        ["Chapitres", "Chapitres/01.md", "notes.md", "vide.md"]
+    );
+    assert_eq!(project.read_file("notes.md"), b"a");
+}
+
+#[test]
+fn doc_8_one_of_the_creations_of_a_document_succeeds() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    let created = thread::scope(|scope| {
+        let threads: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| project.create("notes.md", "a").is_ok()))
+            .collect();
+        threads
+            .into_iter()
+            .map(|thread| thread.join().expect("no panic"))
+            .filter(|ok| *ok)
+            .count()
+    });
+    assert_eq!(created, 1);
+    assert_eq!(project.all_files(), ["notes.md"]);
+}
+
+#[test]
+fn doc_8_a_name_too_long_for_the_disk_is_refused_and_a_long_one_can_be_saved() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    let name = |length: usize| format!("{}.md", "a".repeat(length - 3));
+
+    let revision = project.create(&name(255), "a\n").expect("created");
+    project.write(&name(255), "b\n", &revision).expect("written");
+    assert_eq!(project.read_file(&name(255)), b"b\n");
+    assert!(["invalidPath", "notFound"].contains(&code(project.create(&name(256), "a")).as_str()));
+    assert!(["invalidPath", "notFound"].contains(&code(project.rename(&name(255), &name(256))).as_str()));
+    assert_eq!(project.all_files(), [name(255)]);
+}
+
+#[test]
+fn doc_8_a_path_longer_than_the_old_limit_of_windows_works() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[]);
+    let mut at = String::new();
+    for _ in 0..4 {
+        at.push_str(&"d".repeat(100));
+        project.create_folder(&at).expect("created");
+        at.push('/');
+    }
+    let revision = project.create(&format!("{at}a.md"), "a\n").expect("created");
+    project.write(&format!("{at}a.md"), "b\n", &revision).expect("written");
+    project
+        .rename(&format!("{at}a.md"), &format!("{at}b.md"))
+        .expect("moved");
+    assert_eq!(project.read(&format!("{at}b.md")).expect("a document").text, "b\n");
+    assert_eq!(project.tree().len(), 5);
+}
+
+#[test]
+fn doc_9_a_move_takes_all_an_entry_holds_and_replaces_nothing() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[
+            ("Notes/a.md", b"a"),
+            ("Notes/b/c.md", b"c"),
+            ("Archives/x.md", b"x"),
+            ("a.md", b"racine"),
+        ],
+    );
+    fs::create_dir(project.folder.join("Vide")).expect("a folder");
+
+    assert_eq!(code(project.rename("Notes/a.md", "a.md")), "alreadyExists");
+    assert_eq!(code(project.rename("Notes", "Archives")), "alreadyExists");
+    assert_eq!(code(project.rename("Notes", "Vide")), "alreadyExists");
+    assert_eq!(code(project.rename("a.md", "Vide")), "alreadyExists");
+    assert_eq!(code(project.rename("Notes", "Notes/b/Notes")), "invalidPath");
+    assert_eq!(code(project.rename("a.md", "a.md/b.md")), "invalidPath");
+    assert_eq!(code(project.rename("absent.md", "b.md")), "notFound");
+    assert_eq!(code(project.rename("a.md", "Absent/a.md")), "notFound");
+    project.rename("a.md", "a.md").expect("nothing to do");
+    assert_eq!(project.read_file("a.md"), b"racine");
+    assert_eq!(project.read_file("Notes/b/c.md"), b"c");
+
+    project.rename("Notes", "Archives/Notes").expect("moved");
+    project.rename("Vide", "Plein").expect("moved");
+    assert_eq!(project.read_file("Archives/Notes/b/c.md"), b"c");
+    assert!(!project.folder.join("Notes").exists());
+}
+
+#[test]
+fn doc_9_a_move_can_change_the_case_or_the_accents_of_a_name() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[("a.md", b"a"), ("Notes/b.md", b"b"), ("\u{e9}t\u{e9}.md", b"c")],
+    );
+
+    project.rename("a.md", "A.md").expect("moved");
+    project.rename("Notes", "notes").expect("moved");
+    // The same name for macOS, another one elsewhere.
+    project
+        .rename("\u{e9}t\u{e9}.md", "e\u{301}te\u{301}.md")
+        .expect("moved");
+    assert_eq!(
+        project.all_files(),
+        ["A.md", "e\u{301}te\u{301}.md", "notes", "notes/b.md"]
+    );
+    assert_eq!(project.read_file("notes/b.md"), b"b");
+    assert_eq!(code(project.rename("notes", "notes/c")), "invalidPath");
+}
+
+#[test]
+fn doc_9_another_entry_is_never_replaced_by_a_name_in_another_case() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("a.md", b"a"), ("b.md", b"b")]);
+    let ignores_case = project.folder.join("A.md").exists();
+    if ignores_case {
+        assert_eq!(code(project.rename("b.md", "A.md")), "alreadyExists");
+        assert_eq!(code(project.create("A.md", "")), "alreadyExists");
+        assert_eq!(code(project.create_folder("A.MD")), "alreadyExists");
+    } else {
+        // Two links to the same file are still two entries.
+        fs::hard_link(project.folder.join("a.md"), project.folder.join("A.md")).expect("a link");
+        assert_eq!(code(project.rename("a.md", "A.md")), "alreadyExists");
+    }
+    assert_eq!(project.read_file("a.md"), b"a");
+    assert_eq!(project.read_file("b.md"), b"b");
+}
+
+#[test]
+fn doc_10_an_entry_goes_to_the_trash_with_what_it_holds() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Notes/a.md", b"a"), ("Notes 2/a.md", b"a")]);
+    project.trash("Notes").expect("in the trash");
+    assert_eq!(project.all_files(), ["Notes 2", "Notes 2/a.md"]);
+    assert_eq!(code(project.trash("Notes")), "notFound");
+
+    computer.remove_trash();
+    assert_eq!(code(project.trash("Notes 2")), "trashUnavailable");
+    assert_eq!(project.all_files(), ["Notes 2", "Notes 2/a.md"]);
+}
+
+#[test]
+fn a_link_is_followed_inside_the_project_only() {
+    let computer = Computer::new();
+    let outside = computer.folder(
+        "Ailleurs",
+        &[("secret.md", b"secret"), ("Dossier/secret.md", b"secret")],
+    );
+    let project = computer.open(
+        "Roman",
+        &[
+            ("a.md", b"a\n"),
+            ("Notes/b.md", b"b\n"),
+            (".git/c.md", b"c"),
+            (".env.md", b"d"),
+        ],
+    );
+    let at = |name: &str| project.folder.join(name);
+    if !link(&outside.join("secret.md"), &at("dehors.md")) {
+        return;
+    }
+    link(&outside, &at("Dehors"));
+    link(&at(".git"), &at("Git"));
+    link(&at(".env.md"), &at("env.md"));
+    link(&at("Notes"), &at("Raccourci"));
+    link(&at("a.md"), &at("lien.md"));
+    link(&at("absent.md"), &at("perdu.md"));
+
+    let base = Revision::new(&hash(b"secret"), Format::NEW);
+    for path in [
+        "dehors.md",
+        "Dehors/secret.md",
+        "Dehors/Dossier/secret.md",
+        "Git/c.md",
+        "env.md",
+    ] {
+        assert_eq!(code(project.read(path)), "outsideProject", "{path}");
+        assert_eq!(code(project.write(path, "b", &base)), "outsideProject", "{path}");
+    }
+    for folder in ["Dehors", "Git"] {
+        let inside = |name: &str| format!("{folder}/{name}");
+        assert_eq!(code(project.create(&inside("d.md"), "")), "outsideProject");
+        assert_eq!(code(project.create_folder(&inside("d"))), "outsideProject");
+        assert_eq!(code(project.rename("a.md", &inside("a.md"))), "outsideProject");
+    }
+    assert_eq!(code(project.rename("Dehors/secret.md", "secret.md")), "outsideProject");
+    assert_eq!(code(project.trash("Dehors/secret.md")), "outsideProject");
+    assert_eq!(code(project.trash("Git/c.md")), "outsideProject");
+
+    // Inside the project, the file it points to is written, and the link stays.
+    for (path, file) in [("lien.md", "a.md"), ("Raccourci/b.md", "Notes/b.md")] {
+        let base = project.read(path).expect(path).revision;
+        project.write(path, "écrit\n", &base).expect(path);
+        assert_eq!(project.read_file(file), "écrit\n".as_bytes());
+    }
+    assert!(at("lien.md").symlink_metadata().expect("a link").is_symlink());
+    assert_eq!(code(project.rename("Notes", "Raccourci/Notes")), "invalidPath");
+    assert_eq!(code(project.read("perdu.md")), "notFound");
+    assert_eq!(code(project.create("perdu.md", "")), "alreadyExists");
+
+    // A move and a trash take the link itself.
+    project.rename("dehors.md", "Notes/dehors.md").expect("moved");
+    project.trash("Notes/dehors.md").expect("in the trash");
+    project.trash("Dehors").expect("in the trash");
+    project.trash("perdu.md").expect("in the trash");
+    assert_eq!(fs::read(outside.join("secret.md")).expect("still there"), b"secret");
+    assert!(outside.join("Dossier/secret.md").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_junction_and_a_short_name_do_not_reach_a_hidden_folder() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[(".github/a.md", b"a")]);
+    let made = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J", "Jonction", ".github"])
+        .current_dir(project.folder.to_str().expect("Unicode").trim_start_matches(r"\\?\"))
+        .status();
+    assert!(made.is_ok_and(|status| status.success()));
+    assert_eq!(code(project.read("Jonction/a.md")), "outsideProject");
+    assert_eq!(project.tree(), [""; 0]);
+
+    // Not every disk has short names.
+    if project.folder.join("GITHUB~1").exists() {
+        assert_eq!(code(project.read("GITHUB~1/a.md")), "outsideProject");
+        assert_eq!(code(project.create("GITHUB~1/b.md", "")), "outsideProject");
+        assert_eq!(code(project.rename("GITHUB~1", "github")), "outsideProject");
+        assert_eq!(code(project.trash("GITHUB~1")), "outsideProject");
+    } else {
+        eprintln!("not tested: this disk has no short names");
+    }
+}
+
+#[test]
+fn a_read_only_document_is_left_as_it_is() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n")]);
+    let base = project.read("notes.md").expect("a document").revision;
+    let file = project.folder.join("notes.md");
+    let writable = fs::metadata(&file).expect("the file").permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&file, read_only).expect("read-only");
+
+    assert_eq!(code(project.write("notes.md", "b\n", &base)), "accessDenied");
+    assert_eq!(project.read_file("notes.md"), b"a\n");
+    assert_eq!(project.all_files(), ["notes.md"]);
+    fs::set_permissions(&file, writable).expect("writable");
+    project.write("notes.md", "b\n", &base).expect("written");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_document_that_another_program_holds_is_written_once_it_is_free() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n")]);
+    let base = project.read("notes.md").expect("a document").revision;
+    let hold = |share: u32| {
+        let mut options = fs::OpenOptions::new();
+        options
+            .read(true)
+            .share_mode(share)
+            .open(project.folder.join("notes.md"))
+            .expect("held")
+    };
+
+    // Alone, or with those who read it only.
+    for share in [0, 1] {
+        let held = hold(share);
+        assert_eq!(code(project.write("notes.md", "b\n", &base)), "accessDenied");
+        assert_eq!(code(project.rename("notes.md", "b.md")), "accessDenied");
+        drop(held);
+        assert_eq!(project.read_file("notes.md"), b"a\n");
+        assert_eq!(project.all_files(), ["notes.md"]);
+    }
+    let held = hold(0);
+    thread::scope(|scope| {
+        scope.spawn(move || {
+            thread::sleep(std::time::Duration::from_millis(200));
+            drop(held);
+        });
+        project.write("notes.md", "b\n", &base).expect("written");
+    });
+    assert_eq!(project.read_file("notes.md"), b"b\n");
+}
+
+#[test]
+fn the_commands_say_that_the_folder_of_the_project_is_missing() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("notes.md", b"a\n")]);
+    let base = project.read("notes.md").expect("a document").revision;
+    fs::rename(&project.folder, computer.projects().join("Ailleurs")).expect("moved");
+
+    assert_eq!(code(tree(project.app(), project.id())), "projectMissing");
+    assert_eq!(code(project.read("notes.md")), "projectMissing");
+    assert_eq!(code(project.write("notes.md", "b\n", &base)), "projectMissing");
+    assert_eq!(code(project.create("a.md", "")), "projectMissing");
+    assert_eq!(code(project.create_folder("a")), "projectMissing");
+    assert_eq!(code(project.trash("notes.md")), "projectMissing");
+    assert!(!project.folder.exists());
+}

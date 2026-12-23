@@ -1,5 +1,6 @@
 //! The desktop shell of Scribouille: what the page can call is in `commands.rs`, and `docs/contracts.md` describes it.
 
+pub mod disk;
 pub mod documents;
 pub mod error;
 pub mod git;
@@ -11,7 +12,10 @@ pub mod projects;
 pub mod settings;
 pub mod tags;
 #[cfg(test)]
+mod testing;
+#[cfg(test)]
 mod typescript;
+pub mod watch;
 
 /// The configuration (`tauri.conf.json`), the capabilities and the page (`www/`), embedded at build time.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {

@@ -27,6 +27,16 @@ impl EntryPath {
     pub fn name(&self) -> &str {
         self.segments().next_back().unwrap_or_default()
     }
+
+    /// The folder that holds it. None: the project itself.
+    pub fn parent(&self) -> Option<Self> {
+        self.0.rsplit_once('/').map(|(parent, _)| Self(parent.into()))
+    }
+
+    /// The path below a folder: `01.md` in `Chapitres` for `Chapitres/01.md`.
+    pub fn below(&self, folder: &Self) -> Option<&str> {
+        self.0.strip_prefix(folder.as_str())?.strip_prefix('/')
+    }
 }
 
 /// The text is not a path the application may use.
