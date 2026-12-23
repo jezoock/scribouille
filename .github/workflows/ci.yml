@@ -56,9 +56,10 @@ jobs:
       - name: Browser tests
         run: npm run test:browser
 
-  rust:
-    # Links, names and locks of files are not the same on the three systems, nor is the code that handles them.
-    name: Rust (${{ matrix.os }})
+  desktop:
+    # The whole shell on the three systems, in one job for each: links, names and locks of files are not the same, nor is the code
+    # that handles them.
+    name: Desktop (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -109,41 +110,6 @@ jobs:
       # `--show-output`: a test says what this computer did not let it check.
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --features tauri/custom-protocol -- --show-output
-
-  desktop:
-    name: Desktop (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install the system libraries of Tauri
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev build-essential
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache the Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Compile the application
         run: npm run desktop:build -- --no-bundle
