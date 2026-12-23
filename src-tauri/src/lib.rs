@@ -7,7 +7,10 @@ pub mod error;
 pub mod git;
 pub mod ipc;
 pub mod llm;
+pub mod machine;
+pub mod page;
 pub mod path;
+pub mod process;
 pub mod project_file;
 pub mod projects;
 pub mod settings;
@@ -36,6 +39,7 @@ pub fn run() {
         .setup(|app| {
             projects::setup(app.handle())?;
             llm::setup(app.handle())?;
+            git::setup(app.handle())?;
             closing::setup(app.handle())?;
             Ok(())
         })

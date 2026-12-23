@@ -42,11 +42,18 @@ impl Drop for TemporaryFolder {
 struct Person {
     folders: Arc<Mutex<VecDeque<Option<PathBuf>>>>,
     has_no_trash: Arc<AtomicBool>,
+    refuses: Arc<AtomicBool>,
+    questions: Arc<Mutex<Vec<String>>>,
 }
 
 impl Native for Person {
     fn choose_folder(&self, _title: &str) -> Option<PathBuf> {
         lock(&self.folders).pop_front().expect("the test chooses a folder")
+    }
+
+    fn confirm(&self, _title: &str, question: &str, _action: &str) -> bool {
+        lock(&self.questions).push(question.into());
+        !self.refuses.swap(false, Ordering::Relaxed)
     }
 
     fn trash(&self, path: &Path) -> bool {
@@ -103,6 +110,16 @@ impl Computer {
     /// The user chooses this folder in the next dialog, or gives up.
     pub fn choose(&self, folder: Option<&Path>) {
         lock(&self.person.folders).push_back(folder.map(Path::to_path_buf));
+    }
+
+    /// The user gives up at the next question.
+    pub fn refuse(&self) {
+        self.person.refuses.store(true, Ordering::Relaxed);
+    }
+
+    /// The questions that the user got since the last call.
+    pub fn questions(&self) -> Vec<String> {
+        std::mem::take(&mut *lock(&self.person.questions))
     }
 
     pub fn remove_trash(&self) {
@@ -172,6 +189,12 @@ pub struct Opened {
 }
 
 impl Opened {
+    /// A project that was opened in another way than `Computer::open`.
+    pub fn new(computer: &Computer, project: Project, folder: PathBuf) -> Self {
+        let app = computer.app().clone();
+        Self { app, project, folder }
+    }
+
     pub fn app(&self) -> &AppHandle<MockRuntime> {
         &self.app
     }

@@ -19,6 +19,8 @@ describe('the simulation', () => {
       removeEntry: controls.removeEntry,
       requestClose: controls.requestClose,
       isWindowClosed: controls.isWindowClosed,
+      receiveNextSync: controls.receiveNextSync,
+      conflictNextSync: controls.conflictNextSync,
       scriptNextRun: end => controls.scriptNextRun(end === 'done' ? {} : end === 'never' ? { endless: true } : { error: end }),
     };
   });
@@ -32,18 +34,12 @@ describe('the simulation', () => {
     expect((await tags.list(id)).tags.map(({ name }) => name)).toEqual(['À relire', 'Brouillon', 'Fini']);
   });
 
-  it('fails the next command, or ends the next synchronisation with a conflict, when a test asks for it', async () => {
-    const { projects, documents, git, controls } = createSimulation();
+  it('fails the next command when a test asks for it', async () => {
+    const { projects, documents, controls } = createSimulation();
     const { id } = (await projects.open())!;
     controls.failNext({ code: 'diskFailed', detail: 'full' });
     await expect(documents.tree(id)).rejects.toMatchObject({ details: { code: 'diskFailed' } });
     await documents.tree(id);
-
-    const path = 'Notes/Personnages.md';
-    await git.link(id, 'moi/roman');
-    controls.conflictNextSync([path]);
-    expect(await git.sync(id, () => {})).toMatchObject({ conflicts: [path] });
-    expect(await git.resolve(id, path, 'mine')).toMatchObject({ conflicts: [] });
   });
 });
 

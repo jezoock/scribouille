@@ -12,11 +12,11 @@ use std::time::Duration;
 use tempfile::TempDir;
 
 use super::answer::{self, Decoder};
-use super::detect::Machine;
 use super::events::{Reader, INCOMPLETE};
-use super::process::{self, End, Program, Stop};
 use super::{failure, ollama, prompt, Action, ProviderId, RunEvent, RunRequest};
 use crate::error::Error;
+use crate::machine::Machine;
+use crate::process::{self, End, Pipe, Program, Stop};
 
 /// Gemini cuts a longer input without a word, and no model reads as much.
 const INPUT_LIMIT: usize = 8_000_000;
@@ -141,6 +141,7 @@ impl Job {
             variables,
             folder: folder.into(),
             input,
+            is_tool: false,
         }
     }
 
@@ -151,7 +152,11 @@ impl Job {
         idle: Duration,
         read: &mut dyn FnMut(&[u8]) -> ControlFlow<()>,
     ) -> Result<(Option<std::process::ExitStatus>, String), Failure> {
-        match process::run(program, &self.stop, idle, read) {
+        let read = &mut |pipe, bytes: &[u8]| match pipe {
+            Pipe::Output => read(bytes),
+            Pipe::Errors => ControlFlow::Continue(()),
+        };
+        match process::run(program, &|| self.stop.is_requested(), idle, read) {
             Ok((End::Exited(status), errors)) => Ok((status, errors)),
             Ok((End::Stopped, _)) => Err(Failure::Stopped),
             Ok((End::TimedOut, _)) => Err(Failure::TimedOut),

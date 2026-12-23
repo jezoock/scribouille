@@ -1,9 +1,9 @@
-//! Where the programs are.
+//! Where the programs are: those of the LLMs, and git.
 //!
 //! An application started from the Finder, the Dock or a menu does not have the `PATH` of the terminal, where these programs are
 //! installed. Asking the shell of the user for it would run their configuration: slow, and free to ask a question or to open
 //! something. So the application only looks for files, in the folders of its own `PATH`, then in those where the installers of
-//! these programs, and of Node.js, put them.
+//! these programs, of Node.js and of Git put them.
 
 use std::env;
 use std::ffi::OsString;
@@ -33,7 +33,12 @@ impl Machine {
 
     /// The program of this name, as an absolute path.
     pub fn find(&self, name: &str) -> Option<PathBuf> {
-        self.folders.iter().find_map(|folder| {
+        self.find_all(name).next()
+    }
+
+    /// Every program of this name, the one to use first.
+    pub fn find_all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = PathBuf> + 'a {
+        self.folders.iter().filter_map(move |folder| {
             // npm installs a program for Windows as `name.cmd`, next to a `name` for the other shells.
             let names = if cfg!(windows) {
                 vec![format!("{name}.exe"), format!("{name}.cmd")]
@@ -83,6 +88,8 @@ fn known_folders() -> Vec<PathBuf> {
     add("NVM_SYMLINK", "");
     add("ProgramFiles", "nodejs");
     add("ProgramFiles", "Ollama");
+    add("ProgramFiles", r"Git\cmd");
+    add("LOCALAPPDATA", r"Programs\Git\cmd");
     folders
 }
 

@@ -34,10 +34,10 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T05 | mPlay3r     | Mode intégré facultatif, code Rust utilisable depuis une autre app, paquet npm ; après l'audit en cours             | –             |          |
 | T08 | scribouille | Projets, fichiers et réglages enregistrés : écriture sûre, corbeille, surveillance du disque                        | T02           | terminée |
 | T09 | scribouille | Interface à trois zones, panneaux repliables, mode focus, clair et sombre                                           | T02           | terminée |
-| T10 | scribouille | Arborescence des dossiers et des documents                                                                          | T03, T08, T09 |          |
-| T11 | scribouille | Onglets et `<km-editor>`, sauvegarde automatique, conflits, protection des documents que k-meleon ne représente pas | T08, T09      |          |
+| T10 | scribouille | Arborescence des dossiers et des documents                                                                          | T03, T08, T09 | terminée |
+| T11 | scribouille | Onglets et `<km-editor>`, sauvegarde automatique, conflits, protection des documents que k-meleon ne représente pas | T08, T09      | terminée |
 | T12 | scribouille | Tags : ajout, filtre et tri dans l'arborescence                                                                     | T10           |          |
-| T13 | scribouille | Moteur Git : clone, commit, pull, push, conflits                                                                    | T08           |          |
+| T13 | scribouille | Moteur Git : clone, commit, pull, push, conflits                                                                    | T08           | terminée |
 | T14 | scribouille | Interface GitHub : lier un dépôt, synchroniser                                                                      | T13           |          |
 | T15 | scribouille | mPlay3r dans le panneau de droite, avec le thème de l'app                                                           | T05, T09      |          |
 | T16 | scribouille | Lancement des CLI LLM : flux, annulation, isolation                                                                 | T02           | terminée |
