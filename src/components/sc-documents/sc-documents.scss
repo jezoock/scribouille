@@ -1,7 +1,8 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
 sc-documents {
-  display: block;
+  display: flex;
+  flex-direction: column;
 
   // A click beside the nodes is still one in the panel.
   min-block-size: 100%;
@@ -16,6 +17,12 @@ sc-documents {
   align-items: center;
   padding: ds.ds-spacing(2) ds.ds-spacing(2) ds.ds-spacing(1) ds.ds-spacing(3);
   background: var(--sc-color-surface-alt);
+
+  // Room for the title in the narrowest panel.
+  .sc-icon-button {
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
 
   .sc-icon-button[aria-disabled='true'] {
     background: transparent;
@@ -35,9 +42,11 @@ sc-documents {
   text-overflow: ellipsis;
 }
 
-// Always there, so that what appears in it is told.
 .sc-documents__note {
-  margin: 0;
+  position: sticky;
+  inset-block-end: 0;
+  margin: auto 0 0;
+  background: var(--sc-color-surface-alt);
   padding: ds.ds-spacing(2) ds.ds-spacing(3);
   color: var(--sc-color-ink-muted);
   font-size: ds.ds-token(font-size, 100);
@@ -148,6 +157,7 @@ sc-documents {
   border-radius: ds.ds-radius(sm);
   cursor: pointer;
   overflow-wrap: anywhere;
+  accent-color: var(--sc-color-accent);
 
   &:hover {
     background: var(--sc-color-surface-sunken);

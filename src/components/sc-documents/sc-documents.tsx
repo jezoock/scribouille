@@ -303,12 +303,18 @@ export class ScDocuments {
     }
   }
 
+  /** A tooltip left under the pointer would cover what opens, and take its first Escape. */
+  private hideTooltips() {
+    this.host.querySelectorAll('.sc-documents__header ds-tooltip').forEach(tooltip => tooltip.dispatchEvent(new CustomEvent('request_tooltipHide_event')));
+  }
+
   // Creating.
 
   private async startDraft(kind: NewKind, folder: string) {
     // One creation at a time: the last one is still under way.
     if (this.draft?.name !== undefined) return;
     this.note = '';
+    this.hideTooltips();
     this.origin = document.activeElement as HTMLElement | null;
     this.expand(ancestorsOf(draftKey(folder)));
     this.draft = { folder, kind };
@@ -427,6 +433,7 @@ export class ScDocuments {
   // Menus.
 
   private openMenu(menu: Omit<OpenMenu, 'id'>) {
+    this.hideTooltips();
     this.menu = { ...menu, id: ++this.menus };
   }
 
@@ -689,10 +696,11 @@ export class ScDocuments {
     return (
       <Host onContextMenu={this.onContextMenu}>
         {this.renderHeader()}
+        {this.renderTree()}
+        {/* After the tree, so that no row moves under the pointer. Always there, so that what appears in it is told. */}
         <p class="sc-documents__note" aria-live="polite">
           {this.note}
         </p>
-        {this.renderTree()}
         {menu && (
           <sc-menu
             key={String(menu.id)}
