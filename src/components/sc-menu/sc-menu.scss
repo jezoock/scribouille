@@ -65,7 +65,7 @@ sc-menu {
     border-radius: 50%;
   }
 
-  &[aria-checked='true']::before {
+  &[role='menuitemradio'][aria-checked='true']::before {
     background: currentcolor;
 
     @media (forced-colors: active) {
@@ -73,6 +73,52 @@ sc-menu {
       background: CanvasText;
     }
   }
+}
+
+// A box to check, with its tick.
+.sc-menu__item[role='menuitemcheckbox'] {
+  align-items: center;
+
+  &::before {
+    content: '';
+    box-sizing: border-box;
+    flex: none;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    margin-inline-end: calc(#{ds.ds-spacing(2)} * -1);
+    border: 1px solid var(--sc-color-ink-muted);
+    border-radius: 2px;
+  }
+
+  &[aria-checked='true'] {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: calc(#{ds.ds-spacing(3)} + 0.3rem);
+      inset-block-start: calc(50% - 0.35rem);
+      inline-size: 0.25rem;
+      block-size: 0.55rem;
+      border: solid var(--sc-color-ink);
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+    }
+  }
+}
+
+.sc-menu__mark {
+  flex: none;
+  align-self: center;
+  margin-inline-end: calc(#{ds.ds-spacing(2)} * -1);
+  border: 0.3125rem solid var(--sc-menu-mark);
+  border-radius: 50%;
+}
+
+.sc-menu__label {
+  overflow: hidden;
+  max-inline-size: 16rem;
+  text-overflow: ellipsis;
 }
 
 .sc-menu__hint {

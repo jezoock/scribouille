@@ -24,6 +24,13 @@ $light: (
   success: #2e6b3c,
   warning: #855000,
   error: #b3261e,
+  // The marks of the tags, one per `TagColor`: on the page and its fills, always with the name of the tag.
+  tag-gray: #6f685c,
+  tag-red: #b04038,
+  tag-orange: #a35c00,
+  tag-green: #3a7648,
+  tag-blue: #3367a8,
+  tag-purple: #7a4f9e,
   shadow: rgb(43 39 33 / 16%),
   shadow-strong: rgb(21 18 14 / 60%),
 );
@@ -44,6 +51,12 @@ $dark: (
   success: #8fca9a,
   warning: #e3b26a,
   error: #f2a097,
+  tag-gray: #a8a195,
+  tag-red: #ea8a7f,
+  tag-orange: #e0a352,
+  tag-green: #84c08f,
+  tag-blue: #84ade6,
+  tag-purple: #bd9be0,
   shadow: rgb(0 0 0 / 40%),
   shadow-strong: rgb(0 0 0 / 70%),
 );

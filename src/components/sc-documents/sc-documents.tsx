@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, State, Watch, forceUpdate, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import { BackendError, toBackendError } from '../../backend/errors';
-import type { Entry, EntryPath, Project, ProjectChange } from '../../backend/generated';
+import type { Entry, EntryPath, Project, ProjectChange, ProjectTags, Tag, TagId } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
@@ -9,7 +9,7 @@ import { IconButton } from '../icon-button';
 import { isMac } from '../sc-app/shortcuts';
 import type { MenuGroup, MenuItem } from '../sc-menu/sc-menu';
 import { Dialog } from './dialog';
-import { loadExpanded, saveExpanded } from './expanded';
+import { loadExpanded, loadSortByTag, saveExpanded, saveSortByTag } from './expanded';
 import {
   ancestorsOf,
   countFiles,
@@ -28,11 +28,14 @@ import {
   type NewKind,
   type TreeNode,
 } from './nodes';
+import { TagDialogs, type TagDialog } from './tag-dialogs';
+import { compareTags, defaultColor, filterEntries, hasOneOf, sameName, tagsByPath, type Filtered } from './tags';
 
 interface OpenMenu {
   id: number;
   label: string;
-  groups: MenuGroup[];
+  /** What it offers, as things are now: the menus of the tags stay open while they change. */
+  groups: () => MenuGroup[];
   x: number;
   y: number;
   /** The node it is about. Without one, it creates. */
@@ -67,6 +70,14 @@ export class ScDocuments {
   private tree?: HTMLDsTreeElement;
   private dialog?: HTMLDialogElement;
   private index = new Map<EntryPath, Entry>();
+  private byPath = new Map<EntryPath, Tag[]>();
+  /** What the filter leaves, when one is on. */
+  private filtered?: Filtered;
+  /** The folders the filter opened: each one once, so that the user can close it. */
+  private forced = new Set<EntryPath>();
+  /** The code of the error of the tags that was said. */
+  private tagsFailure?: string;
+  private shownDialog?: Question | TagDialog;
   /** What `ds-tree` shows, and what it was made from: it reads new items each time they are given. */
   private nodes: TreeNode[] = [];
   private nodesFrom: unknown[] = [];
@@ -106,6 +117,16 @@ export class ScDocuments {
   @State() question?: Question;
   /** The folder chosen in the question of a move: '' for the project. */
   @State() destination = '';
+  /** Undefined while they cannot be read: the tree then does without them. */
+  @State() tags?: ProjectTags;
+  /** The tags to show: the entries that have one of them. None: no filter. Not kept between two starts. */
+  @State() filter: TagId[] = [];
+  /** What the user made or changed since the filter was set: shown, so that it does not vanish. */
+  @State() kept: EntryPath[] = [];
+  /** The folders open while the filter is on. Those of the user come back with the whole tree. */
+  @State() filterExpanded: string[] = [];
+  @State() byTag = false;
+  @State() tagDialog?: TagDialog;
 
   @Event() scOpenDocument!: EventEmitter<OpenDocumentDetail>;
   @Event() scEntryMoved!: EventEmitter<EntryMovedDetail>;
@@ -113,6 +134,7 @@ export class ScDocuments {
 
   componentWillLoad() {
     this.expanded = loadExpanded(this.project.id);
+    this.byTag = loadSortByTag(this.project.id);
     // Listening starts before the first read, so that no change is lost in between.
     this.backend.projects
       .onChange(this.onProjectChange)
@@ -127,20 +149,22 @@ export class ScDocuments {
   }
 
   componentWillRender() {
-    const from = [this.entries, this.current, this.draft];
+    const from = [this.entries, this.current, this.draft, this.tags, this.filter, this.kept, this.byTag];
     if (from.some((value, at) => value !== this.nodesFrom[at])) {
       this.nodesFrom = from;
-      this.nodes = toNodes(this.entries ?? [], { current: this.current, draft: this.draft });
+      this.nodes = toNodes(this.entries ?? [], { current: this.current, draft: this.draft, tags: this.byPath, byTag: this.byTag, shown: this.filtered?.shown });
     }
     if (this.selection[0] !== this.selected) this.selection = this.selected === undefined ? [] : [this.selected];
   }
 
   componentDidRender() {
     const { dialog } = this;
-    if (dialog && !dialog.open) {
-      dialog.showModal?.();
-      // The answer that changes nothing has the keyboard first; a move starts at its choice.
-      this.focusWhenReady(dialog.querySelector<HTMLElement>('input:checked, [data-answer="cancel"]'));
+    const asked = this.question ?? this.tagDialog;
+    if (dialog && asked && asked !== this.shownDialog) {
+      this.shownDialog = asked;
+      if (!dialog.open) dialog.showModal?.();
+      // A name is typed, a move starts at its choice; else the answer that changes nothing has the keyboard first.
+      this.focusWhenReady(dialog.querySelector<HTMLElement>('[data-initial]') ?? dialog.querySelector<HTMLElement>('input:checked, [data-answer="cancel"]'));
     }
     this.afterRender.splice(0).forEach(resolve => resolve());
   }
@@ -148,7 +172,8 @@ export class ScDocuments {
   /** Another zone created an entry: the backend does not tell what the application does. */
   @Method()
   async readAgain() {
-    await this.refresh();
+    const known = this.index;
+    await this.refresh(() => this.keep([...this.index.keys()].filter(path => !known.has(path))));
   }
 
   @Watch('current')
@@ -176,7 +201,9 @@ export class ScDocuments {
   @Listen('resize', { target: 'window' })
   onResize() {
     this.menu = undefined;
-    if (this.question) this.cancelQuestion();
+    if (!this.question && !this.tagDialog) return;
+    this.closeQuestion();
+    this.restoreFocus();
   }
 
   // Reading the disk.
@@ -201,8 +228,9 @@ export class ScDocuments {
     while (this.stale && !this.gone) {
       this.stale = false;
       try {
-        const entries = await this.backend.documents.tree(this.project.id);
-        if (!this.stale && !this.gone) this.apply(entries);
+        // Without the tags, the tree still shows the documents.
+        const [entries, tags] = await Promise.all([this.backend.documents.tree(this.project.id), this.backend.tags.list(this.project.id).catch(toBackendError)]);
+        if (!this.stale && !this.gone) this.apply(entries, tags);
       } catch (reason) {
         if (this.stale) continue;
         this.afterRead.splice(0).forEach(run => run());
@@ -212,11 +240,13 @@ export class ScDocuments {
     this.reading = undefined;
   }
 
-  private apply(entries: Entry[]) {
+  private apply(entries: Entry[], tags: ProjectTags | BackendError) {
     const hadFocus = this.host.contains(document.activeElement);
     this.entries = entries;
     this.index = indexEntries(entries);
+    this.applyTags(tags);
     this.afterRead.splice(0).forEach(run => run());
+    this.updateFilter();
     // What was about an entry that is gone goes with it.
     if (this.selected !== undefined && !this.index.has(this.selected)) this.selected = undefined;
     // The document of the middle may come back: it is then shown again.
@@ -224,12 +254,32 @@ export class ScDocuments {
     if (this.draft?.folder && !this.index.has(this.draft.folder)) this.draft = undefined;
     if (this.menu?.path && !this.index.has(this.menu.path)) this.menu = undefined;
     if (this.question && !this.index.has(this.question.path)) this.closeQuestion();
+    this.checkTagDialog();
     this.revealCurrent();
     // `ds-tree` keeps the keyboard when a node goes away, not when the whole tree does.
     if (hadFocus)
       this.rendered().then(() => {
         if (!this.host.contains(document.activeElement)) this.focusNode();
       });
+  }
+
+  /** The reason why the tags cannot be read is said once, not at each change. */
+  private applyTags(tags: ProjectTags | BackendError) {
+    if (tags instanceof BackendError) {
+      if (tags.details.code !== this.tagsFailure) this.report(tags, texts.tagsUnread);
+      this.tagsFailure = tags.details.code;
+      this.tags = undefined;
+      this.byPath = new Map();
+      this.filter = [];
+      return;
+    }
+    this.tagsFailure = undefined;
+    this.tags = { ...tags, tags: [...tags.tags].sort(compareTags) };
+    this.byPath = tagsByPath(tags);
+    const left = this.filter.filter(id => tags.tags.some(tag => tag.id === id));
+    if (left.length === this.filter.length) return;
+    this.filter = left;
+    if (left.length === 0) this.note = texts.filterGone;
   }
 
   private report(reason: unknown, context?: string) {
@@ -242,6 +292,69 @@ export class ScDocuments {
 
   private expand(paths: string[]) {
     if (paths.some(path => !this.expanded.includes(path))) this.expanded = unique([...this.expanded, ...paths]);
+    if (this.filtered) this.expandFiltered(paths);
+  }
+
+  private expandFiltered(paths: string[]) {
+    if (paths.some(path => !this.filterExpanded.includes(path))) this.filterExpanded = unique([...this.filterExpanded, ...paths]);
+  }
+
+  /** The folders the tree shows open. */
+  private get openFolders() {
+    return this.filtered ? this.filterExpanded : this.expanded;
+  }
+
+  private set openFolders(paths: string[]) {
+    if (this.filtered) this.filterExpanded = paths;
+    else this.expanded = paths;
+  }
+
+  private updateFilter() {
+    if (!this.filter.length) {
+      this.filtered = undefined;
+      this.forced.clear();
+      if (this.kept.length) this.kept = [];
+      return;
+    }
+    if (!this.filtered) this.filterExpanded = this.expanded;
+    this.filtered = filterEntries(this.entries ?? [], this.byPath, this.filter, this.kept);
+    const added = this.filtered.open.filter(path => !this.forced.has(path));
+    added.forEach(path => this.forced.add(path));
+    this.expandFiltered(added);
+  }
+
+  private setFilter(filter: TagId[]) {
+    this.note = '';
+    this.filter = filter;
+    this.kept = [];
+    this.forced.clear();
+    if (filter.length) this.filterExpanded = this.expanded;
+    this.updateFilter();
+  }
+
+  /** Under a filter, what the user made or changed stays in sight. */
+  private keep(paths: EntryPath[]) {
+    if (this.filter.length && paths.length) this.kept = unique([...this.kept, ...paths]);
+  }
+
+  /** The paths the filter shows in an entry, the entry included. */
+  private shownWithin(folder: EntryPath) {
+    return [...(this.filtered?.shown ?? [])].filter(path => isWithin(path, folder));
+  }
+
+  /** Says why an entry that the filter would hide is still there. */
+  private tellIfKept(path: EntryPath) {
+    const tagged = [path, ...ancestorsOf(path)].some(each => hasOneOf(this.byPath.get(each), this.filter));
+    if (this.filter.length && !tagged) this.note = texts.keptInFilter(nameOf(path));
+  }
+
+  private isShown(path: EntryPath) {
+    return !this.filtered || this.filtered.shown.has(path);
+  }
+
+  /** What is selected and seen. */
+  private get shownSelection() {
+    return this.selected !== undefined && this.isShown(this.selected) ? this.selected : undefined;
   }
 
   private revealCurrent() {
@@ -249,14 +362,16 @@ export class ScDocuments {
     if (path === this.revealed || (path !== undefined && !this.index.has(path))) return;
     this.revealed = path;
     if (path === undefined) return;
-    this.expand(ancestorsOf(path));
+    // Under a filter, the folders the user had open stay as they are.
+    if (this.filtered) this.expandFiltered(ancestorsOf(path).filter(folder => this.isShown(folder)));
+    else this.expand(ancestorsOf(path));
     this.selected = path;
     this.rendered().then(() => this.tree?.reveal?.(path));
   }
 
   /** The folder a new entry goes in: the one selected, or the one of the document selected. */
   private targetFolder() {
-    const entry = this.selected === undefined ? undefined : this.index.get(this.selected);
+    const entry = this.shownSelection === undefined ? undefined : this.index.get(this.shownSelection);
     return !entry ? '' : entry.kind === 'folder' ? entry.path : parentOf(entry.path);
   }
 
@@ -265,7 +380,7 @@ export class ScDocuments {
     if (!entry) return;
     this.note = '';
     this.selected = path;
-    if (entry.kind === 'folder') this.expanded = this.expanded.includes(path) ? this.expanded.filter(other => other !== path) : [...this.expanded, path];
+    if (entry.kind === 'folder') this.openFolders = this.openFolders.includes(path) ? this.openFolders.filter(other => other !== path) : [...this.openFolders, path];
     else if (entry.type) this.scOpenDocument.emit({ path });
     else this.note = texts.cannotOpen(nameOf(path));
   }
@@ -300,7 +415,7 @@ export class ScDocuments {
   private async focusNode(path?: string) {
     await this.rendered();
     // A menu or a question opened meanwhile has the keyboard.
-    if (!this.focusIsHere() || this.menu || this.question) return;
+    if (!this.focusIsHere() || this.menu || this.question || this.tagDialog) return;
     if (this.tree) await this.tree.setFocus?.(path);
     else this.focusWhenReady(this.host.querySelector<HTMLElement>('.sc-documents__first'));
   }
@@ -309,8 +424,10 @@ export class ScDocuments {
     const { origin } = this;
     await this.rendered();
     if (!this.focusIsHere()) return;
-    if (origin?.isConnected && this.host.contains(origin) && !this.tree?.contains(origin)) origin.focus();
-    else {
+    if (origin?.isConnected && this.host.contains(origin) && !this.tree?.contains(origin)) {
+      origin.focus();
+      this.uncoverFilter(origin);
+    } else {
       const path = origin?.getAttribute('data-key');
       await this.focusNode(path && this.index.has(path) ? path : this.selected);
     }
@@ -376,6 +493,8 @@ export class ScDocuments {
         if (!created) return;
         this.expand(ancestorsOf(path));
         this.selected = path;
+        this.keep([path]);
+        this.tellIfKept(path);
       });
       if (!created) return this.restoreFocus();
       await this.focusNode(path);
@@ -410,6 +529,7 @@ export class ScDocuments {
     this.note = '';
     this.operate(async () => {
       if (!(await this.save()) || this.gone) return;
+      const shown = this.shownWithin(from);
       try {
         await this.backend.documents.move(this.project.id, from, to);
       } catch (reason) {
@@ -420,7 +540,11 @@ export class ScDocuments {
       await this.refresh(() => {
         // What was open stays open at its new place, and the destination shows what it got.
         this.expanded = unique([...this.expanded, ...remap(this.expanded, from, to), ...ancestorsOf(to)]);
+        if (this.filtered) this.filterExpanded = unique([...this.filterExpanded, ...remap(this.filterExpanded, from, to), ...ancestorsOf(to)]);
         if (this.selected !== undefined) this.selected = remap([this.selected], from, to)[0];
+        this.kept = remap(this.kept, from, to);
+        this.keep(remap(shown, from, to));
+        this.tellIfKept(to);
       });
       if (keepFocus) await this.focusNode(to);
     });
@@ -443,7 +567,178 @@ export class ScDocuments {
     });
   }
 
+  // Tags.
+
+  private tagItems(action: 'tag' | 'filter', checked: (tag: Tag) => boolean): MenuItem[] {
+    return (this.tags?.tags ?? []).map(tag => ({ id: `${action}:${tag.id}`, label: tag.name, mark: `tag-${tag.color}`, checkbox: true, checked: checked(tag) }));
+  }
+
+  private openTagsMenu({ path, folder, x, y, anchor }: OpenMenu) {
+    const name = nameOf(path!);
+    const groups = () => {
+      const assigned = this.tags?.assigned[path!] ?? [];
+      const items = this.tagItems('tag', tag => assigned.includes(tag.id));
+      const actions: MenuItem[] = [{ id: 'new-tag', label: texts.newTag }];
+      if (items.length) actions.push({ id: 'manage-tags', label: texts.manageTags });
+      return [...(items.length ? [{ label: texts.tagsOfEntry(name), items }] : []), { items: actions }];
+    };
+    this.openMenu({ label: texts.tagsOfEntry(name), groups, x, y, path, folder, anchor });
+  }
+
+  private openViewMenu(x: number, y: number, anchor: HTMLElement) {
+    const groups = () => [
+      { label: texts.filterGroup, items: this.tagItems('filter', tag => this.filter.includes(tag.id)) },
+      {
+        label: texts.sortGroup,
+        items: [
+          { id: 'sort:name', label: texts.sortByName, checked: !this.byTag },
+          { id: 'sort:tag', label: texts.sortByTag, checked: this.byTag },
+        ],
+      },
+      { items: [{ id: 'manage-tags', label: texts.manageTags }] },
+    ];
+    this.openMenu({ label: texts.viewMenu, groups, x, y, folder: '', anchor });
+  }
+
+  private toggleTag(path: EntryPath, id: TagId) {
+    this.note = '';
+    this.operate(async () => {
+      const assigned = this.tags?.assigned[path] ?? [];
+      const known = new Set(this.tags?.tags.map(tag => tag.id));
+      const next = assigned.includes(id) ? assigned.filter(other => other !== id) : [...assigned, id];
+      const shown = this.shownWithin(path);
+      try {
+        await this.backend.tags.assign(
+          this.project.id,
+          path,
+          next.filter(tag => known.has(tag)),
+        );
+      } catch (reason) {
+        this.report(reason, texts.tagFailed);
+      }
+      await this.refresh(() => {
+        this.keep(shown);
+        this.tellIfKept(path);
+      });
+    });
+  }
+
+  private toggleFilter(id: TagId) {
+    this.setFilter(this.filter.includes(id) ? this.filter.filter(other => other !== id) : [...this.filter, id]);
+  }
+
+  private sortBy(byTag: boolean) {
+    this.byTag = byTag;
+    saveSortByTag(this.project.id, byTag);
+  }
+
+  private clearFilter() {
+    this.hideTooltips();
+    this.setFilter([]);
+    this.rendered().then(() => {
+      const button = this.host.querySelector<HTMLElement>('[data-action="view"]');
+      if (button) button.focus();
+      else this.focusNode();
+    });
+  }
+
+  // Dialogs of the tags.
+
+  private openTagDialog(dialog: TagDialog) {
+    this.note = '';
+    this.hideTooltips();
+    // What had the keyboard before the first one gets it back after the last.
+    if (!this.tagDialog) this.origin = document.activeElement as HTMLElement | null;
+    this.tagDialog = dialog;
+  }
+
+  private newTagDialog(path?: EntryPath, fromList?: boolean) {
+    this.openTagDialog({ kind: 'edit', name: '', color: defaultColor(this.tags?.tags ?? []), path, fromList });
+  }
+
+  /** A tag or an entry that a dialog is about may be gone. */
+  private checkTagDialog() {
+    const dialog = this.tagDialog;
+    if (!dialog) return;
+    const gone = (id?: TagId) => id !== undefined && !this.tags?.tags.some(tag => tag.id === id);
+    if (!this.tags || (dialog.kind === 'edit' && dialog.path !== undefined && !this.index.has(dialog.path))) {
+      this.closeQuestion();
+      this.restoreFocus();
+    } else if (dialog.kind !== 'list' && gone(dialog.id)) this.tagDialog = { kind: 'list' };
+  }
+
+  private confirmTagDialog() {
+    const dialog = this.tagDialog;
+    if (dialog?.kind === 'delete') return this.deleteTag(dialog.id);
+    if (dialog?.kind !== 'edit') return;
+    const name = dialog.name.normalize('NFC').trim();
+    const taken = this.tags?.tags.find(tag => tag.id !== dialog.id && sameName(tag.name, name));
+    const former = this.tags?.tags.find(tag => tag.id === dialog.id);
+    // Two tags that a synchronisation named alike can still be changed.
+    const error = !name ? texts.nameTheTag : taken && !(former && sameName(former.name, name)) ? texts.errors.tagExists({ code: 'tagExists', name: taken.name }) : undefined;
+    if (error) {
+      this.tagDialog = { ...dialog, error };
+      return;
+    }
+    this.saveTag(dialog, name);
+  }
+
+  private saveTag({ id, color, path, fromList }: Extract<TagDialog, { kind: 'edit' }>, name: string) {
+    if (fromList) this.tagDialog = { kind: 'list', focus: id };
+    else this.closeQuestion();
+    this.operate(async () => {
+      const shown = path === undefined ? [] : this.shownWithin(path);
+      try {
+        if (id !== undefined) await this.backend.tags.update(this.project.id, { id, name, color });
+        else {
+          const tag = await this.backend.tags.create(this.project.id, name, color);
+          if (path !== undefined) await this.backend.tags.assign(this.project.id, path, [...(this.tags?.assigned[path] ?? []), tag.id]);
+        }
+      } catch (reason) {
+        this.report(reason, texts.tagFailed);
+      }
+      await this.refresh(() => {
+        this.keep(shown);
+        if (path !== undefined) this.tellIfKept(path);
+      });
+      if (!fromList) await this.restoreFocus();
+    });
+  }
+
+  private deleteTag(id: TagId) {
+    const rest = (this.tags?.tags ?? []).filter(tag => tag.id !== id);
+    const at = this.tags?.tags.findIndex(tag => tag.id === id) ?? 0;
+    // Back to the list, on the tag that took its place.
+    if (rest.length) this.tagDialog = { kind: 'list', focus: rest[Math.min(at, rest.length - 1)].id };
+    else this.closeQuestion();
+    this.operate(async () => {
+      try {
+        await this.backend.tags.delete(this.project.id, id);
+      } catch (reason) {
+        this.report(reason, texts.tagFailed);
+      }
+      await this.refresh();
+      if (!rest.length) await this.restoreFocus();
+    });
+  }
+
+  /** How many entries of the tree have a tag. */
+  private countTagged(id: TagId) {
+    return [...this.byPath].filter(([path, tags]) => this.index.has(path) && tags.some(tag => tag.id === id)).length;
+  }
+
   // Menus.
+
+  private closeMenu(menu: OpenMenu) {
+    if (this.menu !== menu) return;
+    this.menu = undefined;
+    if (menu.anchor) this.uncoverFilter(menu.anchor);
+  }
+
+  /** The button of the filter gets the keyboard back with its tooltip, which would cover the line of the filter under it. */
+  private uncoverFilter(button: HTMLElement) {
+    if (button.dataset.action === 'view') this.rendered().then(() => this.hideTooltips());
+  }
 
   private openMenu(menu: Omit<OpenMenu, 'id'>) {
     this.hideTooltips();
@@ -462,7 +757,7 @@ export class ScDocuments {
     if (!entry) return;
     const changes: MenuItem[] = [{ id: 'rename', label: texts.renameEntry, hint: 'F2', shortcut: 'F2' }];
     if (this.destinations(path).length > 0) changes.push({ id: 'move', label: texts.moveEntry });
-    const groups: MenuGroup[] = [{ items: changes }];
+    const groups: MenuGroup[] = [{ items: this.tags ? [{ id: 'tags', label: texts.entryTags }, ...changes] : changes }];
     if (entry.kind === 'folder') groups.unshift({ items: newItems('new', [...documentKinds, 'folder']) });
     else if (entry.type) {
       groups.unshift({ items: [{ id: 'open', label: texts.openEntry }] });
@@ -470,7 +765,7 @@ export class ScDocuments {
     }
     const [hint, shortcut] = this.mac ? ['⌘⌫', 'Meta+Backspace'] : [texts.deleteKey, 'Delete'];
     groups.push({ items: [{ id: 'trash', label: texts.trashEntry, hint, shortcut }] });
-    this.openMenu({ label: texts.nodeMenu(nameOf(path)), groups, x, y, path, folder: entry.kind === 'folder' ? path : parentOf(path), anchor });
+    this.openMenu({ label: texts.nodeMenu(nameOf(path)), groups: () => groups, x, y, path, folder: entry.kind === 'folder' ? path : parentOf(path), anchor });
   }
 
   private openCreateMenu(folder: string, x: number, y: number, anchor?: HTMLElement) {
@@ -482,7 +777,7 @@ export class ScDocuments {
       groups[0].label = texts.insideFolder(nameOf(folder));
       groups.push({ label: texts.atProjectRoot, items: newItems('new-root', documentKinds) });
     }
-    this.openMenu({ label: texts.newDocument, groups, x, y, folder, anchor });
+    this.openMenu({ label: texts.newDocument, groups: () => groups, x, y, folder, anchor });
   }
 
   private toggleMenu(event: MouseEvent, open: (x: number, y: number, anchor: HTMLElement) => void) {
@@ -495,11 +790,22 @@ export class ScDocuments {
     open(left, bottom, button);
   }
 
-  private choose(choice: string, { path, folder }: OpenMenu) {
-    const [action, kind] = choice.split(':') as [string, NewKind];
-    if (action === 'new') this.startDraft(kind, folder);
+  private choose(choice: string, menu: OpenMenu) {
+    const { path, folder } = menu;
+    // The id of a tag may hold a colon.
+    const at = choice.indexOf(':');
+    const action = at < 0 ? choice : choice.slice(0, at);
+    const value = at < 0 ? '' : choice.slice(at + 1);
+    const kind = value as NewKind;
+    if (action === 'filter') this.toggleFilter(value);
+    else if (action === 'sort') this.sortBy(value === 'tag');
+    else if (action === 'manage-tags') this.openTagDialog({ kind: 'list' });
+    else if (action === 'new') this.startDraft(kind, folder);
     else if (action === 'new-root') this.startDraft(kind, '');
     else if (path === undefined) return;
+    else if (action === 'tags') this.openTagsMenu(menu);
+    else if (action === 'tag') this.toggleTag(path, value);
+    else if (action === 'new-tag') this.newTagDialog(path);
     else if (action === 'open') this.activate(path);
     else if (action === 'rename') this.startRename(path);
     else if (action === 'move' || action === 'trash') this.ask(action, path);
@@ -519,11 +825,19 @@ export class ScDocuments {
   private closeQuestion() {
     this.dialog?.close?.();
     this.question = undefined;
+    this.tagDialog = undefined;
+    this.shownDialog = undefined;
   }
 
   private cancelQuestion() {
-    this.closeQuestion();
-    this.restoreFocus();
+    const dialog = this.tagDialog;
+    // Back to the list the user came from.
+    if (dialog?.kind === 'delete') this.tagDialog = { kind: 'list', focus: dialog.id };
+    else if (dialog?.kind === 'edit' && dialog.fromList) this.tagDialog = { kind: 'list', focus: dialog.id };
+    else {
+      this.closeQuestion();
+      this.restoreFocus();
+    }
   }
 
   private async answer() {
@@ -581,7 +895,10 @@ export class ScDocuments {
   private readonly onPointerOver = (event: Event) => {
     const row = (event.target as Element).closest<HTMLElement>('.ds-tree__row');
     const label = row?.querySelector<HTMLElement>('.ds-tree__label');
-    if (row) row.title = label && label.scrollWidth > label.clientWidth ? label.textContent! : '';
+    if (!row) return;
+    const cut = label && label.scrollWidth > label.clientWidth ? label.textContent! : '';
+    const tags = this.byPath.get(row.parentElement!.getAttribute('data-key')!);
+    row.title = [cut, tags && texts.tagsTitle(tags.map(tag => tag.name))].filter(Boolean).join('\n');
   };
 
   /** The menu of the panel, beside its nodes. */
@@ -592,7 +909,8 @@ export class ScDocuments {
   };
 
   private renderHeader() {
-    const { selected, menu } = this;
+    const { menu, filter } = this;
+    const selected = this.shownSelection;
     const actions = selected === undefined ? texts.nodeActions : texts.nodeMenu(nameOf(selected));
     return (
       <div class="sc-documents__header">
@@ -602,7 +920,7 @@ export class ScDocuments {
           label={texts.newDocument}
           position="bottom-right"
           aria-haspopup="menu"
-          aria-expanded={String(!!menu?.anchor && !menu.path)}
+          aria-expanded={String(!!menu?.anchor && !menu.path && menu.anchor.dataset.action === 'new')}
           data-action="new"
           onClick={(event: MouseEvent) => this.toggleMenu(event, (x, y, anchor) => this.openCreateMenu(this.targetFolder(), x, y, anchor))}
         />
@@ -618,12 +936,47 @@ export class ScDocuments {
           data-action="actions"
           onClick={(event: MouseEvent) => selected !== undefined && this.toggleMenu(event, (x, y, anchor) => this.openNodeMenu(selected, x, y, anchor))}
         />
+        {/* The one way in, and only once the project has tags. */}
+        {!!this.tags?.tags.length && (
+          <IconButton
+            icon="tag"
+            label={texts.viewMenu}
+            position="bottom-right"
+            aria-haspopup="menu"
+            aria-expanded={String(menu?.anchor?.dataset.action === 'view')}
+            data-action="view"
+            onClick={(event: MouseEvent) => this.toggleMenu(event, (x, y, anchor) => this.openViewMenu(x, y, anchor))}
+          />
+        )}
+        {filter.length > 0 && (
+          <div class="sc-documents__filter">
+            <span>{texts.activeFilter((this.tags?.tags ?? []).filter(tag => filter.includes(tag.id)).map(tag => tag.name))}</span>
+            <IconButton icon="cancel" label={texts.clearFilter} position="bottom-right" data-action="unfilter" onClick={() => this.clearFilter()} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /** Always there, so that what appears in it is told. */
+  private renderNothing() {
+    const nothing = !!this.filtered && !this.filtered.found;
+    return (
+      <div class="sc-documents__nothing" aria-live="polite">
+        {nothing && <p>{texts.nothingTagged(this.filter.length > 1)}</p>}
+        {nothing && (
+          <ds-trigger class="sc-documents__first" type="button" mods="stl-2" onClick={() => this.clearFilter()}>
+            {texts.clearFilter}
+          </ds-trigger>
+        )}
       </div>
     );
   }
 
   private renderTree() {
     if (!this.entries) return null;
+    // A tree without a node has nothing to say.
+    if (this.filtered && !this.nodes.length) return null;
     if (this.entries.length === 0 && !this.draft) {
       return (
         <div class="sc-documents__empty">
@@ -643,10 +996,10 @@ export class ScDocuments {
           renamable
           movable
           items={this.nodes}
-          expanded={this.expanded}
+          expanded={this.openFolders}
           selected={this.selection}
           onSelectedChange={(event: CustomEvent<{ keys: string[] }>) => (this.selected = event.detail.keys[0])}
-          onExpandChange={(event: CustomEvent<{ keys: string[] }>) => (this.expanded = event.detail.keys)}
+          onExpandChange={(event: CustomEvent<{ keys: string[] }>) => (this.openFolders = event.detail.keys)}
           onItemActivate={this.onActivate}
           onItemRename={this.onRename}
           onItemMove={this.onMove}
@@ -704,11 +1057,30 @@ export class ScDocuments {
     );
   }
 
+  private renderTagDialog() {
+    const { tagDialog: dialog, tags } = this;
+    if (!dialog || !tags) return null;
+    return (
+      <TagDialogs
+        dialog={dialog}
+        tags={tags.tags}
+        count={dialog.kind === 'delete' ? this.countTagged(dialog.id) : 0}
+        refElement={element => (this.dialog = element)}
+        onConfirm={() => this.confirmTagDialog()}
+        onCancel={() => this.cancelQuestion()}
+        onEdit={({ id, name, color }) => this.openTagDialog({ kind: 'edit', id, name, color, fromList: true })}
+        onDelete={({ id }) => this.openTagDialog({ kind: 'delete', id })}
+        onNew={() => this.newTagDialog(undefined, true)}
+      />
+    );
+  }
+
   render() {
     const { menu } = this;
     return (
       <Host onContextMenu={this.onContextMenu}>
         {this.renderHeader()}
+        {this.renderNothing()}
         {this.renderTree()}
         {/* After the tree, so that no row moves under the pointer. Always there, so that what appears in it is told. */}
         <p class="sc-documents__note" aria-live="polite">
@@ -718,15 +1090,16 @@ export class ScDocuments {
           <sc-menu
             key={String(menu.id)}
             label={menu.label}
-            groups={menu.groups}
+            groups={menu.groups()}
             x={menu.x}
             y={menu.y}
             anchor={menu.anchor}
             onScMenuSelect={(event: CustomEvent<string>) => this.choose(event.detail, menu)}
-            onScMenuClose={() => this.menu === menu && (this.menu = undefined)}
+            onScMenuClose={() => this.closeMenu(menu)}
           />
         )}
         {this.renderQuestion()}
+        {this.renderTagDialog()}
       </Host>
     );
   }

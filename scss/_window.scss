@@ -10,7 +10,7 @@
 }
 
 // Icons of dot-stash that `ds-icon` does not draw by itself.
-@each $name in logout, folder-empty, screenplay, doc, ellipsis {
+@each $name in logout, folder-empty, screenplay, doc, ellipsis, pencil {
   .ds-icon.--#{$name}::before {
     @include ds-icon-content($name);
   }
