@@ -12,7 +12,10 @@
     "node": ">=22"
   },
   "scripts": {
+    "clean:types": "node -e \"require('fs').rmSync('src/components.d.ts', { force: true })\"",
+    "prestart": "npm run clean:types",
     "start": "stencil build --dev --watch --serve",
+    "prebuild": "npm run clean:types",
     "build": "stencil build --prod",
     "clean": "node -e \"for (const dir of ['www', '.stencil']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
     "tauri": "tauri",
