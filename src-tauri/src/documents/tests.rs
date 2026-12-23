@@ -140,7 +140,7 @@ fn doc_2_a_tree_deeper_than_any_project_is_cut() {
     let computer = Computer::new();
     let project = computer.open("Roman", &[]);
     let mut folder = project.folder.clone();
-    folder.extend(std::iter::repeat_n("a", 1000));
+    folder.extend(std::iter::repeat_n("a", 300));
     fs::create_dir_all(folder).expect("the folders");
 
     assert_eq!(project.tree().len(), DEEPEST_FOLDER);
