@@ -737,6 +737,50 @@ describe('sc-documents', () => {
     });
   });
 
+  describe('over the text, in a narrow window', () => {
+    it('keeps the panel open while its tags are chosen, made and filtered', async () => {
+      await mount();
+      const side = () => find('.sc-app__side.--left');
+      const inWindow = (selector: string) => {
+        const { left, top, right, bottom } = find(selector).getBoundingClientRect();
+        return left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
+      };
+      try {
+        await page.viewport(400, 360);
+        await expect.poll(() => side().hidden).toBe(true);
+        await userEvent.keyboard('{Control>}{Shift>}d{/Shift}{/Control}');
+        await expect.poll(() => side().hidden).toBe(false);
+
+        await openMenu('Notes');
+        await userEvent.keyboard('t{Enter}');
+        await hasFocus(() => item('tag:relire'));
+        expect(inWindow('sc-menu .sc-menu__item')).toBe(true);
+        await userEvent.keyboard(' ');
+        await expect.poll(() => item('tag:relire').getAttribute('aria-checked')).toBe('true');
+        await userEvent.click(item('new-tag'));
+        await hasFocus(() => find('dialog input[name="tag"]'));
+        expect(inWindow('dialog')).toBe(true);
+        await userEvent.keyboard('Lieu{Enter}');
+        await gone('dialog');
+        await expect.poll(() => row('Notes').textContent).toContain('Lieu');
+        await hasFocus(() => node('Notes'));
+        expect(side().hidden).toBe(false);
+
+        await userEvent.click(find('.sc-documents__header [data-action="view"]'));
+        await userEvent.click(item('filter:relire'));
+        await expect.poll(() => item('filter:relire').getAttribute('aria-checked')).toBe('true');
+        // Escape closes the menu, then the panel.
+        await userEvent.keyboard('{Escape}');
+        await gone('sc-menu');
+        expect(side().hidden).toBe(false);
+        await userEvent.keyboard('{Escape}');
+        await expect.poll(() => side().hidden).toBe(true);
+      } finally {
+        await page.viewport(1280, 800);
+      }
+    });
+  });
+
   describe('in a narrow panel', () => {
     const long = 'Un très long titre de chapitre qui ne tient pas dans le panneau.md';
 
