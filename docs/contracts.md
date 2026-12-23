@@ -4,16 +4,16 @@ What the page can ask to Rust, and what both sides can rely on. The signatures a
 
 ## Where things are
 
-| What                                            | Where                                                                       |
-| ----------------------------------------------- | --------------------------------------------------------------------------- |
-| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                                 |
-| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm.rs`, `git.rs`, `settings.rs` |
-| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                    |
-| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                      |
-| Between the two: arguments, threads, handler    | `ipc.rs`                                                                    |
-| The interface                                   | `src/backend/backend.ts` (`Backend`)                                        |
-| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                           |
-| The rules below, as tests                       | `test/contract/suite.ts`                                                    |
+| What                                            | Where                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                               |
+| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm/`, `git.rs`, `settings.rs` |
+| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                  |
+| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                    |
+| Between the two: arguments, threads, handler    | `ipc.rs`                                                                  |
+| The interface                                   | `src/backend/backend.ts` (`Backend`)                                      |
+| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                         |
+| The rules below, as tests                       | `test/contract/suite.ts`                                                  |
 
 From `commands.rs`, `build.rs` makes a permission per command, `ipc.rs` makes the commands, and `cargo test` writes `src/backend/generated.ts` and `test/contract/samples.ts`. It fails when it had to change one: commit the new file. In the other direction, `npm test` writes the calls of the client in `test/contract/calls.json` (`npx vitest run --project node -u` to update it), and `cargo test` checks that the commands take them.
 
@@ -163,9 +163,4 @@ Done: [disk.md](disk.md) says how, and what the other domains use of it.
 
 ### T16: the LLMs
 
-- **Fill in** `llm.rs`, and the crates under `# LLM.` in `Cargo.toml`. The rules LLM have to pass, with a small program of the tests in the place of a real one.
-- `run` returns as soon as the process has started, and a thread sends the events. `Channel::new` makes a channel for a test.
-- The process gets no shell, the text on its standard input, a temporary empty folder as its working folder, and the options that take its tools and its access to files away (decision D5). The instruction and the text of the user are data: never an argument.
-- The custom command comes from `settings::read`.
-- `Provider` has no model yet: run the first one that `ollama list` gives. A choice of model is an amendment of the contract, and must then be one of this list.
-- End the runs when the window closes or the page loads again. Give a run without any output for a long time `llmTimedOut`.
+Done: [llm.md](llm.md) says how each program is found and run, and what it is not allowed to do. `Provider` has no model: a choice of model is an amendment of the contract.

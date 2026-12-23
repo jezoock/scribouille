@@ -6,7 +6,7 @@ Trois fonctions sont prévues, pas plus : écrire dans des fichiers ordinaires, 
 
 ## État
 
-Le socle seulement (T01) : une fenêtre, un éditeur Markdown avec un texte d'exemple, un thème clair et un thème sombre. Rien n'est encore enregistré sur le disque.
+On peut ouvrir un dossier, replier les panneaux, passer en mode concentration et choisir le thème. Le code qui enregistre les documents et celui qui lance les LLM sont prêts, mais l'interface ne s'en sert pas encore : l'arborescence, les onglets et la musique sont en cours, et le texte affiché est un exemple qui n'est pas enregistré.
 
 L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https://stenciljs.com/), [dot-stash](https://github.com/jezoock/dot-stash) et [k-meleon](https://github.com/jezoock/k-meleon). Leur assemblage est décrit dans [docs/architecture.md](docs/architecture.md) (en anglais).
 
