@@ -1,0 +1,46 @@
+// What the window shares between its zones: the small icon buttons, their tooltips and the icons of the application.
+
+@use './icons';
+@use './tokens' as *;
+
+@each $name, $image in icons.$icons {
+  .ds-icon.--#{$name}::before {
+    @include ds-icon-content($name);
+  }
+}
+
+// Icons of dot-stash that `ds-icon` does not draw by itself.
+.ds-icon.--logout::before {
+  @include ds-icon-content(logout);
+}
+
+.sc-icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: ds-radius(sm);
+  background: transparent;
+  color: var(--sc-color-ink-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--sc-color-surface-sunken);
+    color: var(--sc-color-ink);
+  }
+
+  &[aria-expanded='true'] {
+    color: var(--sc-color-ink);
+  }
+}
+
+// A tooltip as wide as its text, above everything.
+ds-tooltip[mods~='sc-tooltip'] {
+  --ds-tooltip-width: max-content;
+  --ds-tooltip-offset: 6px;
+}
+
+// The images of the icons drawn above: those of the theme of dot-stash are already written.
+@include ds-icon-tokens;

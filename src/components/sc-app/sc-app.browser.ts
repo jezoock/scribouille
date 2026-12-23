@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { commands, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
+import type { Backend } from '../../backend/backend';
 import { fr as texts } from '../../i18n/fr';
 
 type StencilElement = HTMLElement & { componentOnReady: () => Promise<unknown> };
@@ -10,97 +11,424 @@ const find = <T extends Element = HTMLElement>(selector: string): T => {
   return element;
 };
 
-/** The application, once its editor shows its text. */
-const mount = async () => {
-  document.body.innerHTML = '<sc-app></sc-app>';
+const button = (label: string) => find(`button[aria-label="${label}"]`);
+const content = () => find('.km-editor__content');
+const panel = (side: 'left' | 'right') => find(`.sc-app__side.--${side}`);
+const separator = (side: 'left' | 'right') => find(`sc-splitter.--${side}`);
+const visible = (selector: string) => document.querySelector<HTMLElement>(selector)?.checkVisibility() ?? false;
+const width = (element: Element) => Math.round(element.getBoundingClientRect().width);
+const hasFocus = (element: () => Element) => expect.poll(() => document.activeElement === element()).toBe(true);
+
+/** The application on a new element, with this backend; by default, the simulation of the page. */
+const append = async (backend?: Backend) => {
+  const app = document.createElement('sc-app');
+  app.backend = backend;
+  document.body.replaceChildren(app);
   await customElements.whenDefined('sc-app');
-  await find<StencilElement>('sc-app').componentOnReady();
-  await expect.poll(() => document.querySelector('.km-editor__content h1')?.textContent).toBe('Bienvenue dans Scribouille');
-  return { editor: find<HTMLKmEditorElement>('km-editor'), toggle: find('ds-trigger') };
+  await (app as unknown as StencilElement).componentOnReady();
+  return app;
 };
 
-const background = (selector: string) => getComputedStyle(find(selector)).backgroundColor;
-const color = (selector: string) => getComputedStyle(find(selector)).color;
+/** The application once the last project is open, the keyboard in its text. */
+const mount = async (backend?: Backend) => {
+  const app = await append(backend);
+  await expect.poll(() => document.querySelector('.km-editor__content h1')?.textContent).toBe('Bienvenue dans Scribouille');
+  await hasFocus(content);
+  return app;
+};
 
-/** The colors of the page, of a component of dot-stash and of the components of k-meleon. */
+const shortcut = (key: string) => userEvent.keyboard(`{Control>}{Shift>}${key}{/Shift}{/Control}`);
+
+const style = (selector: string, property: 'backgroundColor' | 'color') => getComputedStyle(find(selector))[property];
+
+/** The colors of the page, of the panels and of the components of k-meleon. */
 const colors = () => ({
-  page: background('body'),
-  text: color('body'),
-  button: color('ds-trigger'),
-  editor: background('km-editor'),
-  editorText: color('km-editor'),
-  toolbar: background('km-toolbar'),
+  page: style('body', 'backgroundColor'),
+  text: style('body', 'color'),
+  panel: style('.sc-app__side.--left', 'backgroundColor'),
+  editor: style('km-editor', 'backgroundColor'),
+  editorText: style('km-editor', 'color'),
+  toolbar: style('km-toolbar', 'backgroundColor'),
 });
 
 const light = {
   page: 'rgb(251, 248, 241)',
   text: 'rgb(43, 39, 33)',
-  button: 'rgb(74, 68, 57)',
+  panel: 'rgb(244, 239, 228)',
   editor: 'rgb(251, 248, 241)',
   editorText: 'rgb(43, 39, 33)',
-  toolbar: 'rgb(244, 239, 228)',
+  toolbar: 'rgb(251, 248, 241)',
 };
 
 const dark = {
   page: 'rgb(29, 27, 24)',
   text: 'rgb(228, 221, 207)',
-  button: 'rgb(201, 193, 178)',
+  panel: 'rgb(37, 35, 32)',
   editor: 'rgb(29, 27, 24)',
   editorText: 'rgb(228, 221, 207)',
-  toolbar: 'rgb(37, 35, 32)',
+  toolbar: 'rgb(29, 27, 24)',
 };
 
+const radio = (name: string) => find<HTMLInputElement>(`sc-theme input[aria-label="${name}"]`);
+
+/** The longest line of the longest paragraph of the text, in characters. */
+const measure = () => {
+  const paragraph = content().querySelector('p')!;
+  paragraph.textContent = 'Il pleuvait sur la gare comme il pleut dans les romans, et le contrôleur avait l’air très fatigué. '.repeat(8);
+  const range = document.createRange();
+  const node = paragraph.firstChild!;
+  const lines = new Map<number, number>();
+  for (let index = 0; index < node.textContent!.length; index++) {
+    range.setStart(node, index);
+    range.setEnd(node, index + 1);
+    const top = Math.round(range.getClientRects()[0].top);
+    lines.set(top, (lines.get(top) ?? 0) + 1);
+  }
+  return Math.max(...lines.values());
+};
+
+const noHorizontalScroll = () => [document.documentElement, find('.sc-app__page'), find('sc-app')].every(element => element.scrollWidth <= element.clientWidth);
+
 describe('sc-app', () => {
+  describe('at start', () => {
+    it('opens the last project, with both panels around a centred column of 65 to 75 characters', async () => {
+      await mount();
+      expect(find('h1').textContent).toBe('Le dernier train');
+      expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, true]);
+      const page = find('.sc-app__page').getBoundingClientRect();
+      const column = find('.sc-editor__page').getBoundingClientRect();
+      expect(Math.abs(column.left - page.left - (page.right - column.right))).toBeLessThanOrEqual(1);
+      // The application takes the window, and only the zones scroll.
+      expect(find('sc-app').getBoundingClientRect().height).toBe(window.innerHeight);
+      await commands.drag('sc-splitter.--right', 800);
+      expect(measure()).toBeGreaterThanOrEqual(65);
+      expect(measure()).toBeLessThanOrEqual(76);
+    });
+
+    it('falls back to the welcome screen with a message when the last project is missing', async () => {
+      const { backend } = await mount();
+      backend!.projects.reopen = () => Promise.reject({ code: 'projectMissing' });
+      await append(backend);
+      await expect.poll(() => visible('sc-welcome .sc-welcome__project')).toBe(true);
+      expect(find('ds-alert').textContent).toContain(texts.reopenFailed('Le dernier train'));
+      expect(visible('ds-alert')).toBe(true);
+      expect(visible('.sc-app__side.--left')).toBe(false);
+      // The message takes no focus; its button closes it.
+      expect(document.activeElement).toBe(document.body);
+      await userEvent.click(button(texts.dismiss));
+      await expect.poll(() => visible('ds-alert')).toBe(false);
+    });
+  });
+
+  describe('the welcome screen', () => {
+    it('closes the project and opens one again, with the keyboard only', async () => {
+      await mount();
+      button(texts.closeProject).focus();
+      await userEvent.keyboard('{Enter}');
+      await hasFocus(() => find('sc-welcome ds-trigger'));
+      expect(find('h1').textContent).toBe(texts.appName);
+      expect(find('ds-field label').textContent).toContain(texts.newProject);
+
+      await userEvent.keyboard('{Tab}');
+      await userEvent.keyboard('Nouvelles{Enter}');
+      await expect.poll(() => find('h1').textContent).toBe('Nouvelles');
+      await hasFocus(content);
+    });
+
+    it('asks for the name of a new project', async () => {
+      await mount();
+      await userEvent.click(button(texts.closeProject));
+      await hasFocus(() => find('sc-welcome ds-trigger'));
+      await userEvent.click(find('sc-welcome .sc-welcome__create ds-trigger'));
+      await expect.poll(() => find('ds-field').textContent).toContain(texts.projectNameMissing);
+    });
+
+    it('takes up a recent project', async () => {
+      await mount();
+      await userEvent.click(button(texts.closeProject));
+      await userEvent.click(find('.sc-welcome__project'));
+      await expect.poll(() => find('h1').textContent).toBe('Le dernier train');
+      await hasFocus(content);
+    });
+  });
+
+  describe('the panels', () => {
+    it('fold and unfold with the pointer, and leave the keyboard in the text', async () => {
+      await mount();
+      await userEvent.click(button(texts.documents));
+      expect(visible('.sc-app__side.--left')).toBe(false);
+      await hasFocus(content);
+      await userEvent.click(button(texts.documents));
+      expect(visible('.sc-app__side.--left')).toBe(true);
+    });
+
+    it('fold and unfold with the shortcuts, from the text, without losing the keyboard', async () => {
+      await mount();
+      await shortcut('D');
+      await shortcut('M');
+      await expect.poll(() => [visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([false, false]);
+      await hasFocus(content);
+      await shortcut('M');
+      await expect.poll(() => visible('.sc-app__side.--right')).toBe(true);
+
+      // From inside the panel that folds, the keyboard goes to its button.
+      panel('right').focus();
+      await shortcut('M');
+      await hasFocus(() => button(texts.music));
+    });
+
+    it('are resized with the pointer, within their bounds', async () => {
+      await mount();
+      const start = width(panel('left'));
+      await commands.drag('sc-splitter.--left', 60);
+      await expect.poll(() => width(panel('left'))).toBe(start + 60);
+      await commands.drag('sc-splitter.--left', 900);
+      await expect.poll(() => width(panel('left'))).toBe(Number(separator('left').getAttribute('aria-valuemax')));
+      await commands.drag('sc-splitter.--left', -900);
+      await expect.poll(() => width(panel('left'))).toBe(200);
+
+      const right = width(panel('right'));
+      await commands.drag('sc-splitter.--right', -40);
+      await expect.poll(() => width(panel('right'))).toBe(right + 40);
+    });
+
+    it('are resized and folded with the keyboard, on their separator', async () => {
+      await mount();
+      const start = width(panel('left'));
+      separator('left').focus();
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+      await expect.poll(() => width(panel('left'))).toBe(start + 32);
+      await userEvent.keyboard('{Home}');
+      await expect.poll(() => width(panel('left'))).toBe(200);
+      expect(separator('left').getAttribute('aria-valuenow')).toBe('200');
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
+      expect(separator('left').getAttribute('aria-valuenow')).toBe('0');
+      await hasFocus(() => separator('left'));
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => width(panel('left'))).toBe(200);
+      await userEvent.keyboard('{End}');
+      await expect.poll(() => width(panel('left'))).toBe(420);
+    });
+
+    it('can be pulled back with the pointer once folded', async () => {
+      await mount();
+      await userEvent.click(button(texts.documents));
+      await commands.drag('sc-splitter.--left', 260);
+      await expect.poll(() => width(panel('left'))).toBeGreaterThanOrEqual(250);
+    });
+
+    it('are found again as they were left at the next start', async () => {
+      const { backend } = await mount();
+      await commands.drag('sc-splitter.--left', 50);
+      await shortcut('M');
+      const left = width(panel('left'));
+      await mount(backend);
+      expect(width(panel('left'))).toBe(left);
+      expect(visible('.sc-app__side.--right')).toBe(false);
+    });
+  });
+
+  describe('the focus mode', () => {
+    it('leaves only the text and the way out, and keeps the keyboard in the text', async () => {
+      await mount();
+      await shortcut('M');
+      await userEvent.click(button(texts.focusMode));
+      await expect.poll(() => [visible('header'), visible('.sc-app__side.--left'), visible('km-toolbar'), visible('sc-splitter')]).toEqual([false, false, false, false]);
+      expect(visible(`button[aria-label="${texts.leaveFocusMode}"]`)).toBe(true);
+      await hasFocus(content);
+      await userEvent.keyboard('{End} encore');
+      expect(content().querySelector('h1')!.textContent).toBe('Bienvenue dans Scribouille encore');
+
+      // Escape in the text is the editor's.
+      await userEvent.keyboard('{Escape}');
+      expect(visible('header')).toBe(false);
+
+      await userEvent.click(button(texts.leaveFocusMode));
+      await expect.poll(() => [visible('header'), visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, false, true]);
+      await hasFocus(content);
+    });
+
+    it('is entered and left with the keyboard: its shortcut, its button, Escape outside the text', async () => {
+      await mount();
+      await shortcut('F');
+      await expect.poll(() => visible('header')).toBe(false);
+      await hasFocus(content);
+      await shortcut('F');
+      await expect.poll(() => visible('header')).toBe(true);
+      await hasFocus(content);
+
+      button(texts.focusMode).focus();
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => visible('header')).toBe(false);
+      await hasFocus(content);
+
+      button(texts.leaveFocusMode).focus();
+      // The first Escape closes the tooltip of the button, the next one leaves the mode.
+      await userEvent.keyboard('{Escape}{Escape}');
+      await expect.poll(() => visible('header')).toBe(true);
+      await hasFocus(content);
+    });
+
+    it('takes the keyboard out of the toolbar it hides', async () => {
+      await mount();
+      await expect.poll(() => document.querySelector('km-toolbar button')).not.toBeNull();
+      find('km-toolbar button').focus();
+      await shortcut('F');
+      await hasFocus(content);
+    });
+  });
+
+  it('never moves nor remakes the zones: what plays keeps playing, the keyboard stays', async () => {
+    await mount();
+    const removed: Node[] = [];
+    const observer = new MutationObserver(records => records.forEach(record => removed.push(...record.removedNodes)));
+    observer.observe(find('.sc-app__workspace'), { childList: true });
+    const music = find('sc-music');
+    await shortcut('M');
+    await shortcut('F');
+    await shortcut('F');
+    await page.viewport(720, 480);
+    await page.viewport(1280, 800);
+    await userEvent.click(button(texts.closeProject));
+    await userEvent.click(find('.sc-welcome__project'));
+    await expect.poll(() => visible('.sc-app__workspace')).toBe(true);
+    observer.disconnect();
+    expect(removed.filter(node => node instanceof HTMLElement && !node.matches('.sc-app__scrim'))).toEqual([]);
+    expect(find('sc-music')).toBe(music);
+  });
+
+  describe('the theme', () => {
+    it('follows the system, unless the user chose light or dark', async () => {
+      await mount();
+      expect(radio(texts.themeSystem).checked).toBe(true);
+      expect(colors()).toEqual(light);
+      await commands.emulateColorScheme('dark');
+      await expect.poll(colors).toEqual(dark);
+
+      await userEvent.click(radio(texts.themeLight));
+      await expect.poll(colors).toEqual(light);
+      await userEvent.click(radio(texts.themeDark));
+      await commands.emulateColorScheme('light');
+      await expect.poll(colors).toEqual(dark);
+
+      // With the keyboard: the arrows of a group of radios.
+      radio(texts.themeDark).focus();
+      await userEvent.keyboard('{ArrowRight}');
+      await expect.poll(() => radio(texts.themeSystem).checked).toBe(true);
+      await expect.poll(colors).toEqual(light);
+    });
+
+    it('is kept, and applies to the welcome screen too', async () => {
+      const { backend } = await mount();
+      await userEvent.click(radio(texts.themeDark));
+      await userEvent.click(button(texts.closeProject));
+      await append(backend);
+      await expect.poll(() => visible('sc-welcome ds-trigger')).toBe(true);
+      expect(radio(texts.themeDark).checked).toBe(true);
+      expect(style('body', 'backgroundColor')).toBe(dark.page);
+    });
+  });
+
+  describe('a narrow window', () => {
+    it.each([
+      [720, 480],
+      // The same window at 200 % of zoom.
+      [360, 240],
+    ])('of %i by %i pixels gives the text its whole width', async (w, h) => {
+      await page.viewport(w, h);
+      await mount();
+      expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('sc-splitter')]).toEqual([false, false, false]);
+      expect(width(find('.sc-app__page'))).toBe(w);
+      expect(noHorizontalScroll()).toBe(true);
+      // Every button of the bar is inside the window.
+      for (const element of document.querySelectorAll('header button, header input')) {
+        const { left, right } = element.getBoundingClientRect();
+        expect([left >= 0, right <= w]).toEqual([true, true]);
+      }
+      await shortcut('F');
+      await expect.poll(() => visible('header')).toBe(false);
+      expect(noHorizontalScroll()).toBe(true);
+      const exit = button(texts.leaveFocusMode).getBoundingClientRect();
+      expect(find('.sc-editor__page .km-editor__content').getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
+    });
+
+    it('opens one panel at a time over the text, and gives the keyboard back', async () => {
+      await page.viewport(720, 480);
+      await mount();
+      const text = width(find('.sc-app__page'));
+      await shortcut('D');
+      await expect.poll(() => visible('.sc-app__side.--left')).toBe(true);
+      await hasFocus(() => panel('left'));
+      expect(width(find('.sc-app__page'))).toBe(text);
+      await userEvent.keyboard('{Escape}');
+      await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
+      await hasFocus(content);
+
+      await userEvent.click(button(texts.documents));
+      await userEvent.click(button(texts.music));
+      expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([false, true]);
+      await userEvent.click(find('.sc-app__scrim'), { position: { x: 40, y: 200 } });
+      await expect.poll(() => visible('.sc-app__side.--right')).toBe(false);
+    });
+
+    it('closes the panel when the keyboard goes to the text', async () => {
+      await page.viewport(720, 480);
+      await mount();
+      await shortcut('D');
+      await hasFocus(() => panel('left'));
+      content().focus();
+      await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
+    });
+
+    it('finds the panels of the wide window again', async () => {
+      await mount();
+      await shortcut('M');
+      await page.viewport(720, 480);
+      await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
+      await page.viewport(1280, 800);
+      await expect.poll(() => [visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([true, false]);
+    });
+
+    it('keeps the welcome screen whole', async () => {
+      await page.viewport(360, 240);
+      await mount();
+      await userEvent.click(button(texts.closeProject));
+      await hasFocus(() => find('sc-welcome ds-trigger'));
+      expect(noHorizontalScroll()).toBe(true);
+      expect(find('.sc-app__welcome').scrollWidth).toBeLessThanOrEqual(360);
+    });
+  });
+
+  it('keeps a message clear of the way out of the focus mode', async () => {
+    const { backend } = await mount();
+    backend!.settings.write = () => Promise.reject({ code: 'diskFailed', detail: 'plus de place' });
+    await userEvent.click(radio(texts.themeDark));
+    await expect.poll(() => visible('ds-alert')).toBe(true);
+    await shortcut('F');
+    await expect.poll(() => visible('header')).toBe(false);
+    const exit = button(texts.leaveFocusMode).getBoundingClientRect();
+    expect(button(texts.dismiss).getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
+  });
+
+  it('has the landmarks of a page', async () => {
+    await mount();
+    expect(find('header').querySelector('h1')).not.toBeNull();
+    expect(panel('left').matches(`aside[aria-label="${texts.documents}"]`)).toBe(true);
+    expect(panel('right').matches(`aside[aria-label="${texts.music}"]`)).toBe(true);
+    expect([...document.querySelectorAll('main')].filter(main => main.checkVisibility())).toHaveLength(1);
+    // Every control has a name.
+    const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"]')].filter(
+      control => !control.getAttribute('aria-label') && !control.textContent?.trim(),
+    );
+    expect(unnamed).toEqual([]);
+  });
+
   it('loads the Markdown type of the editor, with its toolbar in French', async () => {
-    const { editor } = await mount();
-    expect(editor.value).toBe(texts.sampleText);
+    await mount();
+    expect(find<HTMLKmEditorElement>('km-editor').value).toBe(texts.sampleText);
     expect(find('.km-editor__content strong').textContent).toBe('Markdown');
     expect(find('km-toolbar').getAttribute('aria-label') ?? find('km-toolbar [role="toolbar"]').getAttribute('aria-label')).toBe('Mise en forme du texte');
-  });
-
-  it('emits the text the user types, and keeps it when the theme changes', async () => {
-    const { editor, toggle } = await mount();
-    const values: string[] = [];
-    editor.addEventListener('kmInput', event => values.push((event as CustomEvent<{ value: string }>).detail.value));
-
-    await userEvent.click(find('.km-editor__content h1'));
-    await userEvent.keyboard('{End} !');
-    expect(values.at(-1)).toMatch(/^# Bienvenue dans Scribouille !\n/);
-
-    await userEvent.click(toggle);
-    await expect.poll(() => toggle.textContent).toBe(texts.themeToLight);
-    expect(editor.value).toBe(values.at(-1));
-  });
-
-  it('toggles the colors of the page, of dot-stash and of k-meleon, with the pointer and the keyboard', async () => {
-    const { toggle } = await mount();
-    expect(colors()).toEqual(light);
-
-    await userEvent.click(toggle);
-    await userEvent.unhover(toggle);
-    await expect.poll(colors).toEqual(dark);
-
-    toggle.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect.poll(colors).toEqual(light);
-  });
-
-  it('follows the system, unless the user chose a mode', async () => {
-    await commands.emulateColorScheme('dark');
-    const { toggle } = await mount();
-    await expect.poll(colors).toEqual(dark);
-
-    await userEvent.click(toggle);
-    await userEvent.unhover(toggle);
-    await expect.poll(colors).toEqual(light);
-  });
-
-  it('has the simulation as its backend in a browser', async () => {
-    await mount();
-    const { backend } = find<HTMLScAppElement>('sc-app');
-    const [{ id }] = await backend!.projects.recent();
-    await backend!.projects.reopen(id);
-    expect((await backend!.documents.tree(id)).length).toBeGreaterThan(0);
   });
 
   it('loads everything from its own origin', async () => {

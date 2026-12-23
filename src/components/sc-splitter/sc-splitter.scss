@@ -1,0 +1,48 @@
+// A thin area to grab between a panel and the text: a line shows on hover, and the focus ring of the theme from the keyboard.
+
+sc-splitter {
+  flex: none;
+  position: relative;
+  inline-size: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(50% - 1px);
+    inline-size: 2px;
+    background: transparent;
+  }
+
+  &:hover::after,
+  &.--dragging::after,
+  &:focus-visible::after {
+    background: var(--sc-color-accent);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  // Folded: still there, to unfold with Enter or by pulling, with its line so that it can be found.
+  &.--collapsed::after {
+    background: var(--sc-color-line);
+  }
+
+  &.--collapsed:hover::after,
+  &.--collapsed:focus-visible::after {
+    background: var(--sc-color-accent);
+  }
+
+  @media (forced-colors: active) {
+    &::after {
+      border-inline-start: 1px solid CanvasText;
+    }
+  }
+}

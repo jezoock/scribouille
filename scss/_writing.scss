@@ -4,11 +4,12 @@
 
 :root {
   --sc-font-family-writing: #{tokens.$font-family-writing};
+  --sc-font-size-writing: 1.1875rem;
 }
 
 km-editor {
   --km-editor-font-family: var(--sc-font-family-writing);
-  --km-editor-font-size: 1.1875rem;
+  --km-editor-font-size: var(--sc-font-size-writing);
   --km-editor-line-height: 1.7;
   --km-editor-padding: 2rem;
   --km-content-heading-font-family: var(--sc-font-family-writing);

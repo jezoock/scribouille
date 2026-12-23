@@ -1,21 +1,143 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
 sc-app {
-  display: block;
-  max-inline-size: 48rem;
-  margin-inline: auto;
-  padding: ds.ds-spacing(5);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  block-size: 100vh;
+  block-size: 100dvh;
+  overflow: hidden;
 }
 
-.sc-app__header {
+.sc-app__bar {
   display: flex;
-  gap: ds.ds-spacing(4);
+  flex: none;
+  gap: ds.ds-spacing(2);
   align-items: center;
   justify-content: space-between;
-  margin-block-end: ds.ds-spacing(5);
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
 }
 
-.sc-app__name {
-  margin: 0;
-  font-size: ds.ds-token(font-size, 400);
+.sc-app__group {
+  display: flex;
+  gap: ds.ds-spacing(1);
+  align-items: center;
+
+  // The name of the project gives its place first.
+  &.--start {
+    min-inline-size: 0;
+  }
+}
+
+.sc-app__project {
+  min-inline-size: 0;
+  overflow: hidden;
+  margin: 0 0 0 ds.ds-spacing(1);
+  font-size: ds.ds-token(font-size, 200);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// The only thing left in the focus mode, with the text: quiet, in the corner, always there.
+.sc-app__exit {
+  position: absolute;
+  inset-block-start: ds.ds-spacing(2);
+  inset-inline-end: ds.ds-spacing(3);
+  z-index: 3;
+}
+
+.sc-app__notice.ds-alert {
+  flex: none;
+  margin: 0 ds.ds-spacing(3) ds.ds-spacing(2);
+
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.--focus .sc-app__notice.ds-alert {
+  margin-block-start: ds.ds-spacing(2);
+
+  // Clear of the button that leaves the focus mode.
+  margin-inline-end: ds.ds-spacing(8);
+}
+
+.sc-app__welcome {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.sc-app__workspace {
+  display: flex;
+  flex: 1;
+  position: relative;
+  min-block-size: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.sc-app__side {
+  flex: none;
+  overflow-y: auto;
+  background: var(--sc-color-surface-alt);
+
+  &.--left {
+    inline-size: var(--sc-app-left-width);
+  }
+
+  &.--right {
+    inline-size: var(--sc-app-right-width);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.sc-app__page {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-y: auto;
+
+  // The toolbar of the editor is sticky: what takes the focus is not scrolled under it.
+  scroll-padding-block-start: 3rem;
+}
+
+// A narrow window: the panels open over the text, which keeps its width.
+sc-app.--narrow {
+  .sc-app__side {
+    position: absolute;
+    inset-block: 0;
+    z-index: 2;
+    box-shadow: 0 0 1rem var(--sc-color-shadow);
+
+    &.--left {
+      inset-inline-start: 0;
+      inline-size: min(var(--sc-app-left-width), 100% - 3rem);
+    }
+
+    &.--right {
+      inset-inline-end: 0;
+      inline-size: min(var(--sc-app-right-width), 100% - 3rem);
+    }
+  }
+}
+
+.sc-app__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--sc-color-shadow);
 }

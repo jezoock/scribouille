@@ -1,0 +1,83 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-welcome {
+  display: block;
+  padding: ds.ds-spacing(7) ds.ds-spacing(5);
+}
+
+.sc-welcome__body {
+  max-inline-size: 30rem;
+  margin-inline: auto;
+
+  > ds-trigger {
+    display: inline-block;
+  }
+}
+
+.sc-welcome__name {
+  margin: 0;
+  font-family: var(--sc-font-family-writing);
+  font-size: ds.ds-token(font-size, 700);
+  font-weight: normal;
+}
+
+.sc-welcome__lead {
+  margin-block: ds.ds-spacing(2) ds.ds-spacing(6);
+  font-family: var(--sc-font-family-writing);
+  color: var(--sc-color-ink-muted);
+}
+
+// The name of the new project, then its button.
+.sc-welcome__create {
+  margin-block-start: ds.ds-spacing(6);
+
+  ds-field {
+    display: grid;
+    margin-block-end: ds.ds-spacing(2);
+  }
+
+  ds-trigger {
+    display: inline-block;
+  }
+}
+
+.sc-welcome__title {
+  margin-block: ds.ds-spacing(6) ds.ds-spacing(2);
+  font-size: ds.ds-token(font-size, 200);
+}
+
+.sc-welcome__none {
+  color: var(--sc-color-ink-muted);
+}
+
+.sc-welcome__recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-welcome__project {
+  display: block;
+  inline-size: 100%;
+  padding: ds.ds-spacing(2) ds.ds-spacing(3);
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: var(--sc-color-surface-sunken);
+  }
+}
+
+.sc-welcome__project-name {
+  display: block;
+}
+
+.sc-welcome__location {
+  display: block;
+  font-size: ds.ds-token(font-size, 100);
+  color: var(--sc-color-ink-muted);
+}
