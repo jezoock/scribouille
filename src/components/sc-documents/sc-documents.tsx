@@ -161,6 +161,12 @@ export class ScDocuments {
     this.lastKey = event.key;
   }
 
+  /** What a double click activates does not come from an Enter typed before it. */
+  @Listen('pointerdown', { capture: true })
+  onAnyPointer() {
+    this.lastKey = undefined;
+  }
+
   /** A menu or a question over a panel that folds or moves would be left alone on the screen, or lost with it. */
   @Listen('resize', { target: 'window' })
   onResize() {

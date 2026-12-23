@@ -125,6 +125,13 @@ describe('sc-documents', () => {
       await expect.poll(expanded).toBe('false');
       await userEvent.click(find('.ds-tree__item[data-key="Notes"] .ds-tree__toggle'));
       await expect.poll(expanded).toBe('true');
+      // A double click does not count for an Enter typed before it.
+      await focusNode('Notes');
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(expanded).toBe('false');
+      await userEvent.dblClick(label('Notes'));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect(expanded()).toBe('true');
       expect(opened).toEqual([]);
     });
 
