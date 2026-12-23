@@ -1,5 +1,6 @@
 //! The desktop shell of Scribouille: what the page can call is in `commands.rs`, and `docs/contracts.md` describes it.
 
+pub mod closing;
 pub mod disk;
 pub mod documents;
 pub mod error;
@@ -24,11 +25,18 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 
 /// Runs the application until its window closes.
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(closing::menu::build)
+        .on_menu_event(closing::menu::on_event);
+    builder
         .invoke_handler(ipc::handler())
+        .on_window_event(closing::on_window_event)
         .setup(|app| {
             projects::setup(app.handle())?;
             llm::setup(app.handle())?;
+            closing::setup(app.handle())?;
             Ok(())
         })
         .run(context())

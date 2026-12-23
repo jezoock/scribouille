@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { Backend } from '../../backend/backend';
+import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 
 type StencilElement = HTMLElement & { componentOnReady: () => Promise<unknown> };
@@ -29,10 +30,14 @@ const append = async (backend?: Backend) => {
   return app;
 };
 
-/** The application once the last project is open, the keyboard in its text. */
-const mount = async (backend?: Backend) => {
+const first = 'Chapitres/01 - Le départ.md';
+
+/** The application once the last project is open with its first document, the keyboard in its text. */
+const mount = async (backend: Backend = createSimulation()) => {
+  const [project] = await backend.projects.recent();
+  localStorage.setItem(`sc-tabs:${project.id}`, JSON.stringify({ paths: [first], front: first }));
   const app = await append(backend);
-  await expect.poll(() => document.querySelector('.km-editor__content h1')?.textContent).toBe('Bienvenue dans Scribouille');
+  await expect.poll(() => document.querySelector('.km-editor__content h1')?.textContent).toBe('Le départ');
   await hasFocus(content);
   return app;
 };
@@ -96,7 +101,7 @@ describe('sc-app', () => {
       expect(find('h1').textContent).toBe('Le dernier train');
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, true]);
       const page = find('.sc-app__page').getBoundingClientRect();
-      const column = find('.sc-editor__page').getBoundingClientRect();
+      const column = find('.sc-document__page').getBoundingClientRect();
       expect(Math.abs(column.left - page.left - (page.right - column.right))).toBeLessThanOrEqual(1);
       // The application takes the window, and only the zones scroll.
       expect(find('sc-app').getBoundingClientRect().height).toBe(window.innerHeight);
@@ -132,7 +137,7 @@ describe('sc-app', () => {
       await userEvent.keyboard('{Tab}');
       await userEvent.keyboard('Nouvelles{Enter}');
       await expect.poll(() => find('h1').textContent).toBe('Nouvelles');
-      await hasFocus(content);
+      await hasFocus(() => find('.sc-editor__empty'));
     });
 
     it('asks for the name of a new project', async () => {
@@ -238,7 +243,7 @@ describe('sc-app', () => {
       expect(visible(`button[aria-label="${texts.leaveFocusMode}"]`)).toBe(true);
       await hasFocus(content);
       await userEvent.keyboard('{End} encore');
-      expect(content().querySelector('h1')!.textContent).toBe('Bienvenue dans Scribouille encore');
+      expect(content().querySelector('h1')!.textContent).toBe('Le départ encore');
 
       // Escape in the text is the editor's.
       await userEvent.keyboard('{Escape}');
@@ -350,7 +355,7 @@ describe('sc-app', () => {
       await expect.poll(() => visible('header')).toBe(false);
       expect(noHorizontalScroll()).toBe(true);
       const exit = button(texts.leaveFocusMode).getBoundingClientRect();
-      expect(find('.sc-editor__page .km-editor__content').getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
+      expect(find('.sc-document__page .km-editor__content').getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
     });
 
     it('opens one panel at a time over the text, and gives the keyboard back', async () => {
@@ -400,6 +405,67 @@ describe('sc-app', () => {
     });
   });
 
+  describe('the tree and the text', () => {
+    const node = (path: string) => document.querySelector<HTMLElement>(`.ds-tree__item[data-key="${path}"]`);
+    const row = (path: string) => node(path)!.querySelector<HTMLElement>('.ds-tree__label')!;
+    const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].map(tab => tab.title);
+    const choose = async (label: string) => {
+      const choice = () => [...document.querySelectorAll<HTMLElement>('.sc-document__choice')].find(({ textContent }) => textContent === label);
+      await expect.poll(choice).toBeTruthy();
+      await userEvent.click(choice()!);
+    };
+    const start = async () => {
+      // The simulation of the page, whose errors are those that its components know.
+      const { backend } = await append();
+      await expect.poll(() => node('Chapitres')).not.toBeNull();
+      await userEvent.click(row('Chapitres'));
+      await expect.poll(() => node(first)).not.toBeNull();
+      await userEvent.click(row(first));
+      await expect.poll(() => document.activeElement?.closest('sc-document')).toBeTruthy();
+      return (backend as Simulation).controls;
+    };
+
+    it('open a new document, and follow its name and its trash', async () => {
+      const { readFile } = await start();
+      await userEvent.click(find('.sc-documents__header [data-action="new"]'));
+      await userEvent.click(find('.sc-menu__item[data-id="new:markdown"]'));
+      await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+      await userEvent.keyboard('Épilogue{Enter}');
+      const [created, renamed] = ['Chapitres/Épilogue.md', 'Chapitres/Fin.md'];
+      await expect.poll(tabs).toEqual([first, created]);
+      await expect.poll(() => document.activeElement?.closest('sc-document:not([hidden])')).toBeTruthy();
+      await userEvent.keyboard('Le quai est vide.');
+      node(created)!.focus();
+      await userEvent.keyboard('{F2}');
+      await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+      await userEvent.keyboard('Fin{Enter}');
+      await expect.poll(tabs).toEqual([first, renamed]);
+      // What was not saved yet went with it.
+      expect(new TextDecoder().decode(readFile(renamed)!)).toBe('Le quai est vide.\n');
+      await hasFocus(() => node(renamed)!);
+      await userEvent.keyboard('{Delete}');
+      await expect.poll(() => document.querySelector('dialog [data-answer="confirm"]')).not.toBeNull();
+      await userEvent.click(find('dialog [data-answer="confirm"]'));
+      await expect.poll(tabs).toEqual([first]);
+      await expect.poll(() => node(renamed)).toBeNull();
+    });
+
+    it('show the copy of a conflict, and a document created again', async () => {
+      const { writeFile, removeEntry } = await start();
+      await userEvent.keyboard('Moi. ');
+      writeFile(first, '# Eux\n');
+      await choose(texts.keepBoth);
+      const copy = `${first.slice(0, -3)} (${texts.copyName(1)}).md`;
+      await expect.poll(() => node(copy)?.getAttribute('aria-selected')).toBe('true');
+      expect(row(copy).textContent).toBe(`01 - Le départ (${texts.copyName(1)})`);
+
+      removeEntry(copy);
+      await expect.poll(() => node(copy)).toBeNull();
+      await choose(texts.recreate);
+      await expect.poll(() => node(copy)?.getAttribute('aria-selected')).toBe('true');
+    });
+  });
+
   it('keeps a message clear of the way out of the focus mode', async () => {
     const { backend } = await mount();
     backend!.settings.write = () => Promise.reject({ code: 'diskFailed', detail: 'plus de place' });
@@ -418,7 +484,7 @@ describe('sc-app', () => {
     expect(panel('right').matches(`aside[aria-label="${texts.music}"]`)).toBe(true);
     expect([...document.querySelectorAll('main')].filter(main => main.checkVisibility())).toHaveLength(1);
     // Every control has a name.
-    const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"]')].filter(
+    const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"][tabindex]')].filter(
       control => !control.getAttribute('aria-label') && !control.textContent?.trim(),
     );
     expect(unnamed).toEqual([]);
@@ -426,8 +492,7 @@ describe('sc-app', () => {
 
   it('loads the Markdown type of the editor, with its toolbar in French', async () => {
     await mount();
-    expect(find<HTMLKmEditorElement>('km-editor').value).toBe(texts.sampleText);
-    expect(find('.km-editor__content strong').textContent).toBe('Markdown');
+    expect(find('.km-editor__content strong').textContent).toBe('six heures');
     expect(find('km-toolbar').getAttribute('aria-label') ?? find('km-toolbar [role="toolbar"]').getAttribute('aria-label')).toBe('Mise en forme du texte');
   });
 

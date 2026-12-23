@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '../../backend/generated';
-import {
-  ancestorsOf,
-  countFiles,
-  draftKey,
-  indexEntries,
-  labelsOf,
-  listFolders,
-  newName,
-  remap,
-  renamedTo,
-  sortEntries,
-  splitName,
-  toNodes,
-  typeOfName,
-  type TreeNode,
-} from './nodes';
+import { splitName, typeOfName } from '../../names';
+import { ancestorsOf, countFiles, draftKey, indexEntries, labelsOf, listFolders, newName, remap, renamedTo, sortEntries, toNodes, type TreeNode } from './nodes';
 
 const file = (path: string, type: 'markdown' | 'plain' | 'screenplay' | null = typeOfName(path)): Entry => ({ kind: 'file', path, type });
 const folder = (path: string, ...children: Entry[]): Entry => ({ kind: 'folder', path, children });

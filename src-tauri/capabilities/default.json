@@ -33,6 +33,7 @@
     "allow-git-resolve",
     "allow-settings-read",
     "allow-settings-write",
-    "allow-settings-choose-command"
+    "allow-settings-choose-command",
+    "allow-window-close"
   ]
 }

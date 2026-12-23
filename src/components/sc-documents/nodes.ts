@@ -1,7 +1,8 @@
 // What the tree shows of the entries of a project, and the names and paths it asks the backend for. No state, no page.
 import type { Components } from 'dot-stash';
-import { documentTypes, type DocumentType, type Entry, type EntryPath } from '../../backend/generated';
+import type { DocumentType, Entry, EntryPath } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
+import { nameOf, shortNameOf, splitName, typeOfName } from '../../names';
 
 export type TreeNode = Exclude<Components.DsTree['items'], string | undefined>[number];
 type Badge = NonNullable<TreeNode['badges']>[number];
@@ -24,8 +25,6 @@ const icons: Record<DocumentType, string> = { markdown: 'file-text', screenplay:
 /** No entry has a hidden name: this one is free for the draft. */
 const draftName = '.new';
 
-export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-
 /** The folder that holds an entry: '' for the project. */
 export const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 
@@ -40,15 +39,6 @@ export const ancestorsOf = (path: string): string[] => {
   const parent = parentOf(path);
   return parent ? [...ancestorsOf(parent), parent] : [];
 };
-
-/** The name without its extension, then the extension with its dot, or ''. */
-export const splitName = (name: string): [string, string] => {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
-};
-
-/** The type the application gives to a file of this name, as the backend does (DOC-2). */
-export const typeOfName = (name: string): DocumentType | null => documentTypes[splitName(name)[1].slice(1).toLowerCase()] ?? null;
 
 /** The name of a new entry, from what the user typed: a document gets the extension of the type chosen, unless one was typed. */
 export const newName = (typed: string, kind: NewKind) => (kind === 'folder' || typeOfName(typed) ? typed : typed + extensions[kind]);
@@ -65,13 +55,7 @@ export const renamedTo = (entry: Entry, typed: string) => {
 
 const collator = new Intl.Collator('fr', { numeric: true });
 
-/** The name without the extension that says the type, when the rest still is a name by itself. */
-const shortName = (entry: Entry) => {
-  const name = nameOf(entry.path);
-  if (entry.kind === 'folder' || !entry.type) return name;
-  const [short] = splitName(name);
-  return short === short.trim() && !typeOfName(short) ? short : name;
-};
+const shortName = (entry: Entry) => (entry.kind === 'folder' ? nameOf(entry.path) : shortNameOf(nameOf(entry.path)));
 
 /** Folders first, then files, as a French reader sorts them: 2 before 10, "Chapitre" before "Chapitre 2". */
 export const sortEntries = (entries: Entry[]) =>

@@ -1,0 +1,140 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-document {
+  --sc-editor-gutter: #{ds.ds-spacing(5)};
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media (width <= 30rem) {
+    --sc-editor-gutter: #{ds.ds-spacing(3)};
+  }
+}
+
+.sc-document__scroller {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+
+  // The toolbar of the editor is sticky: what takes the focus is not scrolled under it.
+  scroll-padding-block-start: 3rem;
+}
+
+// A column of 65 to 75 characters, centred: the measure is counted in the font of the text.
+.sc-document__page {
+  max-inline-size: calc(58ch + 2 * var(--sc-editor-gutter));
+  margin-inline: auto;
+  font-family: var(--sc-font-family-writing);
+  font-size: var(--sc-font-size-writing);
+}
+
+// The page is the whole zone, not a box in it: no border, and the caret is the focus of the text.
+sc-document km-editor {
+  --km-editor-border-color: transparent;
+  --km-editor-padding: #{ds.ds-spacing(4)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+  --km-editor-focus-color: transparent;
+  --km-editor-readonly-background: transparent;
+  --km-editor-source-background: transparent;
+}
+
+sc-document km-editor > km-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  border-block-end-color: var(--sc-color-line);
+  background: var(--sc-color-surface);
+}
+
+.sc-document__message {
+  padding: ds.ds-spacing(2) ds.ds-spacing(4);
+  border-block-end: 1px solid var(--sc-color-line);
+  background: var(--sc-color-surface-alt);
+  font-size: ds.ds-token(font-size, 200);
+
+  &.--problem {
+    border-inline-start: 3px solid var(--sc-color-warning);
+  }
+
+  &.--protection {
+    color: var(--sc-color-ink-muted);
+  }
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    color: var(--sc-color-ink);
+  }
+}
+
+.sc-document__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: ds.ds-spacing(1) ds.ds-spacing(4);
+  margin-block-start: ds.ds-spacing(1);
+}
+
+.sc-document__choice {
+  padding: ds.ds-spacing(1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--sc-color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--sc-color-accent-strong);
+  }
+}
+
+.sc-document__front-matter {
+  margin: ds.ds-spacing(3) var(--sc-editor-gutter) 0;
+  font-family: ds.ds-token(font-family, default);
+  font-size: ds.ds-token(font-size, 100);
+  color: var(--sc-color-ink-muted);
+
+  summary {
+    cursor: pointer;
+  }
+
+  pre {
+    margin-block: ds.ds-spacing(2) 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+// The focus mode: no toolbar, more air above the text, and a gutter that keeps it clear of the button to leave.
+sc-editor.--focus {
+  sc-document {
+    --sc-editor-gutter: #{ds.ds-spacing(7)};
+  }
+
+  km-toolbar {
+    display: none;
+  }
+
+  km-editor {
+    --km-editor-padding: #{ds.ds-spacing(7)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+  }
+
+  .sc-document__front-matter,
+  .sc-document__message.--protection {
+    display: none;
+  }
+
+  .sc-document__message {
+    padding-inline-end: ds.ds-spacing(8);
+    border-block-end: 0;
+    background: transparent;
+  }
+}

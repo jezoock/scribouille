@@ -140,18 +140,45 @@ export const fr = {
   errorPrefix: 'Erreur\u00a0:',
   dismiss: 'Fermer le message',
 
-  editorLabel: 'Texte',
-  sampleText: `# Bienvenue dans Scribouille
+  openDocuments: 'Documents ouverts',
+  closeDocument: (name: string) => `Fermer «\u00a0${name}\u00a0»`,
+  documentUnsaved: 'non enregistré',
+  documentInTrouble: 'à vérifier',
+  wordCount: (count: number) => `${count.toLocaleString('fr-FR')}\u00a0${count > 1 ? 'mots' : 'mot'}`,
+  noDocument: 'Aucun document ouvert.',
+  noDocumentHint: 'Choisissez-en un dans le projet pour écrire.',
+  editorLabel: (name: string) => `Texte de «\u00a0${name}\u00a0»`,
+  editorPlaceholder: 'Écrivez ici…',
+  frontMatter: 'En-tête du document (conservé tel quel)',
+  openFailed: 'Ce document n’a pas pu être ouvert.',
 
-Une page, du texte, et *rien d’autre*. Écrivez ici\u00a0: la mise en forme suit la syntaxe **Markdown**.
+  /** What can happen to an open document: what happened, what is safe, what to do. */
+  inConflict: (name: string) =>
+    `Une autre application a modifié «\u00a0${name}\u00a0» pendant que vous écriviez. Votre texte est gardé ici, et rien n’est écrit avant votre choix.`,
+  noLongerDocument: 'Votre texte est gardé ici, et le fichier n’est pas touché.',
+  isGone: (name: string) => `«\u00a0${name}\u00a0» a été supprimé ou déplacé par une autre application. Votre texte est gardé ici.`,
+  notSaved: 'Votre texte n’est pas encore enregistré. Il est gardé ici, et Scribouille réessaie.',
+  keepMine: 'Garder mon texte',
+  takeTheirs: 'Prendre l’autre version',
+  keepBoth: 'Garder les deux',
+  retry: 'Réessayer',
+  saveCopy: 'Enregistrer une copie',
+  recreate: 'Recréer le document',
+  closeUnsaved: 'Fermer sans enregistrer',
+  copyName: (number: number) => (number === 1 ? 'ma version' : `ma version ${number}`),
+  copySaved: (name: string) => `Votre texte continue dans «\u00a0${name}\u00a0».`,
+  troubleElsewhere: (name: string) => `«\u00a0${name}\u00a0» attend votre décision.`,
+  seeDocument: 'Voir',
 
-- Une idée par ligne
-- Un titre par chapitre
+  /** Why a document is not edited in the rich view. */
+  isProtected: 'Vous écrivez dans le texte source, pour ne rien abîmer\u00a0: la vue mise en forme réécrirait des passages auxquels vous n’avez pas touché.',
+  protectedLine: (line: number) => `Le premier, à la ligne ${line}\u00a0:`,
+  isPreview: 'Aperçu en lecture seule. Écrire dans cette vue changerait aussi des passages auxquels vous n’avez pas touché.',
+  isLocked: 'Ce document contient des caractères invisibles que l’éditeur perdrait. Il est en lecture seule, et le fichier reste tel quel.',
+  showPreview: 'Voir la mise en forme',
+  backToSource: 'Revenir au texte source',
+  editAnyway: 'Écrire ici quand même',
 
-> «\u00a0Écrire, c’est une façon de parler sans être interrompu.\u00a0» — Jules Renard
-
-Ce texte est un exemple\u00a0: il n’est pas encore enregistré.
-`,
   /** By code: read them with `errorText` (src/backend/errors.ts). */
   errors,
 };

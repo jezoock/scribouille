@@ -1,50 +1,164 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
+// The tabs stay, and each document scrolls under them.
 sc-editor {
-  display: block;
-  min-block-size: 100%;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
 }
 
-// A column of 65 to 75 characters, centred: the measure is counted in the font of the text.
-.sc-editor__page {
-  max-inline-size: calc(58ch + 2 * var(--sc-editor-gutter));
-  margin-inline: auto;
-  font-family: var(--sc-font-family-writing);
-  font-size: var(--sc-font-size-writing);
-}
+.sc-editor__tabs {
+  display: flex;
+  flex: none;
+  gap: ds.ds-spacing(2);
+  align-items: center;
+  padding-inline: ds.ds-spacing(2);
+  border-block-end: 1px solid var(--sc-color-line);
 
-sc-editor {
-  --sc-editor-gutter: #{ds.ds-spacing(5)};
-
-  @media (width <= 30rem) {
-    --sc-editor-gutter: #{ds.ds-spacing(3)};
-  }
-}
-
-// The page is the whole zone, not a box in it: no border, and the caret is the focus of the text.
-sc-editor km-editor {
-  --km-editor-border-color: transparent;
-  --km-editor-padding: #{ds.ds-spacing(4)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
-  --km-editor-focus-color: transparent;
-}
-
-sc-editor km-editor > km-toolbar {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  border-block-end-color: var(--sc-color-line);
-  background: var(--sc-color-surface);
-}
-
-// The focus mode: no toolbar, more air above the text, and a gutter that keeps it clear of the button to leave.
-sc-editor.--focus {
-  --sc-editor-gutter: #{ds.ds-spacing(7)};
-
-  km-toolbar {
+  &[hidden] {
     display: none;
   }
+}
 
-  km-editor {
-    --km-editor-padding: #{ds.ds-spacing(7)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+.sc-editor__list {
+  display: flex;
+  flex: 1;
+  gap: ds.ds-spacing(1);
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sc-color-line) transparent;
+}
+
+.sc-editor__words {
+  flex: none;
+  font-size: ds.ds-token(font-size, 100);
+  color: var(--sc-color-ink-muted);
+  white-space: nowrap;
+}
+
+.sc-tab {
+  display: flex;
+
+  // Names cut to the same first letters would tell nothing: the list scrolls instead.
+  flex: none;
+  align-items: center;
+  max-inline-size: 15rem;
+  border-block-end: 2px solid transparent;
+  color: var(--sc-color-ink-muted);
+
+  &:hover {
+    background: var(--sc-color-surface-sunken);
   }
+
+  &.--front {
+    border-block-end-color: var(--sc-color-accent);
+    color: var(--sc-color-ink);
+  }
+}
+
+.sc-tab__name {
+  display: flex;
+  flex: 1;
+  gap: ds.ds-spacing(1);
+  align-items: center;
+  min-inline-size: 0;
+  padding: ds.ds-spacing(2) 0 ds.ds-spacing(2) ds.ds-spacing(2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: ds.ds-token(font-size, 100);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.sc-tab__text,
+.sc-tab__folder {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-tab__folder {
+  flex-shrink: 2;
+  color: var(--sc-color-ink-muted);
+}
+
+// Not saved: a dot. Something to decide: a bigger one, of the color of a warning.
+.sc-tab__sign {
+  flex: none;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--sc-color-ink-muted);
+
+  &.--trouble {
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    background: var(--sc-color-warning);
+  }
+}
+
+.sc-tab__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-inline: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  opacity: 0;
+
+  .sc-tab:hover &,
+  .sc-tab.--front & {
+    opacity: 1;
+  }
+
+  &:hover {
+    background: var(--sc-color-fill);
+    color: var(--sc-color-ink);
+  }
+}
+
+.sc-editor__elsewhere {
+  font-size: ds.ds-token(font-size, 100);
+  color: var(--sc-color-ink-muted);
+
+  p {
+    margin: 0;
+
+    // Clear of the button that leaves the focus mode.
+    padding: ds.ds-spacing(2) ds.ds-spacing(8) ds.ds-spacing(2) ds.ds-spacing(4);
+  }
+}
+
+.sc-editor__empty {
+  display: grid;
+  flex: 1;
+  gap: ds.ds-spacing(1);
+  place-content: center;
+  padding: ds.ds-spacing(4);
+  color: var(--sc-color-ink-muted);
+  text-align: center;
+  outline: none;
+
+  p {
+    margin: 0;
+  }
+}
+
+.sc-editor__nothing {
+  font-family: var(--sc-font-family-writing);
+  font-size: ds.ds-token(font-size, 400);
 }

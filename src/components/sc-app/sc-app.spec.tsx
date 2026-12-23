@@ -60,7 +60,7 @@ describe('sc-app', () => {
     expect(find('h1')?.textContent).toBe('Le dernier train');
     expect(panel('left').querySelector('sc-documents')).not.toBeNull();
     expect(panel('right').querySelector('sc-music')).not.toBeNull();
-    expect(find('main.sc-app__page sc-editor km-editor')?.getAttribute('type')).toBe('markdown');
+    expect(find('main.sc-app__page sc-editor')?.textContent).toContain(texts.noDocument);
     expect(find('sc-welcome')).toBeNull();
     expect(find('.sc-app__workspace')!.hidden).toBe(false);
   });
@@ -126,6 +126,31 @@ describe('sc-app', () => {
     expect((await backend.settings.read()).lastProject).not.toBeNull();
   });
 
+  it('saves before the window closes, and lets the user choose when it cannot', async () => {
+    const { backend, find, settle } = await mount();
+    const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
+    backend.controls.cancelNextDialog();
+    backend.controls.requestClose();
+    await settle();
+    expect([save.mock.calls.length, backend.controls.isWindowClosed()]).toEqual([1, false]);
+    save.mockRejectedValue(new Error('unexpected'));
+    backend.controls.cancelNextDialog();
+    backend.controls.requestClose();
+    await settle();
+    expect(backend.controls.isWindowClosed()).toBe(false);
+    save.mockResolvedValue(true);
+    backend.controls.requestClose();
+    await settle();
+    expect(backend.controls.isWindowClosed()).toBe(true);
+  });
+
+  it('closes the window from the welcome screen', async () => {
+    const { backend, settle } = await closed();
+    backend.controls.requestClose();
+    await settle();
+    expect(backend.controls.isWindowClosed()).toBe(true);
+  });
+
   it('gives new documents and a new text to each project, and keeps the music', async () => {
     const { find, click, button } = await mount();
     const [documents, editor, music] = [find('sc-documents'), find('sc-editor'), find('sc-music')];
@@ -154,6 +179,13 @@ describe('sc-app', () => {
     find('sc-editor')!.dispatchEvent(new CustomEvent('scCurrentDocument', { detail: 'Notes/a.md' }));
     await settle();
     expect(find<HTMLScDocumentsElement>('sc-documents')!.current).toBe('Notes/a.md');
+  });
+
+  it('tells the documents that the text went to a new one', async () => {
+    const { find } = await mount();
+    const readAgain = vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
+    find('sc-editor')!.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
+    expect(readAgain).toHaveBeenCalledOnce();
   });
 
   it('gives the documents the means to save before they change a file', async () => {
@@ -194,14 +226,14 @@ describe('sc-app', () => {
   });
 
   it('keeps only the text in the focus mode, and brings back what was open', async () => {
-    const { panel, button, shortcut, press, find, click } = await mount();
+    const { root, panel, button, shortcut, press, find, click } = await mount();
     await click(button(texts.music));
     await click(button(texts.focusMode));
     expect(find('header')).toBeNull();
     expect(find('sc-splitter')!.hidden).toBe(true);
     expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
     expect(find('sc-editor')!.getAttribute('class')).toContain('--focus');
-    expect(find('[role="status"]')?.textContent).toBe(texts.focusModeEntered('Ctrl+Maj+F'));
+    expect(Array.from(root.querySelectorAll('[role="status"]')).at(-1)?.textContent).toBe(texts.focusModeEntered('Ctrl+Maj+F'));
 
     // No panel to open in the focus mode.
     await shortcut('D');

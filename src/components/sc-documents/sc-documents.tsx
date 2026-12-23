@@ -1,8 +1,9 @@
-import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, Watch, forceUpdate, h } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, State, Watch, forceUpdate, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import { BackendError, toBackendError } from '../../backend/errors';
 import type { Entry, EntryPath, Project, ProjectChange } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
+import { nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
 import { isMac } from '../sc-app/shortcuts';
@@ -18,12 +19,10 @@ import {
   isWithin,
   join,
   listFolders,
-  nameOf,
   newName,
   parentOf,
   remap,
   renamedTo,
-  splitName,
   toNodes,
   type Draft,
   type NewKind,
@@ -146,6 +145,12 @@ export class ScDocuments {
     this.afterRender.splice(0).forEach(resolve => resolve());
   }
 
+  /** Another zone created an entry: the backend does not tell what the application does. */
+  @Method()
+  async readAgain() {
+    await this.refresh();
+  }
+
   @Watch('current')
   onCurrentChange() {
     this.revealCurrent();
@@ -214,6 +219,8 @@ export class ScDocuments {
     this.afterRead.splice(0).forEach(run => run());
     // What was about an entry that is gone goes with it.
     if (this.selected !== undefined && !this.index.has(this.selected)) this.selected = undefined;
+    // The document of the middle may come back: it is then shown again.
+    if (this.revealed !== undefined && !this.index.has(this.revealed)) this.revealed = undefined;
     if (this.draft?.folder && !this.index.has(this.draft.folder)) this.draft = undefined;
     if (this.menu?.path && !this.index.has(this.menu.path)) this.menu = undefined;
     if (this.question && !this.index.has(this.question.path)) this.closeQuestion();

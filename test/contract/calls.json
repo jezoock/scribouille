@@ -204,5 +204,13 @@
         "--quiet"
       ]
     }
+  ],
+  "window_close": [
+    {
+      "saved": true
+    },
+    {
+      "saved": false
+    }
   ]
 }

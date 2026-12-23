@@ -17,7 +17,7 @@ use crate::path::EntryPath;
 use crate::projects::{Project, ProjectChange, ProjectId};
 use crate::settings::{CustomCommand, Preferences, Settings};
 use crate::tags::{ProjectTags, Tag, TagColor, TagId};
-use crate::{documents, git, llm, projects, settings, tags};
+use crate::{closing, documents, git, llm, projects, settings, tags};
 
 /// The name of the event of [`project_changed`].
 pub const PROJECT_CHANGED: &str = "project-changed";
@@ -25,6 +25,14 @@ pub const PROJECT_CHANGED: &str = "project-changed";
 /// Tells the page that something changed in the open project, by another hand than the page's.
 pub fn project_changed<R: Runtime>(app: &AppHandle<R>, change: &ProjectChange) -> Result<()> {
     app.emit(PROJECT_CHANGED, change).map_err(Error::internal)
+}
+
+/// The name of the event of [`close_requested`].
+pub const CLOSE_REQUESTED: &str = "close-requested";
+
+/// Asks the page to save everything and to answer with `window_close`.
+pub fn close_requested<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
+    app.emit(CLOSE_REQUESTED, ()).map_err(Error::internal)
 }
 
 /// An argument sent by the page. One that is not valid is refused with an [`Error`], where Tauri gives a text.

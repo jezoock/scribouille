@@ -31,6 +31,7 @@ export const results: { [Name in keyof Commands]: Commands[Name]['result'][] } =
   settings_read: [{"preferences":{"theme":"system","provider":null},"customCommand":null,"lastProject":null},{"preferences":{"theme":"dark","provider":"custom"},"customCommand":{"program":"/usr/bin/llm","arguments":["--quiet"]},"lastProject":"p1"}],
   settings_write: [null],
   settings_choose_command: [{"program":"/usr/bin/llm","arguments":[]},null],
+  window_close: [null],
 };
 
 /** Events of the commands that send some. */
@@ -42,6 +43,7 @@ export const commandEvents: { [Name in keyof Commands]?: Commands[Name]['events'
 
 export const events: { [Name in keyof Events]: Events[Name][] } = {
   'project-changed': [{"project":"p1","paths":["Chapitres/01.md"],"tags":false}],
+  'close-requested': [null],
 };
 
 /** An error of each code. */
