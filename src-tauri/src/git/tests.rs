@@ -85,8 +85,9 @@ impl World {
         }
     }
 
+    /// In the form that git reads on Windows.
     fn path(&self, name: &str) -> PathBuf {
-        self.disk.path().join(name)
+        dunce::simplified(self.disk.path()).join(name)
     }
 
     fn remote(&self, name: &str) -> PathBuf {
@@ -159,7 +160,7 @@ impl World {
 
     fn host(&self) -> Host {
         let remotes = self.path("remotes");
-        let base = dunce::simplified(&remotes).display().to_string().replace('\\', "/");
+        let base = remotes.display().to_string().replace('\\', "/");
         Host {
             base: format!("file:///{}/", base.trim_start_matches('/')),
             protocols: "file".into(),
