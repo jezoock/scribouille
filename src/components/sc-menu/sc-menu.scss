@@ -65,7 +65,7 @@ sc-menu {
     border-radius: 50%;
   }
 
-  &[aria-checked='true']::before {
+  &[role='menuitemradio'][aria-checked='true']::before {
     background: currentcolor;
 
     @media (forced-colors: active) {

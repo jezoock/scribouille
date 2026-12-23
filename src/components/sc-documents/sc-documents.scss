@@ -14,15 +14,15 @@ sc-documents {
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 1px;
   align-items: center;
-  padding: ds.ds-spacing(2) ds.ds-spacing(2) ds.ds-spacing(1) ds.ds-spacing(3);
+  padding: ds.ds-spacing(2) ds.ds-spacing(1) ds.ds-spacing(1) ds.ds-spacing(2);
   background: var(--sc-color-surface-alt);
 
   // Room for the title in the narrowest panel.
   .sc-icon-button {
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
+    inline-size: 1.625rem;
+    block-size: 1.625rem;
   }
 
   .sc-icon-button[data-action='view']:has(~ .sc-documents__filter) {

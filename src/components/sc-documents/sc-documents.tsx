@@ -424,8 +424,10 @@ export class ScDocuments {
     const { origin } = this;
     await this.rendered();
     if (!this.focusIsHere()) return;
-    if (origin?.isConnected && this.host.contains(origin) && !this.tree?.contains(origin)) origin.focus();
-    else {
+    if (origin?.isConnected && this.host.contains(origin) && !this.tree?.contains(origin)) {
+      origin.focus();
+      this.uncoverFilter(origin);
+    } else {
       const path = origin?.getAttribute('data-key');
       await this.focusNode(path && this.index.has(path) ? path : this.selected);
     }
@@ -730,8 +732,12 @@ export class ScDocuments {
   private closeMenu(menu: OpenMenu) {
     if (this.menu !== menu) return;
     this.menu = undefined;
-    // The button gets the keyboard back with its tooltip, which would cover the line of the filter under it.
-    if (menu.anchor?.dataset.action === 'view') this.rendered().then(() => this.hideTooltips());
+    if (menu.anchor) this.uncoverFilter(menu.anchor);
+  }
+
+  /** The button of the filter gets the keyboard back with its tooltip, which would cover the line of the filter under it. */
+  private uncoverFilter(button: HTMLElement) {
+    if (button.dataset.action === 'view') this.rendered().then(() => this.hideTooltips());
   }
 
   private openMenu(menu: Omit<OpenMenu, 'id'>) {
