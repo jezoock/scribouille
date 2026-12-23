@@ -57,14 +57,20 @@ jobs:
         run: npm run test:browser
 
   rust:
-    name: Rust (format, Clippy, tests)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Links, names and locks of files are not the same on the three systems, nor is the code that handles them.
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Install the system libraries of Tauri
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev build-essential
@@ -80,6 +86,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Check formatting
+        if: runner.os == 'Linux'
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
       - name: Set up Node.js
@@ -88,9 +95,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Install dependencies
+        run: npm ci
+
       # The crate embeds the page (www/), and its tests check the policy the page gets.
       - name: Build the page
-        run: npm ci && npm run build
+        run: npm run build
 
       # `custom-protocol` embeds the page, as `tauri build` does: without it, the tests of the page are left out.
       - name: Clippy
