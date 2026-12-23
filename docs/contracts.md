@@ -1,0 +1,175 @@
+# Contract between the shell and the interface
+
+What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 28 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
+
+## Where things are
+
+| What                                            | Where                                                                       |
+| ----------------------------------------------- | --------------------------------------------------------------------------- |
+| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                                 |
+| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm.rs`, `git.rs`, `settings.rs` |
+| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                    |
+| Between the two: arguments, threads, handler    | `ipc.rs`                                                                    |
+| The interface                                   | `src/backend/backend.ts` (`Backend`)                                        |
+| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                           |
+| The rules below, as tests                       | `test/contract/suite.ts`                                                    |
+
+From `commands.rs`, `build.rs` makes a permission per command, `ipc.rs` makes the commands, and `cargo test` writes `src/backend/generated.ts` and `test/contract/samples.ts`. It fails when it had to change one: commit the new file. In the other direction, `npm test` writes the calls of the client in `test/contract/calls.json` (`npx vitest run --project node -u` to update it), and `cargo test` checks that the commands take them.
+
+**To change the contract**: a line in `commands.rs`, its function in the domain, its permission in `capabilities/default.json`, `cargo test`, then what the type check asks for (`backend.ts`, `tauri.ts`, the simulation, `src/i18n/fr.ts`), and a rule here with its test.
+
+## Calls
+
+- A command rejects with an `Error` (`error.rs`): a stable `code` and its parameters. The interface wraps it in a `BackendError`, and `errorText(error)` gives its text in French. The type of `errors` in `fr.ts` needs a text for every code.
+- A function of a domain is a plain function that may block: it runs on a thread of its own, never on the main one. Several can run at the same time.
+- A command that sends events while it runs has a channel. Channels keep the order, and an event may arrive before the command returns.
+- There is one event for the whole application: `project-changed`, sent with `ipc::project_changed`.
+- A native dialog that the user closes is not an error: the command gives `null` or `false`.
+
+## Rules
+
+The tests have the same names. A test on the Rust side starts with the name of its rule too: `prj_1_…`, `doc_5_…`.
+
+### Projects
+
+- **PRJ-1** A project is a folder that the user chose in a native dialog, or a recent one. The page only knows its id, its name, and its location to show.
+- **PRJ-2** One project is open at a time: opening another one closes it. A command about another project is refused (`projectNotOpen`), so a late save never lands in the wrong folder.
+- **PRJ-3** Opening a project writes nothing in it. `.scribouille/` is created with the first tag.
+- **PRJ-4** The recent projects are listed the last one first, once each. The id of a folder never changes.
+- **PRJ-5** `lastProject` is the project that was open last, and null once the user has closed it.
+- **PRJ-6** `project_create` takes a name, a path of one segment, and never uses a folder that exists.
+- **PRJ-7** `project-changed` tells what another application changed, and what a synchronisation did. The commands of the page are not told. A listener that was stopped gets nothing more.
+
+### Documents
+
+- **DOC-1** Every path is an `EntryPath`: see [Paths](#paths). Another one is refused (`invalidPath`) before anything is done.
+- **DOC-2** The tree has the folders and the files, without the hidden ones (a name that starts with a dot). The type of a file comes from its extension, in the only list there is: `DocumentType::EXTENSIONS`. A file without a type is shown and cannot be opened.
+- **DOC-3** The page gets a text without byte order mark, with `\n` at the end of its lines. Writing the same text leaves the file as it is, to the byte.
+- **DOC-4** A write gives the file its own byte order mark and ends of lines back. A file that ended with a newline still does; a file that did not still does not, whatever the text ends with. The format is the one of the revision `base`, so it survives a save of an empty document. A file that mixes both ends of lines gets the one it has most, when its text changes.
+- **DOC-5** A write starts from a revision. When the file is no longer the one of this revision, the write is a `conflict`, or `notFound` when the file is gone, and nothing is written. There is no forced write: read again, then write.
+- **DOC-6** A revision stands for the bytes of the file, not for its date or its path: the same bytes are the same revision, also after a move. Its content is private to the backend.
+- **DOC-7** A document that is not UTF-8 is refused (`notUtf8`), and what has no type is `notEditable`. Neither is ever written.
+- **DOC-8** A creation never replaces anything, and its folder must exist. A new document has `\n`, no byte order mark, and a final newline unless it is empty.
+- **DOC-9** A move never replaces anything, except to change the case of the same name. It takes a folder with all it holds, and not into itself (`invalidPath`).
+- **DOC-10** `entry_trash` uses the trash of the system. Without one, it fails (`trashUnavailable`) and deletes nothing.
+
+### Tags
+
+- **TAG-1** The tags are listed by name. `tag_assign` replaces the tags of an entry; an empty list removes them.
+- **TAG-2** The name of a tag has no space around it and is not taken, in any case (`tagExists`). Its id is made by the backend and never changes.
+- **TAG-3** The tags belong to a path. They follow what the page moves, with those of all a folder holds, and go away with what it sends to the trash. Read them again after both.
+- **TAG-4** What another application moves or removes leaves its tags at the old path: they come back with the entry, for example after a change of branch.
+- **TAG-5** `project.json` keeps the fields that the application does not know.
+- **TAG-6** A `project.json` that is not valid (`projectFileInvalid`) or from a newer version (`projectFileTooRecent`) is never replaced. The documents can still be read and written; moving or trashing an entry fails, since its tags could not follow.
+- **TAG-7** A change of `project.json` by another hand has `tags: true`, and is not in `paths`.
+
+### LLM
+
+- **LLM-1** `llm_providers` lists every provider, available or not, in the order of `ProviderId`.
+- **LLM-2** A run sends any number of `output`, then `done`, `cancelled` or `failed`, once. The text of `done` is the one to use: the pieces show the progress.
+- **LLM-3** `llm_cancel` ends the run with `cancelled`, and its process with it. Cancelling a run that has ended or never existed does nothing.
+- **LLM-4** One run at a time (`llmBusy`).
+- **LLM-5** A run that started never rejects: it ends with `failed` and a typed error.
+- **LLM-6** A run that cannot start rejects (`llmUnavailable`), and sends no event.
+
+### Git
+
+A first version: T13 may refine it.
+
+- **GIT-1** A project is linked to a repository of GitHub, named `owner/name`, after a native confirmation. The link is the remote `origin` of its git repository, and nothing else: it is not in `project.json`.
+- **GIT-2** `git_sync` commits, pulls and pushes when the user asks, and tells its steps. A document changed on both sides is in `conflicts`: the disk keeps the version of the user, without conflict markers, until `git_resolve` chooses a side. A file without an `EntryPath`, such as `.gitignore`, cannot be in `conflicts`: T13 decides how to tell it, and loses neither version.
+
+### Settings
+
+- **SET-1** `settings_write` changes the `preferences` only.
+- **SET-2** The custom command changes only through `settings_choose_command`: see [the custom command](#the-custom-command).
+
+## The life of a document
+
+What T11 builds on these commands, for each open document:
+
+1. **Read**: keep the text and its `revision`. The document is saved.
+2. **Edit**: the document is to be saved.
+3. **Autosave**: after a pause, `document_write` with the last revision; the answer is the next one. One write at a time for a document: a change made in between waits for the next one. Save before closing a tab, a project or the window, and before a synchronisation.
+4. **Failure**: the text stays in the editor, still to be saved. Never close the tab.
+5. **Conflict**, from a write: stop the autosave of this document and let the user choose. _Keep mine_: read again, then write the text with this new revision. _Take theirs_: read again and replace the text. _Keep both_: `document_create` under another name.
+6. **Change on the disk** (`project-changed` with the path, a folder above it, or no path at all): read again. The same revision: nothing to do. Another one: replace the text when everything was saved, else it is a conflict. `notFound`: keep the text, and offer to create the document again.
+7. **Move**, from the application: save, move, then go on with the new path and the same revision. The type may change with the extension.
+
+## Files
+
+`.scribouille/project.json`, versioned with the project (`project_file.rs`). Keys are sorted, to be easy to merge:
+
+```json
+{
+  "version": 1,
+  "tags": { "0b1e…": { "name": "À relire", "color": "orange" } },
+  "entries": { "Chapitres/01.md": { "tags": ["0b1e…"] } }
+}
+```
+
+`settings.json`, in the configuration folder of the application (`settings.rs`): the settings, and the folders of the recent projects, which the page never gets. When it cannot be read, a copy is kept and the application starts with the default settings.
+
+A field that an older version can ignore does not change `version`. Another change does, and the application then reads the older versions too.
+
+## Security
+
+The right panel will host mPlay3r, whose addons run in the page: **any script of the page can call any command**. So a command never trusts the page.
+
+- Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. A test calls every command, and some that are not listed.
+- The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
+- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`.
+- The content security policy stays as it is: no remote origin.
+
+What remains possible for a script of the page, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, and to run an installed LLM. This is why third-party sources of addons are off by default (decision D7).
+
+### Paths
+
+`EntryPath` (`path.rs`) refuses, on every system: an empty path or segment, `.` and `..`, an absolute path, a drive, `\`, control characters, the names that Windows reserves (`nul.md`), and any name that starts with a dot, which the tree does not show. So the page cannot reach `.git` or `.scribouille`, even written in another way (`.GIT`, `GIT~1`), nor put in `.github/workflows` a file that the user would send to GitHub without seeing it. On Windows, also `< > : " | ? *` and a final dot or space. `test/contract/paths.json` has the cases, for Rust and the simulation.
+
+A path that is allowed can still go through a link. The rules for the disk, which T08 applies:
+
+- Links are not listed in the tree.
+- Before any access, resolve the real path of the entry, or of its folder when the entry is to be created. Outside the real folder of the project, or in a hidden folder of it (`GITHUB~1` is `.github` on Windows): `outsideProject`.
+- A move or a trash acts on the link itself, never on what it points to.
+- A file whose name is not an `EntryPath` is left out of the tree.
+
+### The custom command
+
+For T18:
+
+1. The page calls `settings_choose_command` with the arguments the user typed. It never names a program.
+2. Rust opens a native dialog where the user chooses the program.
+3. Rust shows, in a native dialog, the whole path of the program and each argument on its own line, with control and direction characters made visible. The default button is _Cancel_. Arguments too long to be shown entirely are refused (`invalidArgument`).
+4. Accepted, the command is saved in `settings.json`. A run starts this program with these arguments, without a shell, and the text on its standard input.
+
+## For the next tasks
+
+A task fills in the functions of its domain. The `setup` function of `projects.rs` and `llm.rs` is where it puts its state (`app.manage`) and its plugins, so that `lib.rs` does not change. `Cargo.toml` has a place for the crates of each domain. A domain that grows can become a folder.
+
+Not to change without amending the contract, in its own commit: `commands.rs`, `ipc.rs`, the public types of the domains, `src/backend/backend.ts`, the generated files, and the rules above.
+
+### T08: projects and files
+
+- **Fill in** `projects.rs`, `documents.rs`, and `read` and `write` of `settings.rs` (the last project and the recent ones are there). Add the reading and the writing of `project_file.rs`: T12 needs them, and `entry_move` and `entry_trash` already move the tags.
+- `Revision` holds a hash of the bytes and the format of the file (rules DOC-4 and DOC-6): there is nothing to remember between two commands. Compare the hash only.
+- Write next to the file then rename, so that a failure leaves the old document whole. Check the revision as late as possible.
+- Send `project-changed` for the changes of others only: ignore the ones whose bytes are what the application has just written. Group those that come together.
+- `tauri-plugin-dialog` is used from Rust only: no permission for the page.
+- The rules PRJ, DOC, TAG-3 to TAG-6 and SET-1 have to pass, on a real folder.
+
+### T09: the interface
+
+- **Use** the property `backend` of `sc-app`, and give it to the components that need it, as a property. Never import `tauri.ts` or the simulation in a component.
+- A test gives `createSimulation()`, whose `controls` play the user, the disk and the failures. `npm start` has the same one, with the sample project.
+- `settings.write` saves the theme and `errorText` says an error. Until T08, the desktop application answers `notImplemented`.
+- **Do not change** `src/backend/`. The colors of the tags (`TagColor`) are roles to add to the palette with T12.
+
+### T16: the LLMs
+
+- **Fill in** `llm.rs`, and the crates under `# LLM.` in `Cargo.toml`. The rules LLM have to pass, with a small program of the tests in the place of a real one.
+- `run` returns as soon as the process has started, and a thread sends the events. `Channel::new` makes a channel for a test.
+- The process gets no shell, the text on its standard input, a temporary empty folder as its working folder, and the options that take its tools and its access to files away (decision D5). The instruction and the text of the user are data: never an argument.
+- The custom command comes from `settings::read`, `notImplemented` until T08: the provider is then not available.
+- `Provider` has no model yet: run the first one that `ollama list` gives. A choice of model is an amendment of the contract, and must then be one of this list.
+- End the runs when the window closes or the page loads again. Give a run without any output for a long time `llmTimedOut`.

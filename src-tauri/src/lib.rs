@@ -1,4 +1,17 @@
-//! The desktop shell of Scribouille.
+//! The desktop shell of Scribouille: what the page can call is in `commands.rs`, and `docs/contracts.md` describes it.
+
+pub mod documents;
+pub mod error;
+pub mod git;
+pub mod ipc;
+pub mod llm;
+pub mod path;
+pub mod project_file;
+pub mod projects;
+pub mod settings;
+pub mod tags;
+#[cfg(test)]
+mod typescript;
 
 /// The configuration (`tauri.conf.json`), the capabilities and the page (`www/`), embedded at build time.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
@@ -8,6 +21,12 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 /// Runs the application until its window closes.
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(ipc::handler())
+        .setup(|app| {
+            projects::setup(app.handle())?;
+            llm::setup(app.handle())?;
+            Ok(())
+        })
         .run(context())
         .expect("error while running Scribouille");
 }

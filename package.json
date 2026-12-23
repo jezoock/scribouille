@@ -29,6 +29,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,mts,scss,json,html,yml,yaml,md}\""
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "dot-stash": "https://github.com/jezoock/dot-stash/releases/download/v0.4.0/dot-stash-0.4.0.tgz",
     "k-meleon": "https://github.com/jezoock/k-meleon/releases/download/v0.2.0/k-meleon-0.2.0.tgz"
   },

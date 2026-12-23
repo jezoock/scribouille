@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['www/', '.stencil/', 'src/components.d.ts', 'src-tauri/'],
+    ignores: ['www/', '.stencil/', 'src/components.d.ts', 'src/backend/generated.ts', 'src-tauri/'],
   },
   eslint.configs.recommended,
   tseslint.configs.recommended,
@@ -22,7 +22,7 @@ export default defineConfig(
   },
   {
     // The configuration files and the tests of the repository, run by Node.
-    files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts'],
+    files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts', 'test/contract/*.ts'],
     languageOptions: {
       globals: globals.node,
     },

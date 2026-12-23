@@ -1,0 +1,72 @@
+import type { Backend } from '../backend';
+import type { CommandError } from '../generated';
+import type { Content } from './disk';
+import { simulateDocuments } from './documents';
+import { simulateGit } from './git';
+import { simulateLlm } from './llm';
+import { simulateProjects } from './projects';
+import { sampleFiles } from './sample';
+import { simulateSettings } from './settings';
+import { State, fail, type Folder, type RunScript } from './state';
+import { simulateTags } from './tags';
+
+/** What the user, the system and other applications do, that a test decides. The paths are those of the open project. */
+export interface Controls {
+  /** The user chooses this folder, with these files, in the next dialog of `projects.open`. By default: the sample project. */
+  chooseFolder(name: string, files: Record<string, Content>): void;
+  /** The user gives up in the next native dialog. By default, the user accepts. */
+  cancelNextDialog(): void;
+  readFile(path: string): Uint8Array | undefined;
+  /** Another application writes a file. */
+  writeFile(path: string, content: Content): void;
+  /** Another application removes a file or a folder. */
+  removeEntry(path: string): void;
+  /** The next command fails. */
+  failNext(error: CommandError): void;
+  /** What the next run of an LLM does. */
+  scriptNextRun(script: RunScript): void;
+  /** The next synchronisation ends with these documents in conflict. */
+  conflictNextSync(paths: string[]): void;
+}
+
+export interface Simulation extends Backend {
+  readonly controls: Controls;
+}
+
+/**
+ * A backend in memory, with a sample project that was open last. For `npm start` and the tests, never in the desktop application.
+ * `pace`: the time between two pieces of the answer of an LLM, in milliseconds.
+ */
+export const createSimulation = ({ pace = 60 } = {}): Simulation => {
+  const state = new State(pace);
+  const sample = state.addFolder('Le dernier train', sampleFiles);
+  state.recent = [sample];
+  state.last = sample;
+
+  const opened = (): Folder => state.opened ?? fail({ code: 'projectNotOpen' });
+
+  return {
+    projects: simulateProjects(state),
+    documents: simulateDocuments(state),
+    tags: simulateTags(state),
+    llm: simulateLlm(state),
+    git: simulateGit(state),
+    settings: simulateSettings(state),
+    controls: {
+      chooseFolder: (name, files) => void (state.nextFolder = state.addFolder(name, files)),
+      cancelNextDialog: () => void (state.nextDialogCancelled = true),
+      readFile: path => opened().disk.read(path),
+      writeFile: (path, content) => {
+        opened().disk.write(path, content);
+        state.changed([path]);
+      },
+      removeEntry: path => {
+        opened().disk.remove(path);
+        state.changed([path]);
+      },
+      failNext: error => void (state.nextError = error),
+      scriptNextRun: script => void (state.nextRun = script),
+      conflictNextSync: paths => void (state.nextConflicts = paths),
+    },
+  };
+};

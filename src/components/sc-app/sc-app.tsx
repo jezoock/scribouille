@@ -1,5 +1,7 @@
-import { Component, Host, State, h } from '@stencil/core';
+import { Component, Host, Prop, State, h } from '@stencil/core';
 import { fr as editorLabels } from 'k-meleon/labels/fr';
+import type { Backend } from '../../backend/backend';
+import { loadBackend } from '../../backend/load';
 import { fr as texts } from '../../i18n/fr';
 
 type Mode = 'light' | 'dark';
@@ -15,6 +17,12 @@ const modeClass = (mode: Mode) => `km-theme-${mode}`;
 export class ScApp {
   private readonly systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
+  /**
+   * What gives access to the files, the settings and the LLMs. By default, the one of the page (`loadBackend`); a test gives its own.
+   * A component that needs it gets it from its parent in the same property.
+   */
+  @Prop({ mutable: true }) backend?: Backend;
+
   /** The mode of the system, which applies until the user chooses one. */
   @State() systemMode: Mode = 'light';
   /** The mode the user chose with the button. */
@@ -23,6 +31,16 @@ export class ScApp {
   connectedCallback() {
     this.followSystem();
     this.systemDark.addEventListener('change', this.followSystem);
+  }
+
+  async componentWillLoad() {
+    this.backend ??= await loadBackend();
+    try {
+      const { theme } = (await this.backend.settings.read()).preferences;
+      if (theme !== 'system') this.chooseMode(theme);
+    } catch {
+      // The mode of the system is a good default: nothing to tell the user.
+    }
   }
 
   disconnectedCallback() {
@@ -37,12 +55,13 @@ export class ScApp {
     this.systemMode = this.systemDark.matches ? 'dark' : 'light';
   };
 
-  private readonly toggleMode = () => {
-    const previous = this.mode;
-    this.chosenMode = previous === 'dark' ? 'light' : 'dark';
-    document.documentElement.classList.remove(modeClass(previous));
-    document.documentElement.classList.add(modeClass(this.chosenMode));
-  };
+  private chooseMode(mode: Mode) {
+    this.chosenMode = mode;
+    document.documentElement.classList.remove(modeClass('light'), modeClass('dark'));
+    document.documentElement.classList.add(modeClass(mode));
+  }
+
+  private readonly toggleMode = () => this.chooseMode(this.mode === 'dark' ? 'light' : 'dark');
 
   render() {
     return (

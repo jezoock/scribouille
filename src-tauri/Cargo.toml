@@ -13,11 +13,25 @@ name = "scribouille_lib"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+# A group per domain, so that two branches that add a crate do not change the same lines.
 [dependencies]
 tauri = { version = "2", features = [] }
 
+# The contract: every domain.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# Projects, documents and settings.
+
+# LLM.
+
+# Git.
+
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
+# Its warnings are about the attributes it does not know, such as `try_from`: the samples check the types it writes.
+ts-rs = { version = "12", features = ["no-serde-warnings"] }
 
 # A small binary: optimised for size, in one unit, without symbols.
 [profile.release]
