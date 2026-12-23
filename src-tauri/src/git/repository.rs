@@ -299,6 +299,18 @@ impl Repo {
         Ok(self.run(["cat-file", "blob", &item.id]).output()?.bytes)
     }
 
+    /// The size of a file of a tree, without reading it.
+    pub fn size(&self, item: &Item) -> Result<u64> {
+        let output = self.run(["cat-file", "-s", &item.id]).output()?;
+        output.text().parse().map_err(Error::internal)
+    }
+
+    /// The date of the last commit that changed or removed a path, in the history of a commit.
+    pub fn changed_at(&self, commit: &str, path: &str) -> Result<Option<u32>> {
+        let arguments = ["--literal-pathspecs", "log", "-1", "--format=%ct", commit, "--", path];
+        Ok(self.run(arguments).output()?.text().parse().ok())
+    }
+
     pub fn store(&self, content: Vec<u8>) -> Result<String> {
         let command = self.run(["hash-object", "-w", "--stdin", "--no-filters"]);
         Ok(command.input(content).output()?.text())

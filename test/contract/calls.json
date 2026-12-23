@@ -181,6 +181,12 @@
       "keep": "theirs"
     }
   ],
+  "git_other_version": [
+    {
+      "project": "p1",
+      "path": "Chapitres/01.md"
+    }
+  ],
   "settings_read": [
     {}
   ],

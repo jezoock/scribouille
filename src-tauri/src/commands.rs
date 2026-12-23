@@ -62,6 +62,8 @@ commands! {
     git::sync as git_sync(project: ProjectId; events: SyncProgress) -> GitStatus;
     /// Ends the conflict of a document by keeping one of its two versions.
     git::resolve as git_resolve(project: ProjectId, path: EntryPath, keep: ConflictSide) -> GitStatus;
+    /// The version of the other side of a document in conflict, to show it before the user chooses.
+    git::other_version as git_other_version(project: ProjectId, path: EntryPath) -> OtherVersion;
 
     /// The settings of the application.
     settings::read as settings_read() -> Settings;

@@ -11,13 +11,14 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::disk::{failure, retry, Root};
+use crate::disk::{failure, read_file, retry, Root};
+use crate::documents::{self, DocumentType};
 use crate::error::{Error, Result};
 use crate::machine::Machine;
 use crate::page;
@@ -27,8 +28,9 @@ use crate::projects::{choose_folder, confirm, open_folder, opened, Project, Proj
 use crate::watch::lock;
 use merge::{Choice, Merged};
 use program::{network_failure, Git, IsStopped};
-use repository::{Repo, Tree};
-use sync::{Exchange, Pending};
+use repository::{Item, Repo, Tree};
+use sync::{Exchange, Pending, LARGEST_FILE};
+use write::Step;
 
 /// A repository of GitHub: `owner/name`. Never an address, since git can run a program for some of them (`ext::…`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +166,21 @@ pub enum SyncStep {
 pub enum ConflictSide {
     Mine,
     Theirs,
+}
+
+/// What the page needs to show the two versions of a document in conflict, besides the text of the user, which it reads as any
+/// document.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct OtherVersion {
+    /// The text of the other side, as `document_read` gives one. Null: it is removed there, or is not a text that the application
+    /// edits.
+    pub text: Option<String>,
+    /// When the file of this computer was last changed, in seconds since 1970. Null: it is removed here.
+    pub changed_here: Option<u32>,
+    /// When the other side last changed it, or removed it. Null when it is not known.
+    pub changed_there: Option<u32>,
 }
 
 /// Where the repositories are, and how to get there. The tests have them on their disk.
@@ -472,6 +489,57 @@ pub fn resolve<R: Runtime>(
         }
         pending.save(sync.repo)
     })
+}
+
+/// Only for a document that waits for a choice. Writes nothing in the project.
+pub fn other_version<R: Runtime>(app: &AppHandle<R>, project: ProjectId, path: EntryPath) -> Result<OtherVersion> {
+    let current = opened(app, &project)?;
+    let is_stopped = {
+        let (app, project) = (app.clone(), project.clone());
+        move || opened(&app, &project).is_err()
+    };
+    let git = state(app)?.git(Arc::new(is_stopped))?;
+    let folder = &current.folder;
+    folder.check((|| {
+        let repo = Repo::open(git, &folder.root)?.ok_or(Error::GitNotLinked)?;
+        let missing = || Error::NotFound { path: path.to_string() };
+        let pending = Pending::load(&repo)?.ok_or_else(missing)?;
+        let choice = pending.choices.iter().find(|choice| choice.path == path);
+        let choice = choice.ok_or_else(missing)?;
+        let text = match &choice.theirs {
+            Some(item) => text_of(&repo, &path, item)?,
+            None => None,
+        };
+        let changed_here = fs::metadata(folder.root.path().join(path.as_str()))
+            .and_then(|metadata| metadata.modified())
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .and_then(|since| since.as_secs().try_into().ok());
+        Ok(OtherVersion {
+            text,
+            changed_here,
+            changed_there: repo.changed_at(&pending.theirs, path.as_str())?,
+        })
+    })())
+}
+
+/// The text of a file of the other side, as `git_resolve` would write it. None when it is not one that the application edits.
+fn text_of(repo: &Repo, path: &EntryPath, item: &Item) -> Result<Option<String>> {
+    // Not a link, and not a file that no one can read in a window.
+    if DocumentType::of(path).is_none() || !item.mode.starts_with("100") || repo.size(item)? > LARGEST_FILE {
+        return Ok(None);
+    }
+    let work = repo.work_folder()?;
+    let (index, files) = (work.path().join("index"), work.path().join("files"));
+    let step = Step {
+        path: path.to_string(),
+        old: None,
+        new: Some(item.clone()),
+    };
+    repo.set_items(Some(&index), &[(step.path.clone(), step.new.clone())])?;
+    write::prepare(repo, &index, &files, &[step])?;
+    let bytes = read_file(&files.join(path.as_str())).map_err(|error| failure(error, path))?;
+    Ok(documents::text_of(&bytes))
 }
 
 /// Runs something on the repository of the open project, and gives the state it ends with. It ends early when the project closes.

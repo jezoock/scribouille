@@ -29,8 +29,11 @@ export interface Controls {
   failNext(error: CommandError): void;
   /** What the next run of an LLM does. */
   scriptNextRun(script: RunScript): void;
-  /** The next synchronisation ends with these documents in conflict. By default, both sides changed them. */
-  conflictNextSync(paths: string[], kind?: ConflictKind): void;
+  /** The next synchronisation ends with these documents in conflict. By default, both sides changed them. `theirs`: the other
+   * version of each, when a test needs one of its own. */
+  conflictNextSync(paths: string[], kind?: ConflictKind, theirs?: Record<string, Content>): void;
+  /** The next synchronisation or clone stops after its first step, until the function given back is called. */
+  holdNextSync(): () => void;
   /** The next synchronisation that ends without a conflict brings these files. */
   receiveNextSync(files: Record<string, Content>): void;
 }
@@ -78,7 +81,15 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
       isWindowClosed: () => state.window.closed,
       failNext: error => void (state.nextError = error),
       scriptNextRun: script => void (state.nextRun = script),
-      conflictNextSync: (paths, kind = 'bothChanged') => void (state.nextConflicts = paths.map(path => ({ path, kind }))),
+      conflictNextSync: (paths, kind = 'bothChanged', theirs = {}) => {
+        state.nextConflicts = paths.map(path => ({ path, kind }));
+        state.nextTheirs = new Map(Object.entries(theirs));
+      },
+      holdNextSync: () => {
+        let release = () => {};
+        state.nextHold = new Promise(resolve => (release = resolve));
+        return release;
+      },
       receiveNextSync: files => void (state.nextFiles = files),
     },
   };

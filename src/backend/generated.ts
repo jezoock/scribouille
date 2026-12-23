@@ -91,6 +91,25 @@ behind: number,
 conflicts: Array<Conflict>, };
 
 /**
+ * What the page needs to show the two versions of a document in conflict, besides the text of the user, which it reads as any
+ * document.
+ */
+export type OtherVersion = { 
+/**
+ * The text of the other side, as `document_read` gives one. Null: it is removed there, or is not a text that the application
+ * edits.
+ */
+text: string | null, 
+/**
+ * When the file of this computer was last changed, in seconds since 1970. Null: it is removed here.
+ */
+changedHere: number | null, 
+/**
+ * When the other side last changed it, or removed it. Null when it is not known.
+ */
+changedThere: number | null, };
+
+/**
  * The settings the page may change by itself.
  */
 export type Preferences = { theme: Theme, 
@@ -292,6 +311,8 @@ export interface Commands {
   git_sync: { arguments: { project: ProjectId; }; events: SyncProgress; result: GitStatus };
   /** Ends the conflict of a document by keeping one of its two versions. */
   git_resolve: { arguments: { project: ProjectId; path: EntryPath; keep: ConflictSide; }; events: never; result: GitStatus };
+  /** The version of the other side of a document in conflict, to show it before the user chooses. */
+  git_other_version: { arguments: { project: ProjectId; path: EntryPath; }; events: never; result: OtherVersion };
   /** The settings of the application. */
   settings_read: { arguments: { }; events: never; result: Settings };
   /** Replaces the settings the page may change. */

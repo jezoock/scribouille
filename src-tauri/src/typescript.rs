@@ -77,7 +77,7 @@ mod tests {
     use super::*;
     use crate::documents::{DocumentContent, DocumentType, Entry, Revision};
     use crate::error::Error;
-    use crate::git::{Conflict, ConflictKind, GitLimit, GitStatus, SyncProgress, SyncStep};
+    use crate::git::{Conflict, ConflictKind, GitLimit, GitStatus, OtherVersion, SyncProgress, SyncStep};
     use crate::ipc::{self, results, CLOSE_REQUESTED, COMMANDS, PROJECT_CHANGED};
     use crate::llm::{Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
@@ -210,6 +210,10 @@ mod tests {
             git_clone: [Some(project.clone()), None],
             git_sync: [status.clone()],
             git_resolve: [status.clone()],
+            git_other_version: [
+                OtherVersion { text: Some("Il était une fois.\n".into()), changed_here: Some(1_790_000_000), changed_there: Some(1_790_000_100) },
+                OtherVersion { text: None, changed_here: None, changed_there: None }
+            ],
             settings_read: [
                 Settings::default(),
                 Settings {

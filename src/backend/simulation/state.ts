@@ -8,7 +8,7 @@ export interface Folder {
   readonly project: Project;
   readonly disk: Disk;
   /** The repository it is linked to, with the files as of the last synchronisation. `merging`: one is not finished. */
-  git?: { remote: string; synced: Map<string, Uint8Array>; conflicts: Conflict[]; merging?: boolean };
+  git?: { remote: string; synced: Map<string, Uint8Array>; conflicts: Conflict[]; theirs: Map<string, Content>; merging?: boolean };
 }
 
 /** What the next run of an LLM does. By default, it answers. */
@@ -43,6 +43,10 @@ export class State {
   nextError?: CommandError;
   nextRun: RunScript = {};
   nextConflicts: Conflict[] = [];
+  /** The versions of the other side of these conflicts, when a test gives some. */
+  nextTheirs = new Map<string, Content>();
+  /** What the next synchronisation or clone waits for, after its first step. */
+  nextHold?: Promise<void>;
   /** What the next synchronisation brings. */
   nextFiles: Record<string, Content> = {};
 

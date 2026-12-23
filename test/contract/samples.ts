@@ -28,6 +28,7 @@ export const results: { [Name in keyof Commands]: Commands[Name]['result'][] } =
   git_clone: [{"id":"p1","name":"Roman","location":"~/Documents/Roman"},null],
   git_sync: [{"kind":"repository","remote":"github.com/moi/roman","changes":2,"ahead":1,"behind":0,"conflicts":[{"path":"Chapitres/01.md","kind":"bothChanged"}]}],
   git_resolve: [{"kind":"repository","remote":"github.com/moi/roman","changes":2,"ahead":1,"behind":0,"conflicts":[{"path":"Chapitres/01.md","kind":"bothChanged"}]}],
+  git_other_version: [{"text":"Il était une fois.\n","changedHere":1790000000,"changedThere":1790000100},{"text":null,"changedHere":null,"changedThere":null}],
   settings_read: [{"preferences":{"theme":"system","provider":null},"customCommand":null,"lastProject":null},{"preferences":{"theme":"dark","provider":"custom"},"customCommand":{"program":"/usr/bin/llm","arguments":["--quiet"]},"lastProject":"p1"}],
   settings_write: [null],
   settings_choose_command: [{"program":"/usr/bin/llm","arguments":[]},null],

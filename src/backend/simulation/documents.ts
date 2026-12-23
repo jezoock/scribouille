@@ -16,12 +16,12 @@ const newFormat: Format = { bom: false, lineEnd: '\n', finalNewline: true };
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
-const typeOf = (path: string): DocumentType | null => {
+export const typeOf = (path: string): DocumentType | null => {
   const [, extension] = /^.+\.([^.]+)$/.exec(nameOf(path)) ?? [];
   return (extension && documentTypes[extension.toLowerCase()]) || null;
 };
 
-const decode = (path: string, bytes: Uint8Array): { text: string; format: Format } => {
+export const decode = (path: string, bytes: Uint8Array): { text: string; format: Format } => {
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);

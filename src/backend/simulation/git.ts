@@ -1,12 +1,28 @@
 import type { Git } from '../backend';
-import type { GitStatus } from '../generated';
+import type { GitStatus, SyncProgress, SyncStep } from '../generated';
+import { decode, typeOf } from './documents';
+import type { Content } from './disk';
 import { isEntryPath } from './paths';
 import { fail, projectFile, type Folder, type State } from './state';
 
 const isRepository = (text: string) => /^[a-z\d][a-z\d-]{0,38}\/[\w.-]{1,100}$/i.test(text) && !/\/\.{1,2}$/.test(text);
 
-/** The version of the other side of a document in conflict. */
+/** The version of the other side of a document in conflict, when a test gives none. */
 const theirVersion = 'La version de l’autre ordinateur.\n';
+
+/** The dates of the two versions, in seconds since 1970: 2 and 3 March 2026. */
+const changedHere = 1_772_445_600;
+const changedThere = 1_772_532_000;
+
+const textOf = (path: string, content: Content): string | null => {
+  if (!typeOf(path)) return null;
+  if (typeof content === 'string') return content;
+  try {
+    return decode(path, content).text;
+  } catch {
+    return null;
+  }
+};
 
 /** What a synchronisation sends: the files that the page shows, and `project.json`. */
 const filesOf = ({ disk }: Folder) =>
@@ -28,6 +44,15 @@ const statusOf = (folder: Folder): GitStatus => {
 
 export const simulateGit = (state: State): Git => {
   let busy = false;
+
+  /** Waits when a test holds the next synchronisation or clone, and says how far it went. */
+  const hold = async (step: SyncStep, onProgress: (progress: SyncProgress) => void) => {
+    const held = state.nextHold;
+    state.nextHold = undefined;
+    if (!held) return;
+    onProgress({ step, percent: 40 });
+    await held;
+  };
 
   const checkRepository = (repository: string) => {
     if (!isRepository(repository)) fail({ code: 'invalidArgument', name: 'repository' });
@@ -62,7 +87,7 @@ export const simulateGit = (state: State): Git => {
         const remote = `github.com/${repository}`;
         if (folder.git?.remote === remote) return true;
         if (!state.acceptsDialog()) return false;
-        folder.git = { remote, synced: new Map(), conflicts: [] };
+        folder.git = { remote, synced: new Map(), conflicts: [], theirs: new Map() };
         return true;
       }),
     clone: (repository, onProgress) =>
@@ -72,9 +97,11 @@ export const simulateGit = (state: State): Git => {
         const name = repository.split('/')[1];
         if (!state.acceptsDialog()) return null;
         if (state.folders.some(({ project }) => project.name === name)) fail({ code: 'alreadyExists', path: name });
-        for (const percent of [null, 100]) onProgress({ step: 'clone', percent });
+        onProgress({ step: 'clone', percent: null });
+        await hold('clone', onProgress);
+        onProgress({ step: 'clone', percent: 100 });
         const folder = state.addFolder(name, { 'README.md': `# ${repository}\n` });
-        folder.git = { remote: `github.com/${repository}`, synced: filesOf(folder), conflicts: [] };
+        folder.git = { remote: `github.com/${repository}`, synced: filesOf(folder), conflicts: [], theirs: new Map() };
         return state.open(folder);
       }),
     sync: (project, onProgress) =>
@@ -83,10 +110,15 @@ export const simulateGit = (state: State): Git => {
         const { git, disk } = folder;
         if (!git) return fail({ code: 'gitNotLinked' });
         for (const step of ['commit', 'pull'] as const) onProgress({ step, percent: null });
+        await hold('pull', onProgress);
+        // The project was closed meanwhile (GIT-7).
+        if (state.opened !== folder) return fail({ code: 'projectNotOpen' });
         git.synced = filesOf(folder);
         if (state.nextConflicts.length) {
           git.conflicts = state.nextConflicts;
+          git.theirs = state.nextTheirs;
           state.nextConflicts = [];
+          state.nextTheirs = new Map();
         }
         git.merging = git.conflicts.length > 0;
         if (git.merging) return statusOf(folder);
@@ -108,10 +140,21 @@ export const simulateGit = (state: State): Git => {
         git.conflicts = git.conflicts.filter(other => other !== conflict);
         if (keep === 'theirs') {
           if (conflict.kind === 'removedThere') disk.remove(path);
-          else disk.write(path, theirVersion);
+          else disk.write(path, git.theirs.get(path) ?? theirVersion);
           state.changed([path]);
         }
         return statusOf(folder);
       }),
+    async otherVersion(project, path) {
+      const folder = await startIn(project, path);
+      const { git } = folder;
+      if (!git) return fail({ code: 'gitNotLinked' });
+      const { kind } = git.conflicts.find(other => other.path === path) ?? fail({ code: 'notFound', path });
+      return {
+        text: kind === 'removedThere' ? null : textOf(path, git.theirs.get(path) ?? theirVersion),
+        changedHere: kind === 'removedHere' ? null : changedHere,
+        changedThere,
+      };
+    },
   };
 };

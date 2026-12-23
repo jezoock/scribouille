@@ -1,6 +1,6 @@
 # Contract between the shell and the interface
 
-What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 29 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
+What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 30 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
 
 ## Where things are
 
@@ -84,6 +84,7 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 - **GIT-5** `git_sync` commits, pulls and pushes when the user asks, and tells its steps, which may come several times when someone else sends something meanwhile. It never forces anything. The documents can be saved meanwhile: such a save is neither lost nor hidden, and goes with this synchronisation or the next one. What it writes is told by `project-changed`. When the network fails, the work is committed, and `ahead` counts it.
 - **GIT-6** What both sides changed is put together: the lines of a text, the fields of `project.json`, and two names that cannot be together (a file and a folder, or the case) by giving another one to a file. Otherwise the document is in `conflicts`: the disk keeps the version of the user, without conflict markers, and nothing is written nor sent. `git_resolve` chooses for one document. `theirs` commits the version of the user, then writes the other one at once; `mine` changes nothing on the disk. **The merge ends at the next `git_sync`**, once `conflicts` is empty: until then `behind` is not 0. The conflicts and the choices survive a restart. A document is asked again only when the other side changes it again. A hidden file is never in `conflicts`: the version of this computer is kept, the other one stays in the history, and the message of the commit says so. No version that a synchronisation has seen is ever lost: it is on the disk or in the history.
 - **GIT-7** One link, clone, synchronisation or resolution at a time (`gitBusy`). It ends when the project closes or the page goes away (`projectNotOpen`), and the repository still works: the next synchronisation goes on. `git_status` does not wait for it.
+- **GIT-8** `git_other_version` shows the other side of a document that is in `conflicts`, and of nothing else (`notFound`); it writes nothing in the project. `text` is what `git_resolve` with `theirs` would write (`.gitattributes` and Git LFS included), read by the rules of `document_read` (DOC-3, DOC-7); it is null when the other side has removed it, when its type is not one that the application edits, when it is not UTF-8, when it is a link, or over 100 MiB. `changedHere` is the date of the file, `changedThere` of the last commit of the other side that changed or removed it.
 
 ### Settings
 
