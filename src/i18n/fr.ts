@@ -12,52 +12,93 @@ const providers: Record<ProviderId, string> = {
 const errors: ErrorTexts = {
   notImplemented: () => 'Cette fonction n’est pas encore disponible.',
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
-  internal: ({ detail }) => `Une erreur inattendue s’est produite : ${detail}`,
+  internal: ({ detail }) => `Une erreur inattendue s’est produite\u00a0: ${detail}`,
 
-  invalidPath: ({ path }) => `« ${path} » ne peut pas être le nom d’un document ou d’un dossier.`,
-  outsideProject: ({ path }) => `« ${path} » est en dehors du projet.`,
-  notFound: ({ path }) => `« ${path} » n’existe plus.`,
-  alreadyExists: ({ path }) => `« ${path} » existe déjà.`,
-  conflict: ({ path }) => `« ${path} » a été modifié par une autre application.`,
-  notEditable: ({ path }) => `« ${path} » n’est pas un document que Scribouille peut modifier.`,
-  notUtf8: ({ path }) => `« ${path} » n’est pas en UTF-8. Il est laissé tel quel, pour ne pas l’abîmer.`,
-  accessDenied: ({ path }) => `L’accès à « ${path} » est refusé.`,
-  trashUnavailable: ({ path }) => `« ${path} » ne peut pas aller à la corbeille. Il n’a pas été supprimé.`,
-  diskFailed: ({ detail }) => `Le disque a renvoyé une erreur : ${detail}`,
+  invalidPath: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas être le nom d’un document ou d’un dossier.`,
+  outsideProject: ({ path }) => `«\u00a0${path}\u00a0» est en dehors du projet.`,
+  notFound: ({ path }) => `«\u00a0${path}\u00a0» n’existe plus.`,
+  alreadyExists: ({ path }) => `«\u00a0${path}\u00a0» existe déjà.`,
+  conflict: ({ path }) => `«\u00a0${path}\u00a0» a été modifié par une autre application.`,
+  notEditable: ({ path }) => `«\u00a0${path}\u00a0» n’est pas un document que Scribouille peut modifier.`,
+  notUtf8: ({ path }) => `«\u00a0${path}\u00a0» n’est pas en UTF-8. Il est laissé tel quel, pour ne pas l’abîmer.`,
+  accessDenied: ({ path }) => `L’accès à «\u00a0${path}\u00a0» est refusé.`,
+  trashUnavailable: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas aller à la corbeille. Il n’a pas été supprimé.`,
+  diskFailed: ({ detail }) => `Le disque a renvoyé une erreur\u00a0: ${detail}`,
 
   projectNotOpen: () => 'Ce projet n’est pas ouvert.',
   projectMissing: () => 'Le dossier de ce projet est introuvable.',
   projectFileInvalid: () => 'Le fichier .scribouille/project.json est illisible. Il est laissé tel quel.',
   projectFileTooRecent: () => 'Ce projet a été modifié par une version plus récente de Scribouille.',
   tagNotFound: () => 'Ce tag n’existe plus.',
-  tagExists: ({ name }) => `Le tag « ${name} » existe déjà.`,
+  tagExists: ({ name }) => `Le tag «\u00a0${name}\u00a0» existe déjà.`,
 
   llmUnavailable: ({ provider }) => `${providers[provider]} n’est pas disponible sur cet ordinateur.`,
   llmBusy: () => 'Une demande est déjà en cours.',
   llmTimedOut: ({ provider }) => `${providers[provider]} n’a pas répondu à temps.`,
-  llmFailed: ({ provider, detail }) => `${providers[provider]} a échoué : ${detail}`,
+  llmFailed: ({ provider, detail }) => `${providers[provider]} a échoué\u00a0: ${detail}`,
 
   gitUnavailable: () => 'Git n’est pas installé sur cet ordinateur.',
   gitNotLinked: () => 'Ce projet n’est pas lié à un dépôt GitHub.',
   gitAccessDenied: () => 'GitHub refuse l’accès à ce dépôt.',
   gitOffline: () => 'GitHub est injoignable.',
-  gitFailed: ({ detail }) => `Git a échoué : ${detail}`,
+  gitFailed: ({ detail }) => `Git a échoué\u00a0: ${detail}`,
 };
 
 /** The texts of the interface, in French: the components read them here and hold none of their own. */
 export const fr = {
   appName: 'Scribouille',
-  themeToDark: 'Passer au thème sombre',
-  themeToLight: 'Passer au thème clair',
+  keys: { control: 'Ctrl', shift: 'Maj' },
+
+  welcomeLead: 'Une page, du texte, et rien d’autre.',
+  openFolder: 'Ouvrir un dossier…',
+  newProject: 'Nom du nouveau projet',
+  newProjectHint: 'Un dossier de ce nom sera créé à l’endroit que vous choisirez.',
+  projectNameMissing: 'Donnez un nom au projet.',
+  createProject: 'Créer…',
+  recentProjects: 'Projets récents',
+  noRecentProject: 'Aucun projet récent.',
+  closeProject: 'Fermer le projet',
+
+  documents: 'Documents',
+  documentsWidth: 'Largeur du panneau des documents',
+  showDocuments: 'Afficher les documents',
+  hideDocuments: 'Masquer les documents',
+  documentsPlaceholder: 'Les documents du projet apparaîtront ici.',
+  music: 'Musique',
+  musicWidth: 'Largeur du panneau de la musique',
+  showMusic: 'Afficher la musique',
+  hideMusic: 'Masquer la musique',
+  musicPlaceholder: 'La musique apparaîtra ici.',
+
+  focusMode: 'Mode concentration',
+  leaveFocusMode: 'Quitter le mode concentration',
+  focusModeEntered: (shortcut: string) => `Mode concentration. Pour le quitter\u00a0: ${shortcut}.`,
+
+  theme: 'Thème',
+  themeSystem: 'Thème du système',
+  themeLight: 'Thème clair',
+  themeDark: 'Thème sombre',
+
+  /** A sentence that says what failed, before the text of the error. */
+  settingsUnread: 'Vos réglages n’ont pas pu être lus.',
+  themeNotSaved: 'Le thème n’a pas pu être enregistré.',
+  recentUnread: 'La liste des projets récents n’a pas pu être lue.',
+  reopenFailed: (name?: string) => (name ? `Le projet «\u00a0${name}\u00a0» n’a pas pu être rouvert.` : 'Le dernier projet n’a pas pu être rouvert.'),
+  closeFailed: 'Le projet n’a pas pu être fermé.',
+  errorPrefix: 'Erreur\u00a0:',
+  dismiss: 'Fermer le message',
+
   editorLabel: 'Texte',
   sampleText: `# Bienvenue dans Scribouille
 
-Une page, du texte, et *rien d’autre*. Écrivez ici : la mise en forme suit la syntaxe **Markdown**.
+Une page, du texte, et *rien d’autre*. Écrivez ici\u00a0: la mise en forme suit la syntaxe **Markdown**.
 
 - Une idée par ligne
 - Un titre par chapitre
 
-> « Écrire, c’est une façon de parler sans être interrompu. » — Jules Renard
+> «\u00a0Écrire, c’est une façon de parler sans être interrompu.\u00a0» — Jules Renard
+
+Ce texte est un exemple\u00a0: il n’est pas encore enregistré.
 `,
   /** By code: read them with `errorText` (src/backend/errors.ts). */
   errors,

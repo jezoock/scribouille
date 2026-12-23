@@ -1,0 +1,50 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-editor {
+  display: block;
+  min-block-size: 100%;
+}
+
+// A column of 65 to 75 characters, centred: the measure is counted in the font of the text.
+.sc-editor__page {
+  max-inline-size: calc(62ch + 2 * var(--sc-editor-gutter));
+  margin-inline: auto;
+  font-family: var(--sc-font-family-writing);
+  font-size: var(--sc-font-size-writing);
+}
+
+sc-editor {
+  --sc-editor-gutter: #{ds.ds-spacing(5)};
+
+  @media (width <= 30rem) {
+    --sc-editor-gutter: #{ds.ds-spacing(3)};
+  }
+}
+
+// The page is the whole zone, not a box in it: no border, and the caret is the focus of the text.
+sc-editor km-editor {
+  --km-editor-border-color: transparent;
+  --km-editor-padding: #{ds.ds-spacing(4)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+  --km-editor-focus-color: transparent;
+}
+
+sc-editor km-editor > km-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  border-block-end-color: var(--sc-color-line);
+  background: var(--sc-color-surface);
+}
+
+// The focus mode: no toolbar, more air above the text, and a gutter that keeps it clear of the button to leave.
+sc-editor.--focus {
+  --sc-editor-gutter: #{ds.ds-spacing(7)};
+
+  km-toolbar {
+    display: none;
+  }
+
+  km-editor {
+    --km-editor-padding: #{ds.ds-spacing(7)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+  }
+}

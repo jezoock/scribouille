@@ -1,0 +1,18 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-music {
+  display: block;
+  padding: ds.ds-spacing(3) ds.ds-spacing(4);
+}
+
+.sc-music__title {
+  margin: 0 0 ds.ds-spacing(3);
+  font-size: ds.ds-token(font-size, 100);
+  color: var(--sc-color-ink-muted);
+}
+
+.sc-music__empty {
+  margin: 0;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}

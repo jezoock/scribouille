@@ -1,0 +1,53 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-theme {
+  display: inline-block;
+}
+
+.sc-theme__options {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: ds.ds-radius(md);
+  background: var(--sc-color-surface-sunken);
+}
+
+// The radio covers its label: it takes the clicks, and the label draws its state.
+.sc-theme__option {
+  display: grid;
+  place-items: center;
+  position: relative;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: ds.ds-radius(sm);
+  color: var(--sc-color-ink-muted);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  &:hover {
+    color: var(--sc-color-ink);
+  }
+
+  &:has(input:checked) {
+    background: var(--sc-color-surface);
+    color: var(--sc-color-ink-strong);
+    box-shadow: 0 0 0 1px var(--sc-color-line);
+  }
+
+  &:has(input:focus-visible) {
+    outline: ds.ds-focus(width) ds.ds-focus(style) ds.ds-focus(color);
+  }
+
+  @media (forced-colors: active) {
+    &:has(input:checked) {
+      border: 2px solid Highlight;
+    }
+  }
+}
