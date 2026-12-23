@@ -104,7 +104,7 @@ impl Job {
             arguments.push(self.model(folder.path())?.into());
         }
 
-        let mut reader = Some(Reader::new(provider.format()));
+        let mut reader = Reader::new(provider.format());
         let mut send = |piece: &str| {
             let piece = piece.replace(prompt.mark, "");
             if !piece.is_empty() {
@@ -112,15 +112,10 @@ impl Job {
             }
         };
         let program = self.program(arguments, prompt.text.clone().into_bytes(), folder.path());
-        let (end, errors) = self.start(program, self.options.idle, &mut |bytes| match reader.as_mut() {
-            Some(reader) => reader.read(bytes, &mut send),
-            None => ControlFlow::Break(()),
-        })?;
+        let (end, errors) = self.start(program, self.options.idle, &mut |bytes| reader.read(bytes, &mut send))?;
 
         let is_success = matches!(end, Some(status) if status.success());
-        let answer = reader
-            .take()
-            .map_or(Err(None), |reader| reader.end(is_success, &mut send));
+        let answer = reader.end(is_success, &mut send);
         let answer = answer.map_err(|message| {
             let message = message.or_else(|| failure::reason(&errors).map(str::to_owned));
             Failure::Failed(message.unwrap_or_else(|| match end {
