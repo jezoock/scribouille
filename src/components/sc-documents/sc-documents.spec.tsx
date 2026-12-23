@@ -274,4 +274,82 @@ describe('sc-documents', () => {
       expect(failed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ context: texts.treeUnread }));
     });
   });
+
+  describe('tags', () => {
+    const badges = (node: TreeNode) => node.badges!.map(badge => badge.label);
+    const items = (find: Awaited<ReturnType<typeof start>>['find']) => Array.from(find('sc-menu')!.querySelectorAll<HTMLElement>('.sc-menu__item')).map(item => item.dataset.id);
+
+    it('shows them on the nodes, and puts one on an entry from its menu', async () => {
+      const { choose, nodes, backend, project, find, click } = await start();
+      expect(badges(nodes()[2])).toEqual([texts.tagsBadge, 'Brouillon']);
+      await choose('Notes', 'tags');
+      expect(items(find)).toEqual(['tag:relire', 'tag:brouillon', 'tag:fini', 'new-tag', 'manage-tags']);
+      await click(find('.sc-menu__item[data-id="tag:fini"]')!);
+      // The menu stays, with the new state.
+      expect(find('.sc-menu__item[data-id="tag:fini"]')!.getAttribute('aria-checked')).toBe('true');
+      expect((await backend.tags.list(project.id)).assigned['Notes']).toEqual(['fini']);
+    });
+
+    it('reads them again when they changed elsewhere, and works without them when they cannot be read', async () => {
+      const { backend, settle, nodes, top, failed, find, say } = await start();
+      backend.controls.writeFile('.scribouille/project.json', '{');
+      await settle();
+      expect(failed).toHaveBeenCalledOnce();
+      expect(failed.mock.calls[0][0].context).toBe(texts.tagsUnread);
+      expect(top()).toEqual(['Chapitres', 'Notes', 'Scénario', 'Carte.png']);
+      expect(badges(nodes()[2])).toEqual([]);
+      expect(find('[data-action="view"]')).toBeNull();
+      // Said once.
+      backend.controls.writeFile('a.md', '');
+      await settle();
+      expect(failed).toHaveBeenCalledOnce();
+      await say('itemContextMenu', { key: 'Notes', x: 0, y: 0 });
+      expect(items(find)).not.toContain('tags');
+
+      backend.controls.writeFile('.scribouille/project.json', JSON.stringify({ version: 1, tags: { t: { name: 'Lieu', color: 'red' } }, entries: { Notes: { tags: ['t'] } } }));
+      await settle();
+      expect(badges(nodes()[1])).toEqual([texts.tagsBadge, 'Lieu']);
+    });
+
+    it('ignores an answer about the tags that comes after a newer one', async () => {
+      const open = await openProject();
+      const list = open.backend.tags.list.bind(open.backend.tags);
+      const held: (() => void)[] = [];
+      let hold = false;
+      vi.spyOn(open.backend.tags, 'list').mockImplementation(async project => {
+        const answer = await list(project);
+        if (hold) await new Promise<void>(resolve => held.push(resolve));
+        return answer;
+      });
+      const { nodes, settle } = await mount(open);
+      hold = true;
+      const file = (name: string) => JSON.stringify({ version: 1, tags: { t: { name, color: 'red' } }, entries: { Notes: { tags: ['t'] } } });
+      open.backend.controls.writeFile('.scribouille/project.json', file('Ancien'));
+      await settle();
+      hold = false;
+      open.backend.controls.writeFile('.scribouille/project.json', file('Nouveau'));
+      held.splice(0).forEach(resolve => resolve());
+      await settle();
+      expect(badges(nodes()[1])).toEqual([texts.tagsBadge, 'Nouveau']);
+    });
+
+    it('keeps the order of the tree of each project', async () => {
+      const open = await openProject();
+      storage.set(`sc-sort:${open.project.id}`, 'tag');
+      const { nodes } = await mount(open);
+      expect(nodes().map(node => node.label)).toEqual(['Scénario', 'Chapitres', 'Notes', 'Carte.png']);
+      expect(nodes()[1].children!.map(node => node.label)).toEqual(['02 - La traversée', '01 - Le départ', '03 - L’arrivée']);
+    });
+
+    it('shows an entry that another zone created while a filter is on', async () => {
+      const { root, click, find, top, backend, project, settle } = await start();
+      await click(find('[data-action="view"]')!);
+      await click(find('.sc-menu__item[data-id="filter:brouillon"]')!);
+      expect(top()).toEqual(['Chapitres', 'Scénario']);
+      await backend.documents.create(project.id, 'Retrouvé.md', '');
+      await (root as HTMLScDocumentsElement).readAgain();
+      await settle();
+      expect(top()).toEqual(['Chapitres', 'Scénario', 'Retrouvé.md']);
+    });
+  });
 });
