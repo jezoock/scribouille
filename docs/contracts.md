@@ -171,9 +171,4 @@ Done: [disk.md](disk.md) says how, and what the other domains use of it.
 
 ### T16: the LLMs
 
-- **Fill in** `llm.rs`, and the crates under `# LLM.` in `Cargo.toml`. The rules LLM have to pass, with a small program of the tests in the place of a real one.
-- `run` returns as soon as the process has started, and a thread sends the events. `Channel::new` makes a channel for a test.
-- The process gets no shell, the text on its standard input, a temporary empty folder as its working folder, and the options that take its tools and its access to files away (decision D5). The instruction and the text of the user are data: never an argument.
-- The custom command comes from `settings::read`.
-- `Provider` has no model yet: run the first one that `ollama list` gives. A choice of model is an amendment of the contract, and must then be one of this list.
-- End the runs when the window closes or the page loads again. Give a run without any output for a long time `llmTimedOut`.
+Done: [llm.md](llm.md) says how each program is found and run, and what it is not allowed to do. `Provider` has no model: a choice of model is an amendment of the contract.
