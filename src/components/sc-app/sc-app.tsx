@@ -30,6 +30,7 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
 })
 export class ScApp {
   private documents?: HTMLScDocumentsElement;
+  private github?: HTMLScGithubElement;
   private editor?: HTMLScEditorElement;
   private welcome?: HTMLScWelcomeElement;
   private main?: HTMLElement;
@@ -60,6 +61,8 @@ export class ScApp {
   @State() current?: EntryPath;
   @State() notice?: string;
   @State() announcement = '';
+  /** The documents that wait for a choice after a synchronisation. */
+  @State() waiting = 0;
 
   async componentWillLoad() {
     this.panels = loadPanels();
@@ -133,6 +136,7 @@ export class ScApp {
     this.notice = undefined;
     this.current = undefined;
     this.overlay = undefined;
+    this.waiting = 0;
     this.pending.push(() => this.focusTextIfFree());
   }
 
@@ -151,6 +155,7 @@ export class ScApp {
       this.project = undefined;
       this.current = undefined;
       this.overlay = undefined;
+      this.waiting = 0;
       this.pending.push(() => this.welcome?.focusFirst());
     } finally {
       this.closing = false;
@@ -161,6 +166,17 @@ export class ScApp {
   private async closeWindow() {
     const saved = await this.save().catch(() => false);
     await this.backend!.window.close(saved);
+  }
+
+  /** An entry was moved, removed or added by the application, which `project-changed` does not tell. */
+  private entryChanged() {
+    void this.github?.refresh?.();
+  }
+
+  /** A choice waits and the panel that lists it is out of sight: its button says so. */
+  private waitingMark() {
+    const out = this.waiting > 0 && !this.isOpen('left');
+    return { 'data-waiting': out ? 'true' : undefined, 'aria-description': out ? texts.github.waiting(this.waiting) : undefined };
   }
 
   private focusText() {
@@ -276,6 +292,7 @@ export class ScApp {
         tooltip={`${open ? hide : show} (${shortcutLabel(command, this.mac)})`}
         position={side === 'left' ? 'bottom-left' : 'bottom-right'}
         data-panel={side}
+        {...(side === 'left' ? this.waitingMark() : undefined)}
         aria-expanded={String(open)}
         aria-controls={id}
         aria-keyshortcuts={ariaShortcut(command, this.mac)}
@@ -294,6 +311,7 @@ export class ScApp {
         tooltip={`${label} (${shortcutLabel('focusMode', this.mac)})`}
         position="bottom-right"
         aria-keyshortcuts={ariaShortcut('focusMode', this.mac)}
+        {...(this.focusMode ? this.waitingMark() : undefined)}
         onMouseDown={keepFocus}
         onClick={() => this.toggleFocusMode()}
       />
@@ -397,8 +415,23 @@ export class ScApp {
                 current={this.current}
                 save={this.save}
                 onScOpenDocument={(event: CustomEvent<OpenDocumentDetail>) => this.openDocument(event.detail)}
-                onScEntryMoved={(event: CustomEvent<EntryMovedDetail>) => this.editor?.entryMoved(event.detail.from, event.detail.to)}
+                onScEntryMoved={(event: CustomEvent<EntryMovedDetail>) => {
+                  this.editor?.entryMoved(event.detail.from, event.detail.to);
+                  this.entryChanged();
+                }}
                 onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
+              />
+            )}
+            {project && (
+              <sc-github
+                key={`github-${project.id}`}
+                ref={element => (this.github = element)}
+                backend={backend!}
+                project={project}
+                save={this.save}
+                onScAnnounce={(event: CustomEvent<string>) => (this.announcement = event.detail)}
+                onScChoicesWaiting={(event: CustomEvent<number>) => (this.waiting = event.detail)}
+                onScEntryCreated={() => this.documents?.readAgain()}
               />
             )}
           </aside>
@@ -413,7 +446,10 @@ export class ScApp {
                 project={project}
                 focusMode={focusMode}
                 onScCurrentDocument={(event: CustomEvent<EntryPath | null>) => (this.current = event.detail ?? undefined)}
-                onScEntryCreated={() => this.documents?.readAgain()}
+                onScEntryCreated={() => {
+                  this.documents?.readAgain();
+                  this.entryChanged();
+                }}
                 onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
               />
             )}

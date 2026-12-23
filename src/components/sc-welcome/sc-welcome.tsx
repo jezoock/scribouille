@@ -4,7 +4,7 @@ import type { Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import type { ErrorDetail } from '../../zones';
 
-/** What is shown without an open project: open a folder, create a project, or take up a recent one. */
+/** What is shown without an open project: open a folder, get one from GitHub, create a project, or take up a recent one. */
 @Component({
   tag: 'sc-welcome',
   styleUrl: 'sc-welcome.scss',
@@ -18,6 +18,7 @@ export class ScWelcome {
 
   @State() recent: Project[] = [];
   @State() name = '';
+  @State() cloning = false;
 
   @Event() scProjectOpen!: EventEmitter<Project>;
   @Event() scError!: EventEmitter<ErrorDetail>;
@@ -57,6 +58,12 @@ export class ScWelcome {
 
   private readonly reopen = ({ id, name }: Project) => this.run(() => this.backend.projects.reopen(id), texts.reopenFailed(name));
 
+  private closeClone() {
+    this.host.querySelector('dialog')?.close?.();
+    this.cloning = false;
+    this.host.querySelector<HTMLElement>('[data-action="clone"]')?.focus();
+  }
+
   private readonly create = () => {
     const name = this.name.trim();
     if (!name) {
@@ -89,6 +96,11 @@ export class ScWelcome {
           <ds-trigger type="button" mods="stl-1" onClick={this.open}>
             {texts.openFolder}
           </ds-trigger>
+          <ds-trigger type="button" mods="stl-2" data-action="clone" onClick={() => (this.cloning = true)}>
+            {texts.github.cloneOffer}
+          </ds-trigger>
+          {/* The project it opens is told to the window like the others: its event goes up through this component. */}
+          {this.cloning && <sc-github-clone backend={this.backend} onScClose={() => this.closeClone()}></sc-github-clone>}
 
           <form class="sc-welcome__create" onSubmit={this.onSubmit} noValidate>
             <ds-field label={texts.newProject} hint={texts.newProjectHint}>

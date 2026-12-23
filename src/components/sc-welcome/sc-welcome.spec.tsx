@@ -10,7 +10,8 @@ const mount = async (backend: Simulation = createSimulation()) => {
   const { root, waitForChanges } = await render(
     <sc-welcome backend={backend} onScProjectOpen={(event: CustomEvent) => opened(event.detail)} onScError={(event: CustomEvent) => failed(event.detail)}></sc-welcome>,
   );
-  const [open, create] = Array.from(root.querySelectorAll<HTMLElement>('ds-trigger'));
+  const open = root.querySelector<HTMLElement>('.sc-welcome__body > ds-trigger')!;
+  const create = root.querySelector<HTMLElement>('.sc-welcome__create ds-trigger')!;
   const input = root.querySelector('input')!;
   const type = (value: string) => {
     input.value = value;

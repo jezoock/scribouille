@@ -365,7 +365,8 @@ pub fn link<R: Runtime>(app: &AppHandle<R>, project: ProjectId, repository: Repo
     }
     let name = &opened.project.name;
     let mut question = format!(
-        "Lier le projet « {name} » à ce dépôt ?\n\n{address}\n\nChaque synchronisation y enverra tous les documents du projet."
+        "Lier le projet « {name} » à ce dépôt ?\n\n{address}\n\nChaque synchronisation y enverra tous les documents du projet. \
+         Dans un dépôt public, tout le monde peut les lire."
     );
     if let Some(before) = before {
         question += &format!("\n\nIl ne sera plus lié à {}.", safety::shown(before));

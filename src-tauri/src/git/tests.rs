@@ -380,7 +380,8 @@ fn git_1_links_a_project_after_a_question_with_the_whole_address() {
     assert_eq!(project.all_files(), ["a.md"]);
     let questions = computer.questions();
     assert!(
-        questions[0].contains(&format!("{}moi/roman.git\n", world.host().base)),
+        questions[0].contains(&format!("{}moi/roman.git\n", world.host().base))
+            && questions[0].contains("Dans un dépôt public, tout le monde peut les lire."),
         "{questions:?}"
     );
 

@@ -89,8 +89,23 @@ sc-app {
   overflow-y: auto;
   background: var(--sc-color-surface-alt);
 
+  // The tree scrolls, the synchronisation stays under it.
   &.--left {
+    display: flex;
+    flex-direction: column;
     inline-size: var(--sc-app-left-width);
+
+    > sc-documents {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+
+    > sc-github {
+      flex: none;
+      max-block-size: 60%;
+      overflow-y: auto;
+    }
   }
 
   &.--right {
