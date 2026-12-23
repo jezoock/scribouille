@@ -5,11 +5,11 @@
 //! something. So the application only looks for files, in the folders of its own `PATH`, then in those where the installers of
 //! these programs, and of Node.js, put them.
 
-use std::cmp::Reverse;
 use std::env;
-use std::ffi::{OsStr, OsString};
-use std::fs;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+#[cfg(not(windows))]
+use std::{cmp::Reverse, ffi::OsStr, fs};
 
 /// The folders of the programs, in order, and the environment of the application.
 pub struct Machine {
