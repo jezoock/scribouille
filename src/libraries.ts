@@ -4,5 +4,6 @@ import 'dot-stash/components/ds-alert.js';
 import 'dot-stash/components/ds-field.js';
 import 'dot-stash/components/ds-icon.js';
 import 'dot-stash/components/ds-tooltip.js';
+import 'dot-stash/components/ds-tree.js';
 import 'dot-stash/components/ds-trigger.js';
 import 'k-meleon/components/km-editor.js';

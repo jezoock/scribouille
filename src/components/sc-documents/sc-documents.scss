@@ -2,17 +2,157 @@
 
 sc-documents {
   display: block;
-  padding: ds.ds-spacing(3) ds.ds-spacing(4);
+
+  // A click beside the nodes is still one in the panel.
+  min-block-size: 100%;
+}
+
+.sc-documents__header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: ds.ds-spacing(2) ds.ds-spacing(2) ds.ds-spacing(1) ds.ds-spacing(3);
+  background: var(--sc-color-surface-alt);
+
+  .sc-icon-button[aria-disabled='true'] {
+    background: transparent;
+    color: var(--sc-color-line);
+    cursor: default;
+  }
 }
 
 .sc-documents__title {
-  margin: 0 0 ds.ds-spacing(3);
-  font-size: ds.ds-token(font-size, 100);
-  color: var(--sc-color-ink-muted);
-}
-
-.sc-documents__empty {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
   margin: 0;
   color: var(--sc-color-ink-muted);
   font-size: ds.ds-token(font-size, 100);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// Always there, so that what appears in it is told.
+.sc-documents__note {
+  margin: 0;
+  padding: ds.ds-spacing(2) ds.ds-spacing(3);
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+  overflow-wrap: anywhere;
+
+  &:empty {
+    padding-block: 0;
+  }
+}
+
+.sc-documents__empty {
+  padding: ds.ds-spacing(2) ds.ds-spacing(3);
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+
+  p {
+    margin-block: 0 ds.ds-spacing(3);
+  }
+}
+
+.sc-documents__tree {
+  padding: 0 ds.ds-spacing(2) ds.ds-spacing(5);
+  font-size: ds.ds-token(font-size, 100);
+
+  // A narrow panel: less indent than the default of dot-stash.
+  ds-tree {
+    --ds-tree-indent: #{ds.ds-spacing(4)};
+    --ds-tree-gap: #{ds.ds-spacing(1)};
+  }
+
+  // The whole name of the node that has the keyboard.
+  .ds-tree__item:focus-visible > .ds-tree__row > .ds-tree__label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  // The document in the middle.
+  .ds-tree__row:has(ds-badge[type='sc-current']) {
+    box-shadow: inset 2px 0 0 var(--sc-color-accent);
+    font-weight: 600;
+  }
+
+  // A file the application cannot edit.
+  .ds-tree__item:not(.--selected) > .ds-tree__row:has(ds-badge[type='sc-locked']) > .ds-tree__label {
+    color: var(--sc-color-ink-muted);
+    font-style: italic;
+  }
+
+  // The badges of this panel are read, not seen: the icon and the row show the same.
+  ds-badge[type^='sc-'],
+  .ds-tree__badges:not(:has(ds-badge:not([type^='sc-']))) {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    min-inline-size: 0;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.sc-documents__dialog {
+  box-sizing: border-box;
+  inline-size: min(24rem, 100vw - 2rem);
+  max-block-size: calc(100vh - 2rem);
+  padding: 0;
+  border: 1px solid var(--sc-color-line);
+  border-radius: ds.ds-radius(md);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-ink);
+  box-shadow: 0 0.5rem 2rem var(--sc-color-shadow);
+
+  &::backdrop {
+    background: var(--sc-color-shadow, transparent);
+  }
+
+  form {
+    padding: ds.ds-spacing(5);
+  }
+
+  h3 {
+    margin: 0 0 ds.ds-spacing(3);
+    font-size: ds.ds-token(font-size, 300);
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0 0 ds.ds-spacing(2);
+  }
+}
+
+.sc-documents__folders {
+  overflow-y: auto;
+  max-block-size: 40vh;
+}
+
+.sc-documents__folder {
+  display: flex;
+  gap: ds.ds-spacing(2);
+  align-items: center;
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  padding-inline-start: calc(#{ds.ds-spacing(2)} + var(--sc-documents-depth) * #{ds.ds-spacing(4)});
+  border-radius: ds.ds-radius(sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: var(--sc-color-surface-sunken);
+  }
+}
+
+.sc-documents__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: ds.ds-spacing(2);
+  justify-content: flex-end;
+  margin-block-start: ds.ds-spacing(5);
 }
