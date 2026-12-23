@@ -175,8 +175,14 @@ fn prj_7_only_the_open_project_is_watched() {
 }
 
 #[test]
-fn the_location_of_a_project_in_the_home_folder_is_short() {
+fn the_location_of_a_project_is_written_for_the_user() {
     let computer = Computer::new();
+    let shared = RecentProject {
+        id: ProjectId("p2".into()),
+        folder: r"\\?\UNC\serveur\partage\Roman".into(),
+    };
+    assert_eq!(describe(computer.app(), &shared).location, r"\\serveur\partage\Roman");
+
     let home = computer.app().path().home_dir().expect("a home folder");
     let recent = RecentProject {
         id: ProjectId("p1".into()),

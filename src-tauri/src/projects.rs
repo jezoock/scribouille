@@ -246,6 +246,7 @@ fn describe<R: Runtime>(app: &AppHandle<R>, recent: &RecentProject) -> Project {
     let folder = &recent.folder;
     let home = app.path().home_dir().ok();
     let in_home = home.and_then(|home| folder.strip_prefix(home).ok().map(|rest| Path::new("~").join(rest)));
+    let location = in_home.as_ref().unwrap_or(folder).display().to_string();
     Project {
         id: recent.id.clone(),
         // The root of a disk has no name.
@@ -254,7 +255,11 @@ fn describe<R: Runtime>(app: &AppHandle<R>, recent: &RecentProject) -> Project {
             .unwrap_or(folder.as_os_str())
             .to_string_lossy()
             .into(),
-        location: in_home.as_ref().unwrap_or(folder).display().to_string(),
+        // A folder of the network on Windows, as the user knows it.
+        location: location
+            .strip_prefix(r"\\?\UNC\")
+            .map(|share| format!(r"\\{share}"))
+            .unwrap_or(location),
     }
 }
 
