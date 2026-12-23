@@ -32,4 +32,15 @@ describe('sc-menu', () => {
     items[2].click();
     expect(said.mock.calls).toEqual([['b'], ['close']]);
   });
+
+  it('stays open for a box checked with the pointer, so that the next one can be', async () => {
+    const said = vi.fn();
+    const groups = [{ items: [{ id: 'a', label: 'A', checkbox: true, checked: false, mark: 'tag-red' }] }];
+    const { root } = await render(<sc-menu label="Tags" groups={groups} onScMenuSelect={(event: CustomEvent) => said(event.detail)} onScMenuClose={() => said('close')}></sc-menu>);
+    const item = root.querySelector<HTMLElement>('.sc-menu__item')!;
+    expect([item.getAttribute('role'), item.getAttribute('aria-checked')]).toEqual(['menuitemcheckbox', 'false']);
+    expect(root.querySelector('.sc-menu__mark')!.getAttribute('aria-hidden')).toBe('true');
+    item.click();
+    expect(said.mock.calls).toEqual([['a']]);
+  });
 });
