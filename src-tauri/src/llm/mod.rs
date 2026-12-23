@@ -1,11 +1,9 @@
 //! The LLM programs of the machine: `docs/llm.md` describes how they are found and run.
 
 mod answer;
-mod detect;
 mod events;
 mod failure;
 mod ollama;
-mod process;
 mod programs;
 mod prompt;
 mod run;
@@ -20,15 +18,14 @@ use std::{env, thread};
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
-use tauri::plugin::TauriPlugin;
-use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, RunEvent as AppEvent, Runtime, WindowEvent};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::documents::DocumentType;
 use crate::error::{Error, Result};
+use crate::machine::{self, Machine};
+use crate::page;
+use crate::process::Stop;
 use crate::settings;
-use detect::Machine;
-use process::Stop;
 use run::{Command, Options};
 
 /// An LLM program. The page names it so, and never by a program or its arguments.
@@ -165,33 +162,13 @@ fn install<R: Runtime>(
         current: Mutex::new(None),
         ended: Condvar::new(),
     });
-    app.plugin(watcher()).map_err(Error::internal)
-}
-
-/// Ends the runs when the page loads again, and when the window or the application closes. It has no command.
-fn watcher<R: Runtime>() -> TauriPlugin<R> {
-    tauri::plugin::Builder::new("scribouille-llm")
-        .on_page_load(|webview, load| {
-            if load.event() == PageLoadEvent::Started {
-                webview.state::<State>().abandon();
-            }
-        })
-        .on_event(|app, event| match event {
-            AppEvent::WindowEvent {
-                event: WindowEvent::Destroyed,
-                ..
-            } => {
-                app.state::<State>().abandon();
-            }
-            // The process ends right after.
-            AppEvent::Exit => {
-                let state = app.state::<State>();
-                state.abandon();
-                drop(state.wait(state.current()));
-            }
-            _ => {}
-        })
-        .build()
+    let abandon = |app: &AppHandle<R>| app.state::<State>().abandon();
+    let wait = |app: &AppHandle<R>| {
+        let state = app.state::<State>();
+        drop(state.wait(state.current()));
+    };
+    app.plugin(page::watcher("scribouille-llm", abandon, wait))
+        .map_err(Error::internal)
 }
 
 fn state<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, State>> {
@@ -204,7 +181,7 @@ fn find<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine)
     let Some(name) = provider.program() else {
         let command = settings::read(app).ok()?.custom_command?;
         let path = PathBuf::from(command.program);
-        let is_usable = detect::is_program(&path) && path.is_absolute();
+        let is_usable = machine::is_program(&path) && path.is_absolute();
         return is_usable.then_some(Command {
             path,
             arguments: command.arguments,

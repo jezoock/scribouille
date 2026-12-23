@@ -4,14 +4,14 @@ How `src-tauri/src/llm/` finds and runs the programs. The rules seen from the pa
 
 | File          | What                                                                                     |
 | ------------- | ---------------------------------------------------------------------------------------- |
-| `detect.rs`   | Where the programs are                                                                   |
 | `programs.rs` | The options and the environment of each one                                              |
 | `prompt.rs`   | Every prompt, and the guards of the text                                                 |
-| `process.rs`  | The process: its pipes, its time-out, its end and the end of those it started            |
 | `events.rs`   | What each program writes: a flow of JSON lines, or the answer itself                     |
 | `answer.rs`   | From the answer to the text of the document                                              |
 | `failure.rs`  | The line that says why a program failed, without the secrets                             |
 | `samples/`    | For the tests: a flow of events per program, and the small program that plays their role |
+
+The programs are found by `machine.rs`, and run by `process.rs`: their pipes, their time-out, their end and the end of those they started. Git uses both.
 
 ## Finding them
 

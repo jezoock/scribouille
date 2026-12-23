@@ -1,4 +1,4 @@
-//! Runs a program: without a shell nor a window, with the prompt on its standard input, and never leaves a process behind.
+//! Runs a program of the machine, an LLM or git: without a shell nor a window, and never waiting for it forever.
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
@@ -26,6 +26,15 @@ pub struct Program {
     pub variables: Vec<(OsString, OsString)>,
     pub folder: PathBuf,
     pub input: Vec<u8>,
+    /// For git, a tool that says how it goes on its standard error: this counts as a sign of life. What it leaves running when it
+    /// ends by itself, such as a cache of passwords, is left alone. Asked to end, it first gets the time to clean up.
+    pub is_tool: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pipe {
+    Output,
+    Errors,
 }
 
 /// Asks a run to end. Shared with the commands.
@@ -47,12 +56,15 @@ pub enum End {
     /// The program ended, or gave its whole answer.
     Exited(Option<ExitStatus>),
     Stopped,
-    /// Nothing on the standard output for too long.
+    /// No sign of life for too long.
     TimedOut,
 }
 
 /// Kills the process and those it started.
-struct Tree(Box<dyn ChildWrapper>);
+struct Tree {
+    child: Box<dyn ChildWrapper>,
+    is_tool: bool,
+}
 
 impl Tree {
     fn start(program: &Program) -> io::Result<Self> {
@@ -76,17 +88,21 @@ impl Tree {
             command.wrap(CreationFlags(NO_WINDOW));
             command.wrap(JobObject);
             // The system then ends the processes with the application, even when it crashes.
-            command.wrap(KillOnDrop);
+            if !program.is_tool {
+                command.wrap(KillOnDrop);
+            }
         }
-        command.spawn().map(Self)
+        let child = command.spawn()?;
+        let is_tool = program.is_tool;
+        Ok(Self { child, is_tool })
     }
 
     /// The status of the program itself, without waiting for those it started.
     fn status(&mut self) -> Option<ExitStatus> {
         #[cfg(windows)]
-        let status = self.0.inner_mut().inner_mut().try_wait();
+        let status = self.child.inner_mut().inner_mut().try_wait();
         #[cfg(not(windows))]
-        let status = self.0.try_wait();
+        let status = self.child.try_wait();
         status.ok().flatten()
     }
 
@@ -104,31 +120,44 @@ impl Tree {
 
 impl Drop for Tree {
     fn drop(&mut self) {
+        if self.is_tool {
+            if self.status().is_some() {
+                return;
+            }
+            #[cfg(unix)]
+            {
+                /// `SIGTERM`: git removes its temporary files.
+                const TERMINATE: i32 = 15;
+                let _ = self.child.signal(TERMINATE);
+                self.wait(GRACE);
+            }
+        }
         // Those it started may be alive after its own end.
-        let _ = self.0.start_kill();
+        let _ = self.child.start_kill();
         self.wait(GRACE);
     }
 }
 
-/// Runs a program until its end, and gives its output as it comes. Returns the end of its standard error too.
+/// Runs a program until its end, and gives what it writes as it comes. Returns the end of its standard error too.
 ///
-/// `read` breaks when it needs nothing more. When this returns, the program and those it started are dead.
+/// `read` breaks when it needs nothing more. When this returns, the program is dead, and those it started too, but for a tool.
 pub fn run(
     program: Program,
-    stop: &Stop,
+    is_stopped: &dyn Fn() -> bool,
     idle: Duration,
-    read: &mut dyn FnMut(&[u8]) -> ControlFlow<()>,
+    read: &mut dyn FnMut(Pipe, &[u8]) -> ControlFlow<()>,
 ) -> io::Result<(End, String)> {
     let mut tree = Tree::start(&program)?;
+    let is_tool = program.is_tool;
 
     // Each pipe has a thread, so that none of them can fill up and block the program. They end with the pipes.
-    let input = tree.0.stdin().take();
+    let input = tree.child.stdin().take();
     thread::Builder::new().spawn(move || {
         // It fails when the program ends without reading everything.
         input.map(|mut input| input.write_all(&program.input))
     })?;
-    let output = forward(tree.0.stdout().take())?;
-    let errors = forward(tree.0.stderr().take())?;
+    let output = forward(tree.child.stdout().take())?;
+    let errors = forward(tree.child.stderr().take())?;
 
     let mut tail = Vec::new();
     let mut keep = |bytes: Vec<u8>| {
@@ -137,24 +166,31 @@ pub fn run(
             tail.drain(..tail.len() - ERRORS_LIMIT);
         }
     };
-    let mut last_output = Instant::now();
+    let mut last_sign = Instant::now();
     let mut exit: Option<(ExitStatus, Instant)> = None;
     let end = loop {
-        errors.try_iter().take(32).for_each(&mut keep);
-        if stop.is_requested() {
+        for bytes in errors.try_iter().take(32) {
+            if is_tool {
+                last_sign = Instant::now();
+            }
+            // Only the output says when nothing more is needed.
+            let _ = read(Pipe::Errors, &bytes);
+            keep(bytes);
+        }
+        if is_stopped() {
             break End::Stopped;
         }
         match output.recv_timeout(PACE) {
             Ok(bytes) => {
-                last_output = Instant::now();
-                if read(&bytes).is_break() {
+                last_sign = Instant::now();
+                if read(Pipe::Output, &bytes).is_break() {
                     break End::Exited(tree.wait(GRACE));
                 }
             }
             Err(RecvTimeoutError::Disconnected) => match exit.map(|(status, _)| status).or_else(|| tree.wait(PACE)) {
                 Some(status) => break End::Exited(Some(status)),
                 // The program closed its output, and is still running.
-                None if last_output.elapsed() > idle => break End::TimedOut,
+                None if last_sign.elapsed() > idle => break End::TimedOut,
                 None => {}
             },
             Err(RecvTimeoutError::Timeout) => {
@@ -162,7 +198,7 @@ pub fn run(
                 match exit {
                     // Another process still has the output.
                     Some((status, since)) if since.elapsed() > GRACE => break End::Exited(Some(status)),
-                    None if last_output.elapsed() > idle => break End::TimedOut,
+                    None if last_sign.elapsed() > idle => break End::TimedOut,
                     _ => {}
                 }
             }
