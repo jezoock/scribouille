@@ -55,22 +55,62 @@ impl From<Repository> for String {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum GitStatus {
-    /// git is not installed.
-    Unavailable,
+    Unavailable {
+        /// The version that is installed, when it is too old. Null: git is not installed.
+        outdated: Option<String>,
+    },
     /// The project has no repository.
     None,
     Repository {
         /// The address of the remote repository, to show only. Null: the project is not linked.
         remote: Option<String>,
-        /// The documents changed since the last synchronisation.
+        /// The documents to commit, and `project.json`: those that differ from the last commit.
         changes: u32,
         /// The commits to push.
         ahead: u32,
         /// The commits to pull, as of the last synchronisation.
         behind: u32,
-        /// The documents changed on both sides. The disk has the version of the user, without conflict markers.
-        conflicts: Vec<EntryPath>,
+        /// The documents that wait for `git_resolve`. The disk has the version of the user, without conflict markers.
+        conflicts: Vec<Conflict>,
     },
+}
+
+/// A document that both sides changed, in ways that cannot be put together.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Conflict {
+    pub path: EntryPath,
+    pub kind: ConflictKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ConflictKind {
+    BothChanged,
+    /// Removed or moved on this computer, changed on the other side: to keep mine is to remove it there too.
+    RemovedHere,
+    /// Changed on this computer, removed or moved on the other side: to keep theirs is to remove it here too.
+    RemovedThere,
+}
+
+/// What the application does not synchronise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum GitLimit {
+    /// The project is a part of a bigger repository, whose folder is one of its parents.
+    InsideRepository,
+    /// The repository of the project is in another folder: a worktree, a submodule.
+    Elsewhere,
+    /// Other repositories are in this one.
+    Submodules,
+    /// The repository is not on a branch.
+    Detached,
+    /// A merge or a rebase, started with git, is not finished.
+    Unfinished,
+    /// The project is linked to something else than a repository of GitHub, over `https` or `ssh`.
+    NotGithub,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

@@ -1,5 +1,5 @@
 import type { ErrorTexts } from '../backend/errors';
-import type { ProviderId } from '../backend/generated';
+import type { GitLimit, ProviderId } from '../backend/generated';
 
 const providers: Record<ProviderId, string> = {
   claude: 'Claude',
@@ -7,6 +7,15 @@ const providers: Record<ProviderId, string> = {
   gemini: 'Gemini',
   ollama: 'Ollama',
   custom: 'La commande personnalisée',
+};
+
+const gitLimits: Record<GitLimit, string> = {
+  insideRepository: 'Ce dossier fait partie d’un dépôt Git plus grand. Ouvrez plutôt le dossier de ce dépôt, ou déplacez le projet.',
+  elsewhere: 'Le dépôt Git de ce projet est dans un autre dossier\u00a0: Scribouille ne sait pas le synchroniser.',
+  submodules: 'Ce dépôt en contient d’autres (des sous-modules)\u00a0: Scribouille ne sait pas le synchroniser.',
+  detached: 'Le dépôt de ce projet n’est sur aucune branche. Revenez sur une branche avec Git, puis recommencez.',
+  unfinished: 'Une opération commencée avec Git n’est pas terminée dans ce projet. Terminez-la ou annulez-la avec Git, puis recommencez.',
+  notGithub: 'Ce projet est lié à un dépôt qui n’est pas sur GitHub\u00a0: Scribouille ne le synchronise pas.',
 };
 
 const errors: ErrorTexts = {
@@ -38,8 +47,15 @@ const errors: ErrorTexts = {
   llmFailed: ({ provider, detail }) => `${providers[provider]} a échoué\u00a0: ${detail}`,
 
   gitUnavailable: () => 'Git n’est pas installé sur cet ordinateur.',
+  gitTooOld: ({ version }) => `Git est trop ancien sur cet ordinateur (${version})\u00a0: il faut la version 2.38 ou une plus récente.`,
   gitNotLinked: () => 'Ce projet n’est pas lié à un dépôt GitHub.',
-  gitAccessDenied: () => 'GitHub refuse l’accès à ce dépôt.',
+  gitBusy: () => 'Une synchronisation est déjà en cours.',
+  gitUnsupported: ({ reason }) => gitLimits[reason],
+  gitUnsafe: ({ setting }) =>
+    `La configuration du dépôt de ce projet contient «\u00a0${setting}\u00a0», qui pourrait lancer un programme. Par prudence, Scribouille n’y touche pas.`,
+  gitFileTooLarge: ({ path }) => `«\u00a0${path}\u00a0» dépasse 100\u00a0Mo, la limite de GitHub. Sortez-le du projet pour synchroniser.`,
+  gitSignedOut: () => 'Git n’est connecté à aucun compte GitHub sur cet ordinateur. Connectez-le avec GitHub CLI (gh auth login) ou Git Credential Manager.',
+  gitAccessDenied: () => 'GitHub refuse l’accès\u00a0: ce dépôt n’existe pas, ou votre compte n’a pas le droit d’y écrire.',
   gitOffline: () => 'GitHub est injoignable.',
   gitFailed: ({ detail }) => `Git a échoué\u00a0: ${detail}`,
 };

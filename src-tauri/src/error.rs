@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::git::GitLimit;
 use crate::llm::ProviderId;
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -79,9 +80,28 @@ pub enum Error {
 
     #[error("git is not installed")]
     GitUnavailable,
+    /// The `git` of the machine is too old for the application.
+    #[error("git {version} is too old")]
+    GitTooOld { version: String },
     /// The project has no repository to synchronise with.
     #[error("the project is not linked to a repository")]
     GitNotLinked,
+    /// Something is already in progress: a synchronisation, a clone.
+    #[error("git is already at work")]
+    GitBusy,
+    /// The repository is one that the application does not synchronise. Nothing was done.
+    #[error("the repository is not supported: {reason:?}")]
+    GitUnsupported { reason: GitLimit },
+    /// The configuration of the repository could run a program, or is not known. Git was not run in it.
+    #[error("the setting {setting} of the repository is refused")]
+    GitUnsafe { setting: String },
+    /// GitHub would refuse this file. Nothing was committed.
+    #[error("{path} is too large for GitHub")]
+    GitFileTooLarge { path: String },
+    /// Git has no account of GitHub on this machine, and no way to ask for one.
+    #[error("git has no account of GitHub")]
+    GitSignedOut,
+    /// The account may not see this repository, or may not write in it, or it does not exist: GitHub does not say which.
     #[error("GitHub refused the access")]
     GitAccessDenied,
     #[error("GitHub cannot be reached")]
@@ -102,5 +122,11 @@ impl Error {
         Self::NotImplemented {
             command: command.into(),
         }
+    }
+}
+
+impl From<GitLimit> for Error {
+    fn from(reason: GitLimit) -> Self {
+        Self::GitUnsupported { reason }
     }
 }

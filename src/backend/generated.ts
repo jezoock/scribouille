@@ -9,7 +9,14 @@ export type Action = { "kind": "clean" } | { "kind": "improve" } | { "kind": "mo
  * Why a command failed: a stable code, and what a message needs. `src/i18n/fr.ts` has a text for each code. The `detail` of a
  * technical error is in the language of the program that failed.
  */
-export type CommandError = { "code": "notImplemented", command: string, } | { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitNotLinked" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
+export type CommandError = { "code": "notImplemented", command: string, } | { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
+
+/**
+ * A document that both sides changed, in ways that cannot be put together.
+ */
+export type Conflict = { path: EntryPath, kind: ConflictKind, };
+
+export type ConflictKind = "bothChanged" | "removedHere" | "removedThere";
 
 /**
  * The version of a document in conflict to keep: the one of the user, or the one of the remote repository.
@@ -52,13 +59,22 @@ type: DocumentType | null, };
  */
 export type EntryPath = string;
 
-export type GitStatus = { "kind": "unavailable" } | { "kind": "none" } | { "kind": "repository", 
+/**
+ * What the application does not synchronise.
+ */
+export type GitLimit = "insideRepository" | "elsewhere" | "submodules" | "detached" | "unfinished" | "notGithub";
+
+export type GitStatus = { "kind": "unavailable", 
+/**
+ * The version that is installed, when it is too old. Null: git is not installed.
+ */
+outdated: string | null, } | { "kind": "none" } | { "kind": "repository", 
 /**
  * The address of the remote repository, to show only. Null: the project is not linked.
  */
 remote: string | null, 
 /**
- * The documents changed since the last synchronisation.
+ * The documents to commit, and `project.json`: those that differ from the last commit.
  */
 changes: number, 
 /**
@@ -70,9 +86,9 @@ ahead: number,
  */
 behind: number, 
 /**
- * The documents changed on both sides. The disk has the version of the user, without conflict markers.
+ * The documents that wait for `git_resolve`. The disk has the version of the user, without conflict markers.
  */
-conflicts: Array<EntryPath>, };
+conflicts: Array<Conflict>, };
 
 /**
  * The settings the page may change by itself.

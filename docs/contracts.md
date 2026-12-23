@@ -4,16 +4,16 @@ What the page can ask to Rust, and what both sides can rely on. The signatures a
 
 ## Where things are
 
-| What                                            | Where                                                                     |
-| ----------------------------------------------- | ------------------------------------------------------------------------- |
-| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                               |
-| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm/`, `git.rs`, `settings.rs` |
-| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                  |
-| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                    |
-| Between the two: arguments, threads, handler    | `ipc.rs`                                                                  |
-| The interface                                   | `src/backend/backend.ts` (`Backend`)                                      |
-| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                         |
-| The rules below, as tests                       | `test/contract/suite.ts`                                                  |
+| What                                            | Where                                                                   |
+| ----------------------------------------------- | ----------------------------------------------------------------------- |
+| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                             |
+| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm/`, `git/`, `settings.rs` |
+| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                |
+| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                  |
+| Between the two: arguments, threads, handler    | `ipc.rs`                                                                |
+| The interface                                   | `src/backend/backend.ts` (`Backend`)                                    |
+| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                       |
+| The rules below, as tests                       | `test/contract/suite.ts`                                                |
 
 From `commands.rs`, `build.rs` makes a permission per command, `ipc.rs` makes the commands, and `cargo test` writes `src/backend/generated.ts` and `test/contract/samples.ts`. It fails when it had to change one: commit the new file. In the other direction, `npm test` writes the calls of the client in `test/contract/calls.json` (`npx vitest run --project node -u` to update it), and `cargo test` checks that the commands take them.
 
@@ -75,10 +75,15 @@ The tests have the same names. A test on the Rust side starts with the name of i
 
 ### Git
 
-A first version: T13 may refine it.
+The user sees two computers and one button. [git.md](git.md) says how it is done.
 
-- **GIT-1** A project is linked to a repository of GitHub, named `owner/name`, after a native confirmation. The link is the remote `origin` of its git repository, and nothing else: it is not in `project.json`.
-- **GIT-2** `git_sync` commits, pulls and pushes when the user asks, and tells its steps. A document changed on both sides is in `conflicts`: the disk keeps the version of the user, without conflict markers, until `git_resolve` chooses a side. A file without an `EntryPath`, such as `.gitignore`, cannot be in `conflicts`: T13 decides how to tell it, and loses neither version.
+- **GIT-1** A project is linked to a repository of GitHub, named `owner/name`, after a native confirmation that shows the whole address, and the previous one when there was one. Nothing goes to the network before the first synchronisation. The link is the remote `origin` of the git repository of the project, and nothing else: it is not in `project.json`. The same link again is `true`, without a question. `git_status` never uses the network, and says `unavailable` when git is missing or too old.
+- **GIT-2** `git_sync` sends what the page shows: the entries that are `EntryPath`s, and `project.json`. What git ignores (`.gitignore`) is not sent. A hidden file (`.env`, a workflow) is neither sent nor changed in the repository, and is not in `changes`. The bytes are those of the disk, whatever the user has set in git, unless the `.gitattributes` of the project says otherwise. A file that GitHub would refuse (more than 100 MiB) stops before anything is committed (`gitFileTooLarge`).
+- **GIT-3** Opening, showing or synchronising a project never runs what its folder says. A setting of its repository that could do so is refused (`gitUnsafe`), by every command. So is what the application does not synchronise, with a `reason` (`gitUnsupported`): a project inside a bigger repository, whose status is `none`; a worktree; submodules; no branch; a merge started with git; an `origin` that is not on GitHub over `https` or `ssh`.
+- **GIT-4** `git_clone` makes a new folder, named after the repository, in the one that the user chooses, and opens it. It never uses a folder that exists (`alreadyExists`), and leaves nothing when it fails.
+- **GIT-5** `git_sync` commits, pulls and pushes when the user asks, and tells its steps, which may come several times when someone else sends something meanwhile. It never forces anything. The documents can be saved meanwhile: such a save is neither lost nor hidden, and goes with this synchronisation or the next one. What it writes is told by `project-changed`. When the network fails, the work is committed, and `ahead` counts it.
+- **GIT-6** What both sides changed is put together: the lines of a text, the fields of `project.json`, and two names that cannot be together (a file and a folder, or the case) by giving another one to a file. Otherwise the document is in `conflicts`: the disk keeps the version of the user, without conflict markers, and nothing is written nor sent. `git_resolve` chooses for one document. `theirs` commits the version of the user, then writes the other one at once; `mine` changes nothing on the disk. **The merge ends at the next `git_sync`**, once `conflicts` is empty: until then `behind` is not 0. The conflicts and the choices survive a restart. A document is asked again only when the other side changes it again. A hidden file is never in `conflicts`: the version of this computer is kept, the other one stays in the history, and the message of the commit says so. No version that a synchronisation has seen is ever lost: it is on the disk or in the history.
+- **GIT-7** One link, clone, synchronisation or resolution at a time (`gitBusy`). It ends when the project closes or the page goes away (`projectNotOpen`), and the repository still works: the next synchronisation goes on. `git_status` does not wait for it.
 
 ### Settings
 
@@ -120,9 +125,10 @@ The right panel will host mPlay3r, whose addons run in the page: **any script of
 - Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. A test calls every command, and some that are not listed.
 - The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
 - What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`.
+- A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
 - The content security policy stays as it is: no remote origin.
 
-What remains possible for a script of the page, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, and to run an installed LLM. This is why third-party sources of addons are off by default (decision D7).
+What remains possible for a script of the page, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. This is why third-party sources of addons are off by default (decision D7).
 
 ### Paths
 
@@ -164,3 +170,13 @@ Done: [disk.md](disk.md) says how, and what the other domains use of it.
 ### T16: the LLMs
 
 Done: [llm.md](llm.md) says how each program is found and run, and what it is not allowed to do. `Provider` has no model: a choice of model is an amendment of the contract.
+
+### T13: git
+
+Done: [git.md](git.md) says how git is run, what a synchronisation does step by step, and what it does not do. For the interface (T14):
+
+- Save the open documents before `git.sync` and `git.resolve`, then follow `project-changed` as usual.
+- After `sync`, `conflicts` says whether something waits. When `resolve` leaves it empty, call `sync` again: this ends the merge.
+- `removedHere` and `removedThere` need other words than `bothChanged`: one of the choices removes the document. A move on one side is a removal and an addition.
+- There is no way to cancel but to close the project. While the user signs in, in the window of a helper, the step stays the same, up to 5 minutes.
+- `gitSignedOut` is the usual first failure: git has no account on this computer.

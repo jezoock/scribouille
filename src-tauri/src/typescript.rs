@@ -77,7 +77,7 @@ mod tests {
     use super::*;
     use crate::documents::{DocumentContent, DocumentType, Entry, Revision};
     use crate::error::Error;
-    use crate::git::{GitStatus, SyncProgress, SyncStep};
+    use crate::git::{Conflict, ConflictKind, GitLimit, GitStatus, SyncProgress, SyncStep};
     use crate::ipc::{self, results, COMMANDS, PROJECT_CHANGED};
     use crate::llm::{Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
@@ -141,7 +141,10 @@ mod tests {
             changes: 2,
             ahead: 1,
             behind: 0,
-            conflicts: vec![path("Chapitres/01.md")],
+            conflicts: vec![Conflict {
+                path: path("Chapitres/01.md"),
+                kind: ConflictKind::BothChanged,
+            }],
         };
 
         let mut lines = Vec::new();
@@ -197,7 +200,12 @@ mod tests {
             ]],
             llm_run: [RunId("1".into())],
             llm_cancel: [()],
-            git_status: [GitStatus::Unavailable, GitStatus::None, status.clone()],
+            git_status: [
+                GitStatus::Unavailable { outdated: None },
+                GitStatus::Unavailable { outdated: Some("2.34.1".into()) },
+                GitStatus::None,
+                status.clone()
+            ],
             git_link: [true],
             git_clone: [Some(project.clone()), None],
             git_sync: [status.clone()],
@@ -315,7 +323,17 @@ mod tests {
                 detail: detail(),
             },
             Error::GitUnavailable,
+            Error::GitTooOld {
+                version: "2.34.1".into(),
+            },
             Error::GitNotLinked,
+            Error::GitBusy,
+            GitLimit::InsideRepository.into(),
+            Error::GitUnsafe {
+                setting: "core.sshcommand".into(),
+            },
+            Error::GitFileTooLarge { path: path() },
+            Error::GitSignedOut,
             Error::GitAccessDenied,
             Error::GitOffline,
             Error::GitFailed { detail: detail() },

@@ -1,5 +1,5 @@
 import type { Backend } from '../backend';
-import type { CommandError } from '../generated';
+import type { CommandError, ConflictKind } from '../generated';
 import type { Content } from './disk';
 import { simulateDocuments } from './documents';
 import { simulateGit } from './git';
@@ -25,8 +25,10 @@ export interface Controls {
   failNext(error: CommandError): void;
   /** What the next run of an LLM does. */
   scriptNextRun(script: RunScript): void;
-  /** The next synchronisation ends with these documents in conflict. */
-  conflictNextSync(paths: string[]): void;
+  /** The next synchronisation ends with these documents in conflict. By default, both sides changed them. */
+  conflictNextSync(paths: string[], kind?: ConflictKind): void;
+  /** The next synchronisation that ends without a conflict brings these files. */
+  receiveNextSync(files: Record<string, Content>): void;
 }
 
 export interface Simulation extends Backend {
@@ -66,7 +68,8 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
       },
       failNext: error => void (state.nextError = error),
       scriptNextRun: script => void (state.nextRun = script),
-      conflictNextSync: paths => void (state.nextConflicts = paths),
+      conflictNextSync: (paths, kind = 'bothChanged') => void (state.nextConflicts = paths.map(path => ({ path, kind }))),
+      receiveNextSync: files => void (state.nextFiles = files),
     },
   };
 };

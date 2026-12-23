@@ -18,6 +18,10 @@ export interface Harness {
   readFile(path: string): Uint8Array | undefined;
   writeFile(path: string, content: string | Uint8Array): void;
   removeEntry(path: string): void;
+  /** Another computer has sent these files: the next synchronisation brings them. */
+  receiveNextSync(files: Record<string, string>): void;
+  /** Another computer has changed these documents of the open project too. */
+  conflictNextSync(paths: string[]): void;
   /** Makes `claude` available, and says how its next run ends: by itself, never, or with this error. */
   scriptNextRun(end: 'done' | 'never' | CommandError): void;
 }
@@ -469,11 +473,21 @@ export const describeLlm = (create: () => Harness) => {
 
 export const describeGit = (create: () => Harness) => {
   describe('git', () => {
+    const ignore = () => {};
+
+    /** A project with these files, already sent to its repository. */
+    const synchronised = async ({ backend, openProject }: Harness, files: Record<string, string>) => {
+      const { id } = await openProject('Roman', files);
+      await backend.git.link(id, 'moi/roman');
+      await backend.git.sync(id, ignore);
+      return id;
+    };
+
     it('GIT-1: links a project to a repository of GitHub when the user accepts it', async () => {
       const { backend, openProject, cancelNextDialog } = create();
       const { id } = await openProject('Roman', { 'a.md': 'a' });
       expect(await backend.git.status(id)).toEqual({ kind: 'none' });
-      expect(await refusal(backend.git.sync(id, () => {}))).toBe('gitNotLinked');
+      expect(await refusal(backend.git.sync(id, ignore))).toBe('gitNotLinked');
 
       expect(await refusal(backend.git.link(id, 'https://github.com/moi/roman'))).toBe('invalidArgument');
       cancelNextDialog();
@@ -481,20 +495,86 @@ export const describeGit = (create: () => Harness) => {
       expect(await backend.git.status(id)).toEqual({ kind: 'none' });
 
       expect(await backend.git.link(id, 'moi/roman')).toBe(true);
-      expect(await backend.git.status(id)).toMatchObject({ kind: 'repository', remote: expect.stringContaining('moi/roman') });
+      expect(await backend.git.status(id)).toMatchObject({ kind: 'repository', remote: expect.stringContaining('moi/roman'), changes: 1 });
+      expect(await backend.git.link(id, 'moi/essai')).toBe(true);
+      expect(await backend.git.status(id)).toMatchObject({ remote: expect.stringContaining('moi/essai') });
     });
 
-    it('GIT-2: a synchronisation tells its steps, and leaves nothing to send', async () => {
-      const { backend, openProject } = create();
-      const { id } = await openProject('Roman', { 'a.md': 'a' });
-      await backend.git.link(id, 'moi/roman');
-      const steps: string[] = [];
-      const status = await backend.git.sync(id, ({ step }) => steps.push(step));
-      expect(steps).not.toEqual([]);
-      expect(status).toMatchObject({ kind: 'repository', changes: 0, ahead: 0, behind: 0, conflicts: [] });
+    it('GIT-2: sends what the page shows, and leaves nothing to send', async () => {
+      const harness = create();
+      const { git, documents, tags } = harness.backend;
+      const id = await synchronised(harness, { 'a.md': 'a', '.env': 'secret' });
+      expect(await git.status(id)).toMatchObject({ kind: 'repository', changes: 0, ahead: 0, behind: 0, conflicts: [] });
 
-      await backend.documents.create(id, 'b.md', 'b');
-      expect(await backend.git.status(id)).toMatchObject({ changes: 1 });
+      harness.writeFile('.env', 'another secret');
+      expect(await git.status(id)).toMatchObject({ changes: 0 });
+      await documents.create(id, 'b.md', 'b');
+      await tags.create(id, 'Fini', 'green');
+      expect(await git.status(id)).toMatchObject({ changes: 2 });
+    });
+
+    it('GIT-3: refuses a repository that it cannot use safely', async () => {
+      const { backend, openProject } = create();
+      const { id } = await openProject('Roman', { '.git': 'gitdir: /ailleurs\n' });
+      expect(await refusal(backend.git.status(id))).toBe('gitUnsupported');
+      expect(await refusal(backend.git.link(id, 'moi/roman'))).toBe('gitUnsupported');
+      expect(await refusal(backend.git.sync(id, ignore))).toBe('gitUnsupported');
+    });
+
+    it('GIT-4: clones a repository in a new folder of its name, and opens it', async () => {
+      const { backend, cancelNextDialog } = create();
+      const steps: string[] = [];
+      const project = await backend.git.clone('moi/nouvelles', ({ step }) => steps.push(step));
+      expect(project?.name).toBe('nouvelles');
+      expect(new Set(steps)).toEqual(new Set(['clone']));
+      expect(await backend.git.status(project!.id)).toMatchObject({ kind: 'repository', changes: 0 });
+
+      expect(await refusal(backend.git.clone('moi/nouvelles', ignore))).toBe('alreadyExists');
+      cancelNextDialog();
+      expect(await backend.git.clone('moi/essai', ignore)).toBeNull();
+    });
+
+    it('GIT-5: tells its steps, and what it changes on the disk', async () => {
+      const harness = create();
+      const { git, projects, documents } = harness.backend;
+      const id = await synchronised(harness, { 'a.md': 'a' });
+      const changes: ProjectChange[] = [];
+      onTestFinished(await projects.onChange(change => changes.push(change)));
+      const steps: string[] = [];
+      harness.receiveNextSync({ 'Chapitres/01.md': 'un' });
+      await git.sync(id, ({ step }) => steps.push(step));
+      expect([...new Set(steps)]).toEqual(['commit', 'pull', 'push']);
+      await vi.waitFor(() => expect(changes.flatMap(({ paths }) => paths)).toContainEqual(expect.stringMatching(/^Chapitres/)));
+      expect((await documents.read(id, 'Chapitres/01.md')).text).toBe('un');
+    });
+
+    it('GIT-6: keeps the version of the user in a conflict, until the user chooses', async () => {
+      const harness = create();
+      const { git, documents } = harness.backend;
+      const id = await synchronised(harness, { 'a.md': 'a', 'b.md': 'b' });
+      const [a, b] = ['a.md', 'b.md'].map(path => ({ path, kind: 'bothChanged' }));
+      harness.conflictNextSync(['a.md', 'b.md']);
+      expect(await git.sync(id, ignore)).toMatchObject({ conflicts: [a, b] });
+      expect((await documents.read(id, 'a.md')).text).toBe('a');
+      expect(await git.sync(id, ignore)).toMatchObject({ conflicts: [a, b] });
+
+      expect(await git.resolve(id, 'a.md', 'mine')).toMatchObject({ conflicts: [b] });
+      expect((await documents.read(id, 'a.md')).text).toBe('a');
+      expect(await refusal(git.resolve(id, 'a.md', 'mine'))).toBe('notFound');
+      const { behind } = (await git.resolve(id, 'b.md', 'theirs')) as { behind: number };
+      expect(behind).toBeGreaterThan(0);
+      expect((await documents.read(id, 'b.md')).text).not.toBe('b');
+      expect(await git.sync(id, ignore)).toMatchObject({ changes: 0, ahead: 0, behind: 0, conflicts: [] });
+    });
+
+    it('GIT-7: does one thing at a time', async () => {
+      const harness = create();
+      const { git } = harness.backend;
+      const id = await synchronised(harness, { 'a.md': 'a' });
+      const first = git.sync(id, ignore);
+      expect(await refusal(git.sync(id, ignore))).toBe('gitBusy');
+      await first;
+      await git.sync(id, ignore);
     });
   });
 };
