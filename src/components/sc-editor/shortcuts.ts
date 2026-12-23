@@ -9,7 +9,8 @@ export const tabCommandOf = (event: KeyboardEvent, mac = isMac()): TabCommand | 
   if (event.altKey) return undefined;
   // Ctrl on every system, as everywhere for the tabs: Command+Tab is the system's.
   if (event.ctrlKey && !event.metaKey) {
-    if (event.key === 'Tab') return event.shiftKey ? 'previous' : 'next';
+    // WebKitGTK gives no name to Shift+Tab, but the code of the key.
+    if (event.key === 'Tab' || event.code === 'Tab') return event.shiftKey ? 'previous' : 'next';
     if (event.key === 'PageDown' && !event.shiftKey) return 'next';
     if (event.key === 'PageUp' && !event.shiftKey) return 'previous';
   }

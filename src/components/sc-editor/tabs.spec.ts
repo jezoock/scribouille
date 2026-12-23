@@ -87,6 +87,7 @@ describe('the shortcuts of the tabs', () => {
     for (const mac of [true, false]) {
       expect(tabCommandOf(press('Tab', 'ctrlKey'), mac)).toBe('next');
       expect(tabCommandOf(press('Tab', 'ctrlKey', 'shiftKey'), mac)).toBe('previous');
+      expect(tabCommandOf({ ...press('Unidentified', 'ctrlKey', 'shiftKey'), code: 'Tab' }, mac)).toBe('previous');
       expect(tabCommandOf(press('PageDown', 'ctrlKey'), mac)).toBe('next');
       expect(tabCommandOf(press('PageUp', 'ctrlKey'), mac)).toBe('previous');
       expect(tabCommandOf(press('Tab'), mac)).toBeUndefined();
