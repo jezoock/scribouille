@@ -238,6 +238,7 @@ export const fr = {
     everythingSent: 'Tous les documents du projet y seront envoyés à chaque synchronisation.',
     publicRepository: 'Dans un dépôt public, tout le monde peut les lire.',
     mustExist: 'Le dépôt doit déjà exister sur GitHub.',
+    choicesDropped: 'Des documents attendent votre choix. Avec un autre dépôt, ils n’attendront plus\u00a0: votre version reste ici, l’autre reste seulement dans l’ancien.',
     createSummary: 'Créer un dépôt vide et privé',
     createSteps: [
       'Sur github.com, connectez-vous à votre compte.',

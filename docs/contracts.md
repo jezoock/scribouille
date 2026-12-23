@@ -182,10 +182,11 @@ Done: [llm.md](llm.md) says how each program is found and run, and what it is no
 
 ### T13: git
 
-Done: [git.md](git.md) says how git is run, what a synchronisation does step by step, and what it does not do. For the interface (T14):
+Done: [git.md](git.md) says how git is run, what a synchronisation does step by step, and what it does not do.
 
-- Save the open documents before `git.sync` and `git.resolve`, then follow `project-changed` as usual.
-- After `sync`, `conflicts` says whether something waits. When `resolve` leaves it empty, call `sync` again: this ends the merge.
-- `removedHere` and `removedThere` need other words than `bothChanged`: one of the choices removes the document. A move on one side is a removal and an addition.
-- There is no way to cancel but to close the project. While the user signs in, in the window of a helper, the step stays the same, up to 5 minutes.
-- `gitSignedOut` is the usual first failure: git has no account on this computer.
+**T14** is done: the interface (`sc-github`, see architecture.md). What it relies on, and the next tasks can use:
+
+- It saves the open documents before `git.sync`, `git.resolve` and the reading of a conflict, then follows `project-changed`.
+- When `resolve` leaves `conflicts` empty, it calls `sync` again by itself: this ends the merge.
+- `git.otherVersion` (GIT-8) gives the text of the other side; "keep both" is `documents.create` beside the document, then `resolve` with `mine`.
+- There is no way to cancel a synchronisation or a clone but to close the project or the application.

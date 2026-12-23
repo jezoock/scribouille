@@ -325,6 +325,7 @@ export class ScGithub {
           project={this.project}
           current={repositoryName(remote) ?? ''}
           foreign={!!remote && !repositoryName(remote)}
+          waiting={status?.kind === 'repository' && status.conflicts.length > 0}
           onScClose={(event: CustomEvent<boolean>) => this.closeLink(event.detail)}
         ></sc-github-link>
       );

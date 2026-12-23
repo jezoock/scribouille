@@ -22,6 +22,8 @@ export class ScGithubLink {
   @Prop() current = '';
   /** It is linked to a repository that is not on GitHub. */
   @Prop() foreign = false;
+  /** Documents wait for a choice, which another repository would not ask. */
+  @Prop() waiting = false;
 
   @State() value = '';
   @State() busy = false;
@@ -71,6 +73,7 @@ export class ScGithubLink {
           {texts.everythingSent} <strong>{texts.publicRepository}</strong>
         </p>
         <p>{texts.mustExist}</p>
+        {this.waiting && <p>{texts.choicesDropped}</p>}
         <details class="sc-github__help">
           <summary>{texts.createSummary}</summary>
           <ol class="sc-github__steps">

@@ -302,6 +302,12 @@ describe('sc-github', () => {
     expect(app.announced).toEqual([texts.started, texts.waiting(2)]);
   });
 
+  it('says what another repository does to the documents that wait', async () => {
+    const app = await inConflict([chapter]);
+    await app.click('.sc-github__change');
+    expect(app.find('dialog')!.textContent).toContain(texts.choicesDropped);
+  });
+
   it('keeps the version the user chooses, then synchronises by itself once nothing waits', async () => {
     const app = await inConflict([chapter, 'Notes.md'], 'bothChanged', { [chapter]: 'Le leur.\n' });
     await app.backend.documents.create(app.project.id, 'Notes.md', 'ici\n').catch(() => {});

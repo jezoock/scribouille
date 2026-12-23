@@ -61,6 +61,7 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-documents` | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
 | `sc-editor`    | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
 | `sc-music`     | Right panel: the music. Placeholder, for T15           | As long as the application, also on the welcome screen |
+| `sc-github`    | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
 | `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
 | `sc-theme`     | System, light or dark                                  | In the bar                                             |
 
@@ -85,6 +86,11 @@ The types of the details are in `src/zones.ts`.
 | `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                   |
 | `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
 | `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
+| `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions   |
+| `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`          |
+| `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide       |
+| `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel               |
+| the zones      | the strip  | `sc-app` calls `refresh()` when they move or add an entry, which the backend does not tell    |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
 
@@ -93,6 +99,7 @@ The types of the details are in `src/zones.ts`.
 A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` and the components of the libraries it renders to `src/libraries.ts`. It does not change `sc-app`, `sc-splitter`, `sc-welcome`, `sc-theme`, `layout.ts`, the other zones, nor the names and details of the properties, methods and events above.
 
 - **T10** is done: `sc-documents` is the tree (`ds-tree`, one node selected at a time) with its menu, the question before the trash and the choice of a folder. It reads `backend.documents.tree` again after each of its changes and on `project-changed`, never shows what the disk does not have, and keeps the open folders of each project in `localStorage` (`sc-expanded:<id>`). The sibling order is the one of the names (folders first, `10` after `2`). For **T12**: the tree is made by the pure function `toNodes` (`sc-documents/nodes.ts`, keys are the paths), where the tags become badges and a filter or a sort by tag applies; the `sc-*` badges are only read aloud (a tag badge is another `type`, so it shows), and the menu of a node takes more `MenuGroup`s in `openNodeMenu` (`sc-documents.tsx`); `sc-menu` follows the WAI-ARIA menu pattern and knows nothing of documents.
+- **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it. For **T18**: no text of GitHub is written outside `fr.github` and the `git…` errors.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
 - **T15** fills in `sc-music`: mPlay3r, with the theme of the application (decision D8). It is created once, at the first start, and never removed: nothing in it depends on the project. Its panel is between 240 and 480 px wide, and can be hidden at any time.
 
