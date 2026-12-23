@@ -1,19 +1,19 @@
 # Contract between the shell and the interface
 
-What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 28 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
+What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 29 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
 
 ## Where things are
 
-| What                                            | Where                                                                       |
-| ----------------------------------------------- | --------------------------------------------------------------------------- |
-| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                                 |
-| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm.rs`, `git.rs`, `settings.rs` |
-| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                    |
-| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                      |
-| Between the two: arguments, threads, handler    | `ipc.rs`                                                                    |
-| The interface                                   | `src/backend/backend.ts` (`Backend`)                                        |
-| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                           |
-| The rules below, as tests                       | `test/contract/suite.ts`                                                    |
+| What                                            | Where                                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                                               |
+| Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm.rs`, `git.rs`, `settings.rs`, `closing.rs` |
+| Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                                  |
+| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                                    |
+| Between the two: arguments, threads, handler    | `ipc.rs`                                                                                  |
+| The interface                                   | `src/backend/backend.ts` (`Backend`)                                                      |
+| Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                                         |
+| The rules below, as tests                       | `test/contract/suite.ts`                                                                  |
 
 From `commands.rs`, `build.rs` makes a permission per command, `ipc.rs` makes the commands, and `cargo test` writes `src/backend/generated.ts` and `test/contract/samples.ts`. It fails when it had to change one: commit the new file. In the other direction, `npm test` writes the calls of the client in `test/contract/calls.json` (`npx vitest run --project node -u` to update it), and `cargo test` checks that the commands take them.
 
@@ -24,7 +24,7 @@ From `commands.rs`, `build.rs` makes a permission per command, `ipc.rs` makes th
 - A command rejects with an `Error` (`error.rs`): a stable `code` and its parameters. The interface wraps it in a `BackendError`, and `errorText(error)` gives its text in French. The type of `errors` in `fr.ts` needs a text for every code.
 - A function of a domain is a plain function that may block: it runs on a thread of its own, never on the main one. Several can run at the same time.
 - A command that sends events while it runs has a channel. Channels keep the order, and an event may arrive before the command returns.
-- There is one event for the whole application: `project-changed`, sent with `ipc::project_changed`.
+- There are two events for the whole application: `project-changed`, sent with `ipc::project_changed`, and `close-requested`, sent with `ipc::close_requested`.
 - A native dialog that the user closes is not an error: the command gives `null` or `false`.
 
 ## Rules
@@ -84,6 +84,14 @@ A first version: T13 may refine it.
 
 - **SET-1** `settings_write` changes the `preferences` only.
 - **SET-2** The custom command changes only through `settings_choose_command`: see [the custom command](#the-custom-command).
+
+### Window
+
+- **WIN-1** The user closes the window, or quits: nothing closes yet. The page is asked (`close-requested`), saves everything, and answers with `window_close`. The window closes when `saved` is true.
+- **WIN-2** When `saved` is false, or when the page has not answered after 5 seconds, the user chooses in a native dialog: try again, close without saving, or go back to the text. So the user is never trapped, and never loses a text without being told.
+- **WIN-3** `window_close` does nothing when the user is not closing the window: a script of the page cannot close it.
+
+The system does not wait for the application at the end of the session, nor when it is quit from the Dock of macOS: see `closing.rs`. What was typed since the last autosave may then be lost.
 
 ## The life of a document
 

@@ -17,6 +17,8 @@ describe('the simulation', () => {
       readFile: controls.readFile,
       writeFile: controls.writeFile,
       removeEntry: controls.removeEntry,
+      requestClose: controls.requestClose,
+      isWindowClosed: controls.isWindowClosed,
       scriptNextRun: end => controls.scriptNextRun(end === 'done' ? {} : end === 'never' ? { endless: true } : { error: end }),
     };
   });

@@ -70,4 +70,8 @@ commands! {
     /// Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
     /// command. Null when the user gives up.
     settings::choose_command as settings_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
+
+    /// Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing
+    /// happens when the user is not closing the window.
+    closing::answer as window_close(saved: bool) -> ();
 }

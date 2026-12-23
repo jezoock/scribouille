@@ -19,7 +19,7 @@ afterEach(() => {
 
 /** What a page can call, with an example of each kind of argument. */
 const callEverything = async () => {
-  const { projects, documents, tags, llm, git, settings } = backend;
+  const { projects, documents, tags, llm, git, settings, window } = backend;
   const project = 'p1';
   const path = 'Chapitres/01.md';
   const run = { provider: 'claude', text: 'Il était', type: 'markdown' } as const;
@@ -57,6 +57,8 @@ const callEverything = async () => {
     await settings.write({ theme: 'dark', provider: 'claude' }),
     await settings.write({ theme: 'system', provider: null }),
     await settings.chooseCommand(['--quiet']),
+    await window.close(true),
+    await window.close(false),
   ];
 };
 
@@ -103,6 +105,19 @@ describe('the client of the desktop application', () => {
 
     stop();
     await emit('project-changed', change);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it('listens to the closing of the window until it is told to stop', async () => {
+    const { emit } = await import('@tauri-apps/api/event');
+    mockIPC(() => {}, { shouldMockEvents: true });
+    const listener = vi.fn();
+    const stop = await backend.window.onCloseRequest(listener);
+    await emit('close-requested', events['close-requested'][0]);
+    expect(listener).toHaveBeenCalledExactlyOnceWith();
+
+    stop();
+    await emit('close-requested', null);
     expect(listener).toHaveBeenCalledOnce();
   });
 

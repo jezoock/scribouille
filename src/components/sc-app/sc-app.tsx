@@ -38,6 +38,7 @@ export class ScApp {
   /** What waits for the page to show the new state, mostly to move the focus. */
   private pending: (() => void)[] = [];
   private closing = false;
+  private stopListening?: () => void;
   private readonly mac = isMac();
 
   @Element() host!: HTMLElement;
@@ -62,6 +63,7 @@ export class ScApp {
   async componentWillLoad() {
     this.panels = loadPanels();
     this.backend ??= await loadBackend();
+    this.stopListening = await this.backend.window.onCloseRequest(() => this.closeWindow());
     let last: ProjectId | null = null;
     try {
       const { preferences, lastProject } = await this.backend.settings.read();
@@ -71,6 +73,10 @@ export class ScApp {
       this.report({ reason, context: texts.settingsUnread });
     }
     if (last) await this.reopen(last);
+  }
+
+  disconnectedCallback() {
+    this.stopListening?.();
   }
 
   componentDidLoad() {
@@ -149,6 +155,12 @@ export class ScApp {
       this.closing = false;
     }
   };
+
+  /** The user closes the window, which waits for the answer. When it is not saved, the user is asked. */
+  private async closeWindow() {
+    const saved = await this.save().catch(() => false);
+    await this.backend!.window.close(saved);
+  }
 
   private focusText() {
     this.editor?.focusText();

@@ -35,6 +35,9 @@ export class State {
   preferences: Preferences = { theme: 'system', provider: null };
   customCommand: CustomCommand | null = null;
 
+  /** `closing`: the user closes it, and the page has not answered yet. */
+  readonly window = { listeners: new Set<() => void>(), closing: false, closed: false };
+
   nextFolder?: Folder;
   nextDialogCancelled = false;
   nextError?: CommandError;

@@ -126,6 +126,31 @@ describe('sc-app', () => {
     expect((await backend.settings.read()).lastProject).not.toBeNull();
   });
 
+  it('saves before the window closes, and lets the user choose when it cannot', async () => {
+    const { backend, find, settle } = await mount();
+    const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
+    backend.controls.cancelNextDialog();
+    backend.controls.requestClose();
+    await settle();
+    expect([save.mock.calls.length, backend.controls.isWindowClosed()]).toEqual([1, false]);
+    save.mockRejectedValue(new Error('unexpected'));
+    backend.controls.cancelNextDialog();
+    backend.controls.requestClose();
+    await settle();
+    expect(backend.controls.isWindowClosed()).toBe(false);
+    save.mockResolvedValue(true);
+    backend.controls.requestClose();
+    await settle();
+    expect(backend.controls.isWindowClosed()).toBe(true);
+  });
+
+  it('closes the window from the welcome screen', async () => {
+    const { backend, settle } = await closed();
+    backend.controls.requestClose();
+    await settle();
+    expect(backend.controls.isWindowClosed()).toBe(true);
+  });
+
   it('gives new documents and a new text to each project, and keeps the music', async () => {
     const { find, click, button } = await mount();
     const [documents, editor, music] = [find('sc-documents'), find('sc-editor'), find('sc-music')];
