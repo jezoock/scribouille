@@ -1,4 +1,4 @@
-import { Component, Element, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Side } from '../sc-app/layout';
 
 /** How far one press of an arrow moves the separator, in pixels. */
@@ -44,7 +44,8 @@ export class ScSplitter {
     this.scResize.emit(Math.round(Math.min(Math.max(wanted, this.min), this.max)));
   }
 
-  private readonly onKeyDown = (event: KeyboardEvent) => {
+  @Listen('keydown')
+  onKeyDown(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key === 'Enter') this.scToggle.emit();
     // A folded panel has no width to change.
@@ -55,7 +56,7 @@ export class ScSplitter {
     else if (event.key === 'End') this.scResize.emit(this.max);
     else return;
     event.preventDefault();
-  };
+  }
 
   private readonly onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
@@ -93,7 +94,6 @@ export class ScSplitter {
         aria-valuemin="0"
         aria-valuemax={String(this.max)}
         class={{ '--left': this.side === 'left', '--right': this.side === 'right', '--collapsed': this.collapsed, '--dragging': this.dragging }}
-        onKeyDown={this.onKeyDown}
         onPointerDown={this.onPointerDown}
         onPointerMove={this.onPointerMove}
         onPointerUp={this.onPointerEnd}

@@ -12,7 +12,7 @@ const providers: Record<ProviderId, string> = {
 const errors: ErrorTexts = {
   notImplemented: () => 'Cette fonction n’est pas encore disponible.',
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
-  internal: ({ detail }) => `Une erreur inattendue s’est produite\u00a0: ${detail}`,
+  internal: ({ detail }) => `Une erreur inattendue s’est produite : ${detail}`,
 
   invalidPath: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas être le nom d’un document ou d’un dossier.`,
   outsideProject: ({ path }) => `«\u00a0${path}\u00a0» est en dehors du projet.`,
