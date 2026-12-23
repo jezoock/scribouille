@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 use crate::disk::{failure, Root};
 use crate::error::{Error, Result};
@@ -48,6 +48,8 @@ pub struct ProjectChange {
 pub trait Native: Send + Sync + 'static {
     /// Asks for a folder. None when the user gives up.
     fn choose_folder(&self, title: &str) -> Option<PathBuf>;
+    /// Asks a question, whose answer is the name of an action or "Annuler". False when the user gives up.
+    fn confirm(&self, title: &str, question: &str, action: &str) -> bool;
     /// Sends an entry to the trash of the system. False when it cannot: the entry is then still there.
     fn trash(&self, path: &Path) -> bool;
 }
@@ -61,6 +63,15 @@ impl<R: Runtime> Native for System<R> {
             dialog = dialog.set_parent(&window);
         }
         dialog.blocking_pick_folder()?.into_path().ok()
+    }
+
+    fn confirm(&self, title: &str, question: &str, action: &str) -> bool {
+        let buttons = MessageDialogButtons::OkCancelCustom(action.into(), "Annuler".into());
+        let mut dialog = self.0.dialog().message(question).title(title).buttons(buttons);
+        if let Some(window) = self.0.get_webview_window("main") {
+            dialog = dialog.parent(&window);
+        }
+        dialog.blocking_show()
     }
 
     fn trash(&self, path: &Path) -> bool {
@@ -126,6 +137,11 @@ pub fn opened<R: Runtime>(app: &AppHandle<R>, project: &ProjectId) -> Result<Arc
 /// Asks the user for a folder. None when the user gives up.
 pub fn choose_folder<R: Runtime>(app: &AppHandle<R>, title: &str) -> Result<Option<PathBuf>> {
     Ok(state(app)?.native.choose_folder(title))
+}
+
+/// Asks the user to accept an action. False when the user gives up.
+pub fn confirm<R: Runtime>(app: &AppHandle<R>, title: &str, question: &str, action: &str) -> Result<bool> {
+    Ok(state(app)?.native.confirm(title, question, action))
 }
 
 /// Sends an entry to the trash of the system. False when it cannot.

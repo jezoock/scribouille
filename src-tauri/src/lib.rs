@@ -32,6 +32,7 @@ pub fn run() {
         .setup(|app| {
             projects::setup(app.handle())?;
             llm::setup(app.handle())?;
+            git::setup(app.handle())?;
             Ok(())
         })
         .run(context())

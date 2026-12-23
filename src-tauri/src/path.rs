@@ -73,6 +73,11 @@ fn is_allowed(path: &str, windows: bool) -> bool {
     !has_drive(path) && path.split('/').all(|segment| is_allowed_segment(segment, windows))
 }
 
+/// Whether Windows can write a path of a repository, hidden or not.
+pub fn is_allowed_on_windows(path: &str) -> bool {
+    path.split('/').all(is_writable_on_windows)
+}
+
 fn has_drive(path: &str) -> bool {
     matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
@@ -81,7 +86,12 @@ fn is_allowed_segment(segment: &str, windows: bool) -> bool {
     !segment.contains(|character: char| character == '\\' || character.is_control())
         && !is_reserved_by_windows(segment)
         && !is_hidden(segment)
-        && !(windows && (segment.contains(['<', '>', ':', '"', '|', '?', '*']) || segment.ends_with(['.', ' '])))
+        && (!windows || is_writable_on_windows(segment))
+}
+
+fn is_writable_on_windows(segment: &str) -> bool {
+    let is_forbidden = |character: char| r#"<>:"|?*\"#.contains(character) || character.is_control();
+    !segment.contains(is_forbidden) && !segment.ends_with(['.', ' ']) && !is_reserved_by_windows(segment)
 }
 
 /// The devices of Windows, with any extension: `nul.md` is one. Refused on every system, since a project travels with Git.
