@@ -95,7 +95,7 @@ The system does not wait for the application at the end of the session, nor when
 
 ## The life of a document
 
-What T11 builds on these commands, for each open document:
+What `sc-editor` does with these commands, for each open document ([editor.md](editor.md)):
 
 1. **Read**: keep the text and its `revision`. The document is saved.
 2. **Edit**: the document is to be saved.
