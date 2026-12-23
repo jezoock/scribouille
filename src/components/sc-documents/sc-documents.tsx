@@ -727,6 +727,13 @@ export class ScDocuments {
 
   // Menus.
 
+  private closeMenu(menu: OpenMenu) {
+    if (this.menu !== menu) return;
+    this.menu = undefined;
+    // The button gets the keyboard back with its tooltip, which would cover the line of the filter under it.
+    if (menu.anchor?.dataset.action === 'view') this.rendered().then(() => this.hideTooltips());
+  }
+
   private openMenu(menu: Omit<OpenMenu, 'id'>) {
     this.hideTooltips();
     this.menu = { ...menu, id: ++this.menus };
@@ -1082,7 +1089,7 @@ export class ScDocuments {
             y={menu.y}
             anchor={menu.anchor}
             onScMenuSelect={(event: CustomEvent<string>) => this.choose(event.detail, menu)}
-            onScMenuClose={() => this.menu === menu && (this.menu = undefined)}
+            onScMenuClose={() => this.closeMenu(menu)}
           />
         )}
         {this.renderQuestion()}

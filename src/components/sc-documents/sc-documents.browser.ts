@@ -432,7 +432,7 @@ describe('sc-documents', () => {
     it('opens with a right click, closes on a click elsewhere, and is never cut by the window', async () => {
       await mount();
       await userEvent.click(row('Carte.png'), { button: 'right' });
-      await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['rename', 'move', 'trash']);
+      await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['tags', 'rename', 'move', 'trash']);
       await userEvent.click(find('.sc-app__project'));
       await gone('sc-menu');
 
@@ -449,7 +449,7 @@ describe('sc-documents', () => {
       expect(header('actions').getAttribute('aria-disabled')).toBe('true');
       await userEvent.click(label('Carte.png'));
       await userEvent.click(header('actions'));
-      await expect.poll(() => items().length).toBe(3);
+      await expect.poll(() => items().length).toBe(4);
       await userEvent.click(header('actions'));
       await gone('sc-menu');
 
@@ -489,6 +489,251 @@ describe('sc-documents', () => {
       backend.controls.removeEntry('Carte.png');
       await gone('sc-menu');
       await expect.poll(() => !!document.activeElement?.closest('sc-documents')).toBe(true);
+    });
+  });
+
+  describe('tags', () => {
+    const view = () => find<HTMLButtonElement>('.sc-documents__header [data-action="view"]');
+    const assigned = async (path: string) => (await backend.tags.list((await backend.projects.recent())[0].id)).assigned[path] ?? [];
+    const badges = (path: string) => [...row(path).querySelectorAll('ds-badge[type^="tag-"]')].map(badge => badge.textContent!.trim());
+    const bar = () => document.querySelector('.sc-documents__filter span')?.textContent;
+    const note = () => find('.sc-documents__note').textContent;
+    const nothing = () => find('.sc-documents__nothing').textContent;
+    const openTags = async (path: string) => {
+      await openMenu(path);
+      await userEvent.click(item('tags'));
+      await expect.poll(() => document.activeElement?.closest('sc-menu')).toBeTruthy();
+    };
+    /** Opens the menu of the header and takes one of its choices. */
+    const fromView = async (id: string) => {
+      await userEvent.click(view());
+      await userEvent.click(item(id));
+    };
+
+    it('puts several tags in one visit of the menu, with the keyboard, and keeps the keyboard', async () => {
+      await mount();
+      // "t" for "Tags…", then Enter.
+      await openMenu('Notes');
+      await userEvent.keyboard('t{Enter}');
+      await hasFocus(() => item('tag:relire'));
+      expect(item('tag:relire').getAttribute('role')).toBe('menuitemcheckbox');
+      await userEvent.keyboard(' ');
+      await expect.poll(() => item('tag:relire').getAttribute('aria-checked')).toBe('true');
+      await userEvent.keyboard('{ArrowDown} ');
+      await expect.poll(() => item('tag:brouillon').getAttribute('aria-checked')).toBe('true');
+      await hasFocus(() => item('tag:brouillon'));
+      expect(await assigned('Notes')).toEqual(['relire', 'brouillon']);
+      await expect.poll(() => badges('Notes')).toEqual(['À relire', 'Brouillon']);
+      // The names are part of the name of the node.
+      const name = node('Notes')
+        .getAttribute('aria-labelledby')!
+        .split(' ')
+        .map(id => document.getElementById(id)!.textContent)
+        .join(' ');
+      expect(name).toContain(texts.tagsBadge);
+      expect(name).toContain('À relire');
+      await userEvent.keyboard('{Escape}');
+      await gone('sc-menu');
+      await hasFocus(() => node('Notes'));
+
+      // One tag: Enter takes it and leaves.
+      await openMenu('Notes');
+      await userEvent.keyboard('t{Enter}');
+      await hasFocus(() => item('tag:relire'));
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+      await gone('sc-menu');
+      await hasFocus(() => node('Notes'));
+      await expect.poll(() => badges('Notes')).toEqual(['À relire', 'Brouillon', 'Fini']);
+    });
+
+    it('takes a tag off with the pointer, and makes a new one', async () => {
+      await mount();
+      await unfold('Chapitres');
+      const chapter = 'Chapitres/02 - La traversée.md';
+      await openTags(chapter);
+      await userEvent.click(item('tag:brouillon'));
+      await expect.poll(() => item('tag:brouillon').getAttribute('aria-checked')).toBe('false');
+      await userEvent.click(item('new-tag'));
+      await hasFocus(() => find('dialog input[name="tag"]'));
+      expect(find<HTMLInputElement>('dialog input[value="blue"]').checked).toBe(true);
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => find('.sc-documents__error').textContent).toBe(texts.nameTheTag);
+      await userEvent.keyboard('FINI{Enter}');
+      await expect.poll(() => find('.sc-documents__error').textContent).toBe(texts.errors.tagExists({ code: 'tagExists', name: 'Fini' }));
+      await userEvent.fill(find('dialog input[name="tag"]'), ' Acte 2 ');
+      await userEvent.click(find('dialog input[value="purple"]'));
+      await userEvent.keyboard('{Enter}');
+      await gone('dialog');
+      await expect.poll(() => badges(chapter)).toEqual(['À relire', 'Acte 2']);
+      await hasFocus(() => node(chapter));
+      expect(row(chapter).querySelector('ds-badge[type="tag-purple"]')!.textContent).toContain('Acte 2');
+    });
+
+    it('filters without changing the open folders, and says when nothing matches', async () => {
+      await mount();
+      await unfold('Notes');
+      await userEvent.click(view());
+      await hasFocus(() => item('filter:relire'));
+      await userEvent.keyboard('{ArrowDown} ');
+      // A folder with the tag shows all it holds.
+      await expect.poll(keys).toEqual(['Chapitres', 'Chapitres/02 - La traversée.md', 'Scénario', 'Scénario/La gare.fountain']);
+      expect(bar()).toBe(texts.activeFilter(['Brouillon']));
+      // A second tag widens.
+      await userEvent.keyboard('{ArrowDown} ');
+      await appears('Chapitres/01 - Le départ.md');
+      expect(bar()).toBe(texts.activeFilter(['Brouillon', 'Fini']));
+      await userEvent.keyboard('{Escape}');
+      await gone('sc-menu');
+      await hasFocus(view);
+
+      await userEvent.click(find('[data-action="unfilter"]'));
+      await hasFocus(view);
+      await expect.poll(() => node('Chapitres').getAttribute('aria-expanded')).toBe('false');
+      expect(node('Notes').getAttribute('aria-expanded')).toBe('true');
+      expect(node('Scénario').getAttribute('aria-expanded')).toBe('false');
+      expect(bar()).toBeUndefined();
+
+      await backend.tags.create((await backend.projects.recent())[0].id, 'Lieu', 'blue');
+      backend.controls.writeFile('a.md', '');
+      await appears('a.md');
+      await userEvent.click(view());
+      await userEvent.click(items().find(each => each.textContent === 'Lieu')!);
+      await expect.poll(nothing).toContain(texts.nothingTagged(false));
+      expect(keys()).toEqual([]);
+      await userEvent.click(find('.sc-documents__nothing ds-trigger'));
+      await appears('a.md');
+      await hasFocus(view);
+    });
+
+    it('keeps in sight what is made, moved or untagged while a filter is on, and leaves the text', async () => {
+      await mount();
+      find('sc-editor').dispatchEvent(new CustomEvent('scCurrentDocument', { detail: 'Carte.png' }));
+      await fromView('filter:brouillon');
+      await userEvent.keyboard('{Escape}');
+      await expect.poll(() => exists('Carte.png')).toBe(false);
+
+      await userEvent.click(header('new'));
+      await userEvent.click(item('new:markdown'));
+      await type('Épilogue{Enter}');
+      await appears('Épilogue.md');
+      await expect.poll(note).toBe(texts.keptInFilter('Épilogue.md'));
+      await expect.poll(() => opened).toEqual(['Épilogue.md']);
+
+      const chapter = 'Chapitres/02 - La traversée.md';
+      await openTags(chapter);
+      await userEvent.click(item('tag:brouillon'));
+      await expect.poll(note).toBe(texts.keptInFilter('02 - La traversée.md'));
+      await userEvent.keyboard('{Escape}');
+      await hasFocus(() => node(chapter));
+
+      await startRename('Scénario');
+      await type('Script{Enter}');
+      await appears('Script/La gare.fountain');
+      await hasFocus(() => node('Script'));
+
+      await userEvent.click(find('[data-action="unfilter"]'));
+      await appears('Carte.png');
+      await userEvent.click(view());
+      await userEvent.click(item('filter:brouillon'));
+      await expect.poll(keys).toEqual(['Script', 'Script/La gare.fountain']);
+    });
+
+    it('sorts by tag, and keeps the order at the next start', async () => {
+      await mount();
+      await unfold('Chapitres');
+      const chapters = () => keys().filter(key => key!.startsWith('Chapitres/'));
+      const byName = ['Chapitres/01 - Le départ.md', 'Chapitres/02 - La traversée.md', 'Chapitres/03 - L’arrivée.md'];
+      const byTag = [byName[1], byName[0], byName[2]];
+      expect(chapters()).toEqual(byName);
+      await fromView('sort:tag');
+      await gone('sc-menu');
+      await hasFocus(view);
+      await expect.poll(chapters).toEqual(byTag);
+      expect(keys().filter(key => !key!.includes('/'))).toEqual(['Scénario', 'Chapitres', 'Notes', 'Carte.png']);
+      await mount();
+      await appears(byName[0]);
+      expect(chapters()).toEqual(byTag);
+    });
+
+    it('renames and deletes a tag of the filter from the list, then comes back to it', async () => {
+      await mount();
+      await fromView('filter:fini');
+      await userEvent.keyboard('{Escape}');
+      await fromView('manage-tags');
+      await userEvent.click(find('[data-edit="fini"]'));
+      await hasFocus(() => find('dialog input[name="tag"]'));
+      await userEvent.fill(find('dialog input[name="tag"]'), 'Terminé');
+      await userEvent.click(answer('confirm'));
+      await hasFocus(() => find('[data-edit="fini"]'));
+      await expect.poll(bar).toBe(texts.activeFilter(['Terminé']));
+
+      await userEvent.click(find('[data-delete="fini"]'));
+      await expect.poll(() => dialog().textContent).toContain(texts.deleteTagContent(1));
+      await expect.poll(() => !!document.activeElement?.closest('[data-answer="cancel"]')).toBe(true);
+      await userEvent.keyboard('{Escape}');
+      await hasFocus(() => find('[data-edit="fini"]'));
+      await userEvent.click(find('[data-delete="fini"]'));
+      await userEvent.click(answer('confirm'));
+      await expect.poll(() => document.querySelector('[data-delete="fini"]')).toBeNull();
+      await expect.poll(() => document.activeElement?.getAttribute('data-edit')).toBeTruthy();
+      await expect.poll(note).toBe(texts.filterGone);
+      expect(bar()).toBeUndefined();
+      await userEvent.keyboard('{Escape}');
+      await gone('dialog');
+      await hasFocus(view);
+    });
+
+    it('follows the tags changed elsewhere, and does without them when they cannot be read, saying so once', async () => {
+      await mount();
+      const file = (tags: object, entries: object) => JSON.stringify({ version: 1, tags, entries });
+      backend.controls.writeFile('.scribouille/project.json', file({ t: { name: 'Lieu', color: 'red' } }, { Notes: { tags: ['t'] } }));
+      await expect.poll(() => badges('Notes')).toEqual(['Lieu']);
+      await userEvent.hover(label('Notes'));
+      expect(row('Notes').title).toBe(texts.tagsTitle(['Lieu']));
+
+      backend.controls.writeFile('.scribouille/project.json', '{');
+      await expect.poll(notice).toContain(texts.tagsUnread);
+      await gone('ds-badge[type^="tag-"]');
+      await gone('.sc-documents__header [data-action="view"]');
+      await userEvent.click(find('ds-alert button'));
+      await unfold('Notes');
+      backend.controls.writeFile('Z.md', '');
+      await appears('Z.md');
+      expect(notice()).toBe('');
+      await openMenu('Notes');
+      expect(items().map(each => each.dataset.id)).not.toContain('tags');
+    });
+
+    it('leaves the name first in the narrowest panel, and shows the names of the tags to the keyboard', async () => {
+      await mount();
+      const long = 'Un très long titre de chapitre qui ne tient pas.md';
+      backend.controls.writeFile(long, '');
+      await appears(long);
+      const project = (await backend.projects.recent())[0].id;
+      const ids = ['relire', 'brouillon', 'fini'];
+      for (const name of ['Acte 2', 'Personnage']) ids.push((await backend.tags.create(project, name, 'purple')).id);
+      await backend.tags.assign(project, long, ids);
+      backend.controls.writeFile('a.md', '');
+      await appears('a.md');
+      find('sc-splitter.--left').focus();
+      await userEvent.keyboard('{Home}');
+      const side = find('.sc-app__side.--left');
+      await expect.poll(() => Math.round(side.getBoundingClientRect().width)).toBe(200);
+      await expect.poll(() => badges(long).length).toBe(5);
+      expect(side.scrollWidth).toBeLessThanOrEqual(side.clientWidth);
+      const tagMarks = () => [...row(long).querySelectorAll<HTMLElement>('ds-badge[type^="tag-"]')];
+      const marks = () => tagMarks().map(badge => Math.round(badge.getBoundingClientRect().width));
+      // Three marks, and a plus for the others.
+      expect(marks()).toEqual([8, 8, 8, 8, 8]);
+      expect(tagMarks().filter(badge => getComputedStyle(badge).clipPath === 'none')).toHaveLength(3);
+      expect(getComputedStyle(row(long).querySelector('.ds-tree__badges')!, '::after').content).toContain('+');
+      expect(label(long).getBoundingClientRect().width).toBeGreaterThan(80);
+
+      await focusNode(long);
+      await userEvent.keyboard('{ArrowUp}{ArrowDown}');
+      await hasFocus(() => node(long));
+      await expect.poll(() => marks().every(width => width > 8)).toBe(true);
+      expect(side.scrollWidth).toBeLessThanOrEqual(side.clientWidth);
     });
   });
 
