@@ -9,6 +9,7 @@ What the page can ask to Rust, and what both sides can rely on. The signatures a
 | The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                                 |
 | Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm.rs`, `git.rs`, `settings.rs` |
 | Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                    |
+| The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                      |
 | Between the two: arguments, threads, handler    | `ipc.rs`                                                                    |
 | The interface                                   | `src/backend/backend.ts` (`Backend`)                                        |
 | Its implementations                             | `src/backend/tauri.ts`, `src/backend/simulation/`                           |
@@ -151,18 +152,13 @@ Not to change without amending the contract, in its own commit: `commands.rs`, `
 
 ### T08: projects and files
 
-- **Fill in** `projects.rs`, `documents.rs`, and `read` and `write` of `settings.rs` (the last project and the recent ones are there). Add the reading and the writing of `project_file.rs`: T12 needs them, and `entry_move` and `entry_trash` already move the tags.
-- `Revision` holds a hash of the bytes and the format of the file (rules DOC-4 and DOC-6): there is nothing to remember between two commands. Compare the hash only.
-- Write next to the file then rename, so that a failure leaves the old document whole. Check the revision as late as possible.
-- Send `project-changed` for the changes of others only: ignore the ones whose bytes are what the application has just written. Group those that come together.
-- `tauri-plugin-dialog` is used from Rust only: no permission for the page.
-- The rules PRJ, DOC, TAG-3 to TAG-6 and SET-1 have to pass, on a real folder.
+Done: [disk.md](disk.md) says how, and what the other domains use of it.
 
 ### T09: the interface
 
 - **Use** the property `backend` of `sc-app`, and give it to the components that need it, as a property. Never import `tauri.ts` or the simulation in a component.
 - A test gives `createSimulation()`, whose `controls` play the user, the disk and the failures. `npm start` has the same one, with the sample project.
-- `settings.write` saves the theme and `errorText` says an error. Until T08, the desktop application answers `notImplemented`.
+- `settings.write` saves the theme and `errorText` says an error.
 - **Do not change** `src/backend/`. The colors of the tags (`TagColor`) are roles to add to the palette with T12.
 
 ### T16: the LLMs
@@ -170,6 +166,6 @@ Not to change without amending the contract, in its own commit: `commands.rs`, `
 - **Fill in** `llm.rs`, and the crates under `# LLM.` in `Cargo.toml`. The rules LLM have to pass, with a small program of the tests in the place of a real one.
 - `run` returns as soon as the process has started, and a thread sends the events. `Channel::new` makes a channel for a test.
 - The process gets no shell, the text on its standard input, a temporary empty folder as its working folder, and the options that take its tools and its access to files away (decision D5). The instruction and the text of the user are data: never an argument.
-- The custom command comes from `settings::read`, `notImplemented` until T08: the provider is then not available.
+- The custom command comes from `settings::read`.
 - `Provider` has no model yet: run the first one that `ollama list` gives. A choice of model is an amendment of the contract, and must then be one of this list.
 - End the runs when the window closes or the page loads again. Give a run without any output for a long time `llmTimedOut`.

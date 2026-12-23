@@ -181,6 +181,9 @@ mod tests {
             "plugin:webview|create_webview_window",
             "plugin:path|resolve_directory",
             "plugin:app|version",
+            "plugin:dialog|open",
+            "plugin:dialog|message",
+            "plugin:fs|read_text_file",
         ] {
             let refusal = page.invoke(command, json!({})).expect_err(command);
             assert!(

@@ -21,6 +21,10 @@ The rules, the security and what each task fills in are in [contracts.md](contra
 - **The types are generated with ts-rs**, a development dependency only. tauri-specta would also generate the client, but its version for Tauri 2 is still a release candidate. The arguments of the commands and samples of every result are compared across both languages by the tests, since a generated type can be wrong about what serde writes.
 - **`Backend` is given to the components as a property**, from `sc-app` down. `src/backend/load.ts` chooses the desktop client or the simulation, and only loads the chunk of the one it chose.
 
+## Disk
+
+How the application writes a document without ever damaging it, follows the links and watches the open project is in [disk.md](disk.md).
+
 ## Libraries
 
 Both libraries are Stencil **collections**: when a source file imports one of their modules, Stencil compiles their components with those of the application. `src/libraries.ts` has these imports, one per library. The import is erased from the build; it only declares the collection.
