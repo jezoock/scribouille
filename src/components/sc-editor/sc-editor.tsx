@@ -49,9 +49,10 @@ export class ScEditor {
   /** Puts the keyboard in the text. */
   @Method()
   async focusText() {
-    const editor = this.host.querySelector('km-editor');
-    // The editor is loaded when first used: wait for it to have its content. A test without it has no `componentOnReady`.
-    await editor?.componentOnReady?.();
+    // Both are loaded when first used: wait for the editor to be there, then to have its content. A test in the simulated DOM has
+    // no `componentOnReady`.
+    await (this.host as HTMLScEditorElement).componentOnReady?.();
+    await this.host.querySelector('km-editor')?.componentOnReady?.();
     this.host.querySelector<HTMLElement>('.km-editor__content')?.focus({ preventScroll: true });
   }
 

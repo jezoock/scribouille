@@ -1,5 +1,6 @@
 import { h, render } from '@stencil/vitest';
 import { describe, expect, it, vi } from 'vitest';
+import { fr as texts } from '../../i18n/fr';
 import './sc-splitter';
 
 const mount = async (side: 'left' | 'right' = 'left', collapsed = false) => {
@@ -43,11 +44,13 @@ describe('sc-splitter', () => {
       '0',
       '400',
     ]);
+    expect(root.getAttribute('aria-valuetext')).toBe(texts.panelWidth(250));
   });
 
   it('has the value 0 while its panel is folded', async () => {
     const { root } = await mount('left', true);
     expect(root.getAttribute('aria-valuenow')).toBe('0');
+    expect(root.getAttribute('aria-valuetext')).toBe(texts.panelFolded);
   });
 
   it.each([

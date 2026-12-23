@@ -61,6 +61,8 @@ export const fr = {
 
   documents: 'Documents',
   documentsWidth: 'Largeur du panneau des documents',
+  panelWidth: (pixels: number) => `${pixels}\u00a0pixels`,
+  panelFolded: 'Panneau replié',
   showDocuments: 'Afficher les documents',
   hideDocuments: 'Masquer les documents',
   documentsPlaceholder: 'Les documents du projet apparaîtront ici.',

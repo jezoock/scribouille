@@ -1,4 +1,5 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
+import { fr as texts } from '../../i18n/fr';
 import type { Side } from '../sc-app/layout';
 
 /** How far one press of an arrow moves the separator, in pixels. */
@@ -95,6 +96,7 @@ export class ScSplitter {
         aria-valuenow={String(this.collapsed ? 0 : this.value)}
         aria-valuemin="0"
         aria-valuemax={String(this.max)}
+        aria-valuetext={this.collapsed ? texts.panelFolded : texts.panelWidth(this.value)}
         class={{ '--left': this.side === 'left', '--right': this.side === 'right', '--collapsed': this.collapsed, '--dragging': this.dragging }}
         onPointerDown={this.onPointerDown}
         onPointerMove={this.onPointerMove}
