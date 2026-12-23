@@ -25,6 +25,8 @@ thiserror = "2"
 # Projects, documents and settings.
 
 # LLM.
+process-wrap = { version = "11", default-features = false, features = ["std", "creation-flags", "job-object", "kill-on-drop", "process-group"] }
+tempfile = "3"
 
 # Git.
 

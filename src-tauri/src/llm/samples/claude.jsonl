@@ -1,0 +1,15 @@
+{"type":"system","subtype":"init","cwd":"/tmp/work","session_id":"5f0c0e2a-0000-4000-8000-000000000001","tools":[],"mcp_servers":[],"model":"sample","permissionMode":"dontAsk","slash_commands":[],"apiKeySource":"none","uuid":"5f0c0e2a-0000-4000-8000-000000000002"}
+{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"stop_reason":null,"usage":{"input_tokens":3,"output_tokens":1}}},"session_id":"5f0c0e2a-0000-4000-8000-000000000001","parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Les guillemets."}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_stop","index":0},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Il était"}},"parent_tool_use_id":null}
+{"type":"system","subtype":"api_retry","attempt":1,"max_retries":10,"retry_delay_ms":500,"error_status":529,"error":"overloaded"}
+{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" une fois"}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" « un roi »."}},"parent_tool_use_id":null}
+{"type":"assistant","message":{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"text","text":"Il était une fois « un roi »."}],"stop_reason":null},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"content_block_stop","index":1},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":12}},"parent_tool_use_id":null}
+{"type":"stream_event","event":{"type":"message_stop"},"parent_tool_use_id":null}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":2310,"num_turns":1,"result":"Il était une fois « un roi ».","stop_reason":"end_turn","session_id":"5f0c0e2a-0000-4000-8000-000000000001","usage":{"input_tokens":3,"output_tokens":12},"permission_denials":[]}
