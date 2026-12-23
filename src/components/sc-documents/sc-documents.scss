@@ -80,10 +80,13 @@ sc-documents {
     font-weight: 600;
   }
 
-  // A file the application cannot edit.
+  // A file the application cannot edit. Selected, it takes the color of the selection, which keeps its contrast.
+  .ds-tree__row:has(ds-badge[type='sc-locked']) > .ds-tree__label {
+    font-style: italic;
+  }
+
   .ds-tree__item:not(.--selected) > .ds-tree__row:has(ds-badge[type='sc-locked']) > .ds-tree__label {
     color: var(--sc-color-ink-muted);
-    font-style: italic;
   }
 
   // The badges of this panel are read, not seen: the icon and the row show the same.
@@ -94,6 +97,8 @@ sc-documents {
     inline-size: 1px;
     min-inline-size: 0;
     block-size: 1px;
+    padding: 0;
+    border: 0;
     clip-path: inset(50%);
     white-space: nowrap;
   }

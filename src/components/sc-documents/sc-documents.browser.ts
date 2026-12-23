@@ -1,0 +1,519 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { commands, page, userEvent } from 'vitest/browser';
+import type { Simulation } from '../../backend/simulation/simulation';
+import { fr as texts } from '../../i18n/fr';
+
+type StencilElement = HTMLElement & { componentOnReady: () => Promise<unknown> };
+
+const find = <T extends Element = HTMLElement>(selector: string): T => {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`No element matches ${selector}`);
+  return element;
+};
+
+const node = (path: string) => find(`.ds-tree__item[data-key="${path}"]`);
+const row = (path: string) => find(`.ds-tree__item[data-key="${path}"] > .ds-tree__row`);
+const label = (path: string) => find(`.ds-tree__item[data-key="${path}"] > .ds-tree__row > .ds-tree__label`);
+const exists = (path: string) => !!document.querySelector(`.ds-tree__item[data-key="${path}"]`);
+const keys = () => [...document.querySelectorAll('.ds-tree__item')].map(item => item.getAttribute('data-key'));
+const field = () => find<HTMLInputElement>('.ds-tree__input');
+const header = (action: 'new' | 'folder' | 'actions') => find(`.sc-documents__header [data-action="${action}"]`);
+const items = () => [...document.querySelectorAll<HTMLElement>('.sc-menu__item')];
+const item = (id: string) => find(`.sc-menu__item[data-id="${id}"]`);
+const dialog = () => find<HTMLDialogElement>('dialog.sc-documents__dialog');
+const answer = (which: 'confirm' | 'cancel') => find(`dialog [data-answer="${which}"]`);
+const hasFocus = (element: () => Element) => expect.poll(() => document.activeElement === element()).toBe(true);
+const gone = (selector: string) => expect.poll(() => document.querySelector(selector)).toBeNull();
+const appears = (path: string) => expect.poll(() => exists(path)).toBe(true);
+const notice = () => (find('ds-alert').hidden ? '' : find('ds-alert p').textContent);
+
+let backend: Simulation;
+let opened: string[];
+let moved: [string, string | null][];
+
+document.addEventListener('scOpenDocument', event => opened.push((event as CustomEvent<{ path: string }>).detail.path));
+document.addEventListener('scEntryMoved', event => {
+  const { from, to } = (event as CustomEvent<{ from: string; to: string | null }>).detail;
+  moved.push([from, to]);
+});
+
+beforeEach(() => {
+  opened = [];
+  moved = [];
+});
+
+/** The application with the sample project open, its tree read. */
+const mount = async () => {
+  const app = document.createElement('sc-app');
+  document.body.replaceChildren(app);
+  await customElements.whenDefined('sc-app');
+  await (app as unknown as StencilElement).componentOnReady();
+  backend = app.backend as Simulation;
+  await appears('Chapitres');
+  await expect.poll(() => document.activeElement?.closest('km-editor')).not.toBeNull();
+  return app;
+};
+
+const files = () => keys();
+const read = (path: string) => backend.controls.readFile(path);
+
+/** Opens a folder with the pointer. */
+const unfold = async (path: string) => {
+  await userEvent.click(label(path));
+  await expect.poll(() => node(path).getAttribute('aria-expanded')).toBe('true');
+};
+
+/** Puts the keyboard on a node, without activating it. */
+const focusNode = async (path: string) => {
+  node(path).focus();
+  await hasFocus(() => node(path));
+};
+
+const startRename = async (path: string) => {
+  await focusNode(path);
+  await userEvent.keyboard('{F2}');
+  await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+};
+
+const type = async (text: string) => {
+  await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+  await userEvent.keyboard(text);
+};
+
+const openMenu = async (path: string) => {
+  await focusNode(path);
+  await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+  await hasFocus(() => items()[0]);
+};
+
+describe('sc-documents', () => {
+  it('shows the folders first, without the extensions of the documents', async () => {
+    await mount();
+    expect(files()).toEqual(['Chapitres', 'Notes', 'Scénario', 'Carte.png']);
+    await unfold('Notes');
+    expect([...node('Notes').querySelectorAll('.ds-tree__label')].map(element => element.textContent)).toEqual(['Notes', 'Idées', 'Personnages', 'Vieille lettre']);
+    expect(label('Carte.png').textContent).toBe('Carte.png');
+  });
+
+  describe('opening', () => {
+    it('opens a document with one click or Enter, and nothing while walking or renaming', async () => {
+      await mount();
+      await unfold('Chapitres');
+      await focusNode('Chapitres/01 - Le départ.md');
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowUp} {Home}{End}');
+      expect(opened).toEqual([]);
+      await userEvent.click(label('Chapitres/02 - La traversée.md'));
+      expect(opened).toEqual(['Chapitres/02 - La traversée.md']);
+      // The open one again, and another one with the keyboard.
+      await userEvent.click(label('Chapitres/02 - La traversée.md'));
+      await userEvent.keyboard('{ArrowUp}{Enter}');
+      expect(opened.slice(1)).toEqual(['Chapitres/02 - La traversée.md', 'Chapitres/01 - Le départ.md']);
+
+      opened = [];
+      await userEvent.keyboard('{F2}');
+      await type('{Home}x{Escape}');
+      expect(opened).toEqual([]);
+    });
+
+    it('expands a folder with a click, a double click or Enter, once each', async () => {
+      await mount();
+      const expanded = () => node('Notes').getAttribute('aria-expanded');
+      await userEvent.dblClick(label('Notes'));
+      await expect.poll(expanded).toBe('true');
+      await focusNode('Notes');
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(expanded).toBe('false');
+      await userEvent.click(find('.ds-tree__item[data-key="Notes"] .ds-tree__toggle'));
+      await expect.poll(expanded).toBe('true');
+      expect(opened).toEqual([]);
+    });
+
+    it('says why a file cannot be opened', async () => {
+      await mount();
+      await userEvent.click(label('Carte.png'));
+      expect(opened).toEqual([]);
+      await expect.poll(() => find('.sc-documents__note').textContent).toBe(texts.cannotOpen('Carte.png'));
+      expect(getComputedStyle(label('Carte.png')).fontStyle).toBe('italic');
+      // Said with the name of the node, and not seen.
+      const badge = find('.ds-tree__item[data-key="Carte.png"] ds-badge');
+      expect(badge.textContent).toContain(texts.notEditableBadge);
+      expect(badge.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    });
+
+    it('marks and reveals the document of the middle', async () => {
+      await mount();
+      find('sc-editor').dispatchEvent(new CustomEvent('scCurrentDocument', { detail: 'Notes/Personnages.md' }));
+      await appears('Notes/Personnages.md');
+      await expect.poll(() => node('Notes/Personnages.md').getAttribute('aria-selected')).toBe('true');
+      await expect.poll(() => getComputedStyle(row('Notes/Personnages.md')).fontWeight).toBe('600');
+      expect(node('Notes/Personnages.md').getAttribute('aria-labelledby')).toContain('badges');
+    });
+
+    it('keeps the folders open at the next start', async () => {
+      await mount();
+      await unfold('Scénario');
+      await mount();
+      await appears('Scénario/La gare.fountain');
+      expect(node('Notes').getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
+  describe('creating', () => {
+    it('creates a document from the button, typed in the tree, and opens it', async () => {
+      await mount();
+      await userEvent.click(header('new'));
+      await hasFocus(() => item('new:markdown'));
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => field().placeholder).toBe(texts.nameOfNewDocument);
+      await type('Épilogue{Enter}');
+      await appears('Épilogue.md');
+      await expect.poll(() => opened).toEqual(['Épilogue.md']);
+      expect(label('Épilogue.md').textContent).toBe('Épilogue');
+      expect(read('Épilogue.md')).toHaveLength(0);
+      await hasFocus(() => node('Épilogue.md'));
+      expect(node('Épilogue.md').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('creates in the folder of what is selected, with the type chosen', async () => {
+      await mount();
+      await unfold('Chapitres');
+      await userEvent.click(label('Chapitres/01 - Le départ.md'));
+      opened = [];
+      await userEvent.click(header('new'));
+      expect(find('.sc-menu__heading').textContent).toBe(texts.insideFolder('Chapitres'));
+      await userEvent.click(item('new:screenplay'));
+      await type('Sur le quai{Enter}');
+      await appears('Chapitres/Sur le quai.fountain');
+      await expect.poll(() => opened).toEqual(['Chapitres/Sur le quai.fountain']);
+    });
+
+    it('creates a folder from the menu of a folder, and a document in the project from the same button', async () => {
+      await mount();
+      await openMenu('Notes');
+      await userEvent.click(item('new:folder'));
+      await type('Lieux{Enter}');
+      await appears('Notes/Lieux');
+      await hasFocus(() => node('Notes/Lieux'));
+      expect(opened).toEqual([]);
+
+      await userEvent.click(header('new'));
+      await userEvent.click(item('new-root:plain'));
+      await type('Liste{Enter}');
+      await appears('Liste.txt');
+    });
+
+    it('creates nothing without a name, and gives the keyboard back', async () => {
+      await mount();
+      const before = files();
+      header('folder').focus();
+      await userEvent.keyboard('{Enter}');
+      await type('abc{Escape}');
+      await hasFocus(() => header('folder'));
+      await userEvent.keyboard('{Enter}');
+      await type('{Enter}');
+      await hasFocus(() => header('folder'));
+      expect(files()).toEqual(before);
+
+      // Leaving an empty field: the keyboard stays where the user went.
+      await userEvent.keyboard('{Enter}');
+      await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+      find('sc-theme input').focus();
+      await expect.poll(files).toEqual(before);
+      expect(document.activeElement).toBe(find('sc-theme input'));
+    });
+
+    it('takes the name left in the field, and tells why a name is refused', async () => {
+      await mount();
+      await userEvent.click(header('folder'));
+      await type('Brouillons');
+      await userEvent.click(find('.sc-app__project'));
+      await appears('Brouillons');
+
+      await userEvent.click(label('Carte.png'));
+      await userEvent.click(header('folder'));
+      await type('Notes{Enter}');
+      await expect.poll(notice).toContain(texts.createFailed('Notes'));
+      expect(keys().filter(key => key!.includes('Notes'))).toEqual(['Notes']);
+      await userEvent.click(header('folder'));
+      await type('a/b{Enter}');
+      await expect.poll(notice).toContain(texts.errors.invalidPath({ code: 'invalidPath', path: 'a/b' }));
+      expect(exists('a')).toBe(false);
+    });
+  });
+
+  describe('renaming', () => {
+    it('renames in place with F2, keeps the extension, and keeps the keyboard', async () => {
+      await mount();
+      await unfold('Notes');
+      await startRename('Notes/Personnages.md');
+      expect(field().value).toBe('Personnages');
+      await type('personnages{Enter}');
+      await appears('Notes/personnages.md');
+      await hasFocus(() => node('Notes/personnages.md'));
+      expect(moved).toEqual([['Notes/Personnages.md', 'Notes/personnages.md']]);
+    });
+
+    it('renames a folder from its menu, and keeps it open', async () => {
+      await mount();
+      await unfold('Notes');
+      await openMenu('Notes');
+      await userEvent.click(item('rename'));
+      await type('Carnets{Enter}');
+      await appears('Carnets/Idées.txt');
+      await hasFocus(() => node('Carnets'));
+    });
+
+    it('commits where the field is left, without taking the keyboard back', async () => {
+      await mount();
+      await startRename('Carte.png');
+      await type('Plan');
+      await userEvent.click(label('Notes'));
+      await appears('Plan.png');
+      expect(node('Notes').contains(document.activeElement)).toBe(true);
+    });
+
+    it('tells why a name is refused, and keeps the tree right', async () => {
+      await mount();
+      await startRename('Notes');
+      await type('Chapitres{Enter}');
+      await expect.poll(notice).toContain(texts.moveFailed('Notes'));
+      expect(files()).toEqual(['Chapitres', 'Notes', 'Scénario', 'Carte.png']);
+      await hasFocus(() => node('Notes'));
+    });
+
+    it('changes the type from the menu, without knowing the extensions', async () => {
+      await mount();
+      await unfold('Notes');
+      await openMenu('Notes/Personnages.md');
+      expect(item('type:markdown').getAttribute('aria-checked')).toBe('true');
+      await userEvent.click(item('type:screenplay'));
+      await appears('Notes/Personnages.fountain');
+      await hasFocus(() => node('Notes/Personnages.fountain'));
+    });
+  });
+
+  describe('moving', () => {
+    it('moves with Ctrl+X and Ctrl+V, the document following the keyboard', async () => {
+      await mount();
+      await unfold('Notes');
+      await focusNode('Notes/Idées.txt');
+      await userEvent.keyboard('{Control>}x{/Control}');
+      await focusNode('Scénario');
+      await userEvent.keyboard('{Control>}v{/Control}');
+      await appears('Scénario/Idées.txt');
+      await hasFocus(() => node('Scénario/Idées.txt'));
+      expect(moved).toEqual([['Notes/Idées.txt', 'Scénario/Idées.txt']]);
+    });
+
+    it('moves by dragging onto a folder, and between two nodes into their folder', async () => {
+      await mount();
+      await userEvent.dragAndDrop(row('Carte.png'), row('Notes'));
+      await appears('Notes/Carte.png');
+      await userEvent.dragAndDrop(row('Notes/Carte.png'), row('Scénario'), { targetPosition: { x: 40, y: 1 } });
+      await appears('Carte.png');
+      expect(opened).toEqual([]);
+    });
+
+    it('moves from the menu, in a list of the folders', async () => {
+      await mount();
+      await openMenu('Carte.png');
+      await userEvent.click(item('move'));
+      await expect.poll(() => dialog().open).toBe(true);
+      // The project itself holds it already.
+      expect([...dialog().querySelectorAll('.sc-documents__folder')].map(folder => folder.textContent!.trim())).toEqual(['Chapitres', 'Notes', 'Scénario']);
+      await hasFocus(() => find('dialog input:checked'));
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await appears('Notes/Carte.png');
+      await hasFocus(() => node('Notes/Carte.png'));
+
+      await openMenu('Notes/Carte.png');
+      await userEvent.click(item('move'));
+      await userEvent.keyboard('{Escape}');
+      await gone('dialog');
+      await hasFocus(() => node('Notes/Carte.png'));
+    });
+
+    it('does nothing when a document could not be saved', async () => {
+      await mount();
+      (find('sc-documents') as unknown as { save: () => Promise<boolean> }).save = async () => false;
+      await userEvent.dragAndDrop(row('Carte.png'), row('Notes'));
+      await focusNode('Carte.png');
+      await userEvent.keyboard('{Delete}');
+      await userEvent.click(answer('confirm'));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect(read('Carte.png')).toBeDefined();
+      expect(moved).toEqual([]);
+    });
+  });
+
+  describe('the trash', () => {
+    it('asks first, says what goes, and keeps the keyboard in the tree', async () => {
+      await mount();
+      await focusNode('Chapitres');
+      await userEvent.keyboard('{Delete}');
+      await hasFocus(() => answer('cancel'));
+      expect(dialog().textContent).toContain(texts.trashFolderTitle('Chapitres'));
+      expect(dialog().textContent).toContain(texts.trashFolderContent(3, 0));
+      await userEvent.keyboard('{Enter}');
+      await gone('dialog');
+      await hasFocus(() => node('Chapitres'));
+      expect(moved).toEqual([]);
+
+      await userEvent.keyboard('{Delete}');
+      await userEvent.click(answer('confirm'));
+      await expect.poll(() => exists('Chapitres')).toBe(false);
+      await hasFocus(() => node('Notes'));
+      expect(moved).toEqual([['Chapitres', null]]);
+    });
+
+    it('leaves the keyboard on the button of the empty project after the last document', async () => {
+      await mount();
+      for (const path of ['Chapitres', 'Notes', 'Scénario', 'Carte.png']) {
+        await focusNode(path);
+        await userEvent.keyboard('{Delete}');
+        await userEvent.click(answer('confirm'));
+        await expect.poll(() => exists(path)).toBe(false);
+      }
+      expect(find('.sc-documents__empty p').textContent).toBe(texts.emptyProject);
+      await hasFocus(() => find('.sc-documents__first'));
+      await userEvent.keyboard('{Enter}');
+      await type('Un{Enter}');
+      await appears('Un.md');
+    });
+
+    it('stays open when a shortcut of the window is pressed', async () => {
+      await mount();
+      await focusNode('Carte.png');
+      await userEvent.keyboard('{Delete}');
+      await hasFocus(() => answer('cancel'));
+      await userEvent.keyboard('{Control>}{Shift>}D{/Shift}{/Control}');
+      expect(dialog().checkVisibility()).toBe(true);
+    });
+  });
+
+  describe('the menu', () => {
+    it('is walked with the keyboard and gives it back', async () => {
+      await mount();
+      await openMenu('Notes');
+      const [first] = items();
+      const last = items().at(-1)!;
+      await userEvent.keyboard('{ArrowUp}');
+      await hasFocus(() => last);
+      await userEvent.keyboard('{ArrowDown}');
+      await hasFocus(() => first);
+      await userEvent.keyboard('{End}{Home}{ArrowDown}');
+      await hasFocus(() => items()[1]);
+      await userEvent.keyboard('r');
+      await hasFocus(() => item('rename'));
+      await userEvent.keyboard('{Escape}');
+      await gone('sc-menu');
+      await hasFocus(() => node('Notes'));
+
+      await openMenu('Notes');
+      await userEvent.tab();
+      await gone('sc-menu');
+    });
+
+    it('opens with a right click, closes on a click elsewhere, and is never cut by the window', async () => {
+      await mount();
+      await userEvent.click(row('Carte.png'), { button: 'right' });
+      await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['rename', 'move', 'trash']);
+      await userEvent.click(find('.sc-app__project'));
+      await gone('sc-menu');
+
+      await page.viewport(1280, 260);
+      await unfold('Notes');
+      await userEvent.click(row('Notes'), { button: 'right' });
+      await hasFocus(() => items()[0]);
+      const box = find('sc-menu').getBoundingClientRect();
+      expect([box.top >= 0, box.left >= 0, box.bottom <= 260, box.right <= 1280]).toEqual([true, true, true, true]);
+    });
+
+    it('opens from its button on the selection, and on the panel beside the nodes', async () => {
+      await mount();
+      expect(header('actions').getAttribute('aria-disabled')).toBe('true');
+      await userEvent.click(label('Carte.png'));
+      await userEvent.click(header('actions'));
+      await expect.poll(() => items().length).toBe(3);
+      await userEvent.click(header('actions'));
+      await gone('sc-menu');
+
+      await userEvent.click(find('sc-documents'), { button: 'right', position: { x: 100, y: 500 } });
+      await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['new:markdown', 'new:screenplay', 'new:plain', 'new:folder']);
+    });
+  });
+
+  describe('changes made elsewhere', () => {
+    it('shows them without losing a rename under way, the keyboard or the open folders', async () => {
+      await mount();
+      await unfold('Notes');
+      await startRename('Notes/Personnages.md');
+      await type('Les gens');
+      backend.controls.writeFile('Notes/A.md', 'a');
+      backend.controls.writeFile('Nouveau/b.md', 'b');
+      await appears('Notes/A.md');
+      await appears('Nouveau');
+      expect(field().value).toBe('Les gens');
+      expect(document.activeElement).toBe(field());
+      // The caret is where it was.
+      await userEvent.keyboard('!{Enter}');
+      await appears('Notes/Les gens!.md');
+    });
+
+    it('keeps the new entry being typed, and drops the menu of what is gone', async () => {
+      await mount();
+      await userEvent.click(header('folder'));
+      await type('Lie');
+      backend.controls.writeFile('A.md', 'a');
+      await appears('A.md');
+      await type('ux{Enter}');
+      await appears('Lieux');
+      await hasFocus(() => node('Lieux'));
+
+      await openMenu('Carte.png');
+      backend.controls.removeEntry('Carte.png');
+      await gone('sc-menu');
+      await expect.poll(() => !!document.activeElement?.closest('sc-documents')).toBe(true);
+    });
+  });
+
+  describe('in a narrow panel', () => {
+    const long = 'Un très long titre de chapitre qui ne tient pas dans le panneau.md';
+
+    it('cuts a long name, which the pointer and the keyboard can read whole', async () => {
+      await mount();
+      backend.controls.writeFile(long, '');
+      await appears(long);
+      find('sc-splitter.--left').focus();
+      await userEvent.keyboard('{Home}');
+      await expect.poll(() => Math.round(find('.sc-app__side.--left').getBoundingClientRect().width)).toBe(200);
+      const side = find('.sc-app__side.--left');
+      expect(side.scrollWidth).toBeLessThanOrEqual(side.clientWidth);
+      expect(label(long).scrollWidth).toBeGreaterThan(label(long).clientWidth);
+      await userEvent.hover(label(long));
+      expect(row(long).title).toBe(long.slice(0, -3));
+      await focusNode(long);
+      expect(label(long).scrollWidth).toBeLessThanOrEqual(label(long).clientWidth);
+      // Every button of the header is inside the panel.
+      for (const button of document.querySelectorAll('.sc-documents__header button')) {
+        expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(side.getBoundingClientRect().right);
+      }
+    });
+
+    it('closes the panel over the text once a document is opened', async () => {
+      await page.viewport(720, 480);
+      await mount();
+      await userEvent.keyboard('{Control>}{Shift>}D{/Shift}{/Control}');
+      await unfold('Notes');
+      await userEvent.click(label('Notes/Personnages.md'));
+      await expect.poll(() => find('.sc-app__side.--left').checkVisibility()).toBe(false);
+    });
+  });
+
+  it('shows both modes', async () => {
+    await mount();
+    await commands.emulateColorScheme('dark');
+    await openMenu('Notes');
+    expect(getComputedStyle(find('sc-menu')).backgroundColor).toBe('rgb(29, 27, 24)');
+  });
+});

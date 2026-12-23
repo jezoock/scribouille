@@ -286,7 +286,8 @@ export class ScDocuments {
 
   private async focusNode(path?: string) {
     await this.rendered();
-    if (!this.focusIsHere()) return;
+    // A menu or a question opened meanwhile has the keyboard.
+    if (!this.focusIsHere() || this.menu || this.question) return;
     if (this.tree) await this.tree.setFocus?.(path);
     else this.focusWhenReady(this.host.querySelector<HTMLElement>('.sc-documents__first'));
   }
@@ -660,7 +661,17 @@ export class ScDocuments {
     }
     return (
       <Dialog {...dialog} title={texts.moveTitle(name)} action={texts.move}>
-        <div class="sc-documents__folders" role="radiogroup" aria-labelledby="sc-documents-dialog-title">
+        <div
+          class="sc-documents__folders"
+          role="radiogroup"
+          aria-labelledby="sc-documents-dialog-title"
+          // A form without a submit button does not submit itself from a radio button.
+          onKeyDown={(event: KeyboardEvent) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            this.answer();
+          }}
+        >
           {this.destinations(path).map(folder => (
             <label key={folder.path} class="sc-documents__folder" style={{ '--sc-documents-depth': String(folder.depth) }}>
               <input type="radio" name="destination" value={folder.path} checked={folder.path === this.destination} onChange={() => (this.destination = folder.path)} />
