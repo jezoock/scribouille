@@ -149,8 +149,13 @@ fn prj_7_many_changes_are_told_as_anything() {
     let computer = Computer::new();
     let project = computer.open("Roman", &[]);
     computer.settle();
-    for number in 0..=MOST_PATHS {
-        project.write_file(&format!("{number}.md"), b"a");
+    {
+        // The watch waits for it to tell its first group: the second one has all the others, even on a slow machine.
+        let folder = project.shared();
+        let _alone = folder.change();
+        for number in 0..=2 * MOST_PATHS {
+            project.write_file(&format!("{number}.md"), b"a");
+        }
     }
     computer.wait_for_change(is_anything);
 }

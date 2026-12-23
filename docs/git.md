@@ -31,7 +31,7 @@ A remote whose name is an address is refused: git would take its `pushurl` for t
 
 ## A synchronisation
 
-1. **Commit** what differs from the last commit and is shown, with an index of its own in `.git/scribouille-…/`. What the user prepared with git for hidden files stays prepared.
+1. **Commit** what differs from the last commit and is shown, with an index of its own in `.git/scribouille-…/`. What the user prepared with git for hidden files stays prepared. On a disk that ignores the case of the names, git does not see that one has changed: the names are compared by the application, and a folder takes the new case when it is written on the other computer.
 2. **Pull**: `ls-remote`, then `fetch` of the objects only. The branch is the one that the current branch follows, or the one of the same name; a project that was never synchronised takes the main one.
 3. **Merge** in the repository only. When the moves that git detects make a conflict about several paths, the paths are merged one by one, without following the moves.
 4. **Write**: git makes the files in `.git/scribouille-…/files`. Then no save can come in (`folder.change()`), the disk is compared again with the commit, and the files take their place as in [disk.md](disk.md). If something was saved meanwhile, it is committed and the merge done again. Then the branch moves.

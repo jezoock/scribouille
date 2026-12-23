@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use super::repository::{disk_failure, is_shown, Item, Repo};
-use crate::disk::{failure, rename_no_replace, retry, Draft, Root};
+use crate::disk::{failure, rename_no_replace, rename_same, retry, Draft, Root};
 use crate::error::{Error, Result};
 
 const LINK: &str = "120000";
@@ -164,7 +164,29 @@ pub fn write(root: &Root, files: &Path, steps: &[Step], check: &dyn Fn() -> Resu
         check()?;
         remove_file(root, &step.path)?;
     }
+    let written = steps.iter().filter(|step| step.new.is_some());
+    let folders: BTreeSet<_> = written.flat_map(|step| folders_of(&step.path)).collect();
+    for folder in folders {
+        set_case(&root.join(folder)).map_err(|error| failure(error, folder))?;
+    }
     Ok(())
+}
+
+/// Gives a folder the case of its path. On a disk that ignores the case, one that was not empty, with a hidden file for example, is
+/// still there with the former one, which the next synchronisation would send back.
+fn set_case(folder: &Path) -> io::Result<()> {
+    let (Some(parent), Some(name)) = (folder.parent(), folder.file_name()) else {
+        return Ok(());
+    };
+    let names: Vec<_> = fs::read_dir(parent)?
+        .map(|entry| Ok(entry?.file_name()))
+        .collect::<io::Result<_>>()?;
+    let wanted = name.to_string_lossy().to_lowercase();
+    let is_same = |other: &&std::ffi::OsString| other.to_string_lossy().to_lowercase() == wanted;
+    match names.iter().find(is_same) {
+        Some(other) if !names.iter().any(|other| other == name) => rename_same(&parent.join(other), folder),
+        _ => Ok(()),
+    }
 }
 
 /// The folders that hold a path.

@@ -3,7 +3,7 @@
 //! Only the plumbing of git is used: it runs no hook, signs nothing, asks nothing, and does not depend on the preferences of the
 //! user. The folder of the repository is always given: git never looks for one in the parents.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
@@ -266,7 +266,32 @@ impl Repo {
                 changes.hidden.push(path.into());
             }
         }
+        if self.ignores_case {
+            for (old, new) in self.changes_of_case(index)? {
+                changes.visible.retain(|(path, _)| *path != old && *path != new);
+                changes.visible.push((old, ChangeKind::Removed));
+                changes.visible.push((new, ChangeKind::Added));
+            }
+        }
         Ok(changes)
+    }
+
+    /// The documents whose name on the disk has another case than in the index. Git does not see them on such a disk, and the tags
+    /// would then have another path than their document on the other computer.
+    fn changes_of_case(&self, index: Option<&Path>) -> Result<Vec<(String, String)>> {
+        let arguments = ["ls-files", "-z"];
+        let command = match index {
+            Some(index) => self.run_with(index, arguments),
+            None => self.run(arguments),
+        };
+        let known: BTreeSet<String> = command.output()?.parts().collect();
+        let mut on_disk = BTreeMap::new();
+        list_documents(self.root.path(), "", &mut on_disk);
+        let new_name = |old: &String| on_disk.get(&old.to_lowercase()).filter(|new| !known.contains(*new));
+        Ok(known
+            .iter()
+            .filter_map(|old| Some((old.clone(), new_name(old)?.clone())))
+            .collect())
     }
 
     /// The content of a file of a tree, as it is in the repository.
@@ -416,6 +441,20 @@ impl Repo {
             return Err(GitLimit::Unfinished.into());
         }
         Ok(())
+    }
+}
+
+/// The paths of the documents of a folder, by their form in lower case.
+fn list_documents(folder: &Path, key: &str, documents: &mut BTreeMap<String, String>) {
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = format!("{key}{}", entry.file_name().to_string_lossy());
+        match entry.file_type() {
+            Ok(kind) if is_shown(&path) && kind.is_dir() => {
+                list_documents(&entry.path(), &format!("{path}/"), documents);
+            }
+            Ok(kind) if is_shown(&path) && kind.is_file() => drop(documents.insert(path.to_lowercase(), path)),
+            _ => (),
+        }
     }
 }
 

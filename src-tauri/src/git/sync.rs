@@ -188,7 +188,11 @@ impl<'a> Exchange<'a> {
             }
         }
         if !changes.is_empty() {
-            let paths: String = changes.iter().map(|(path, _)| format!("{path}\0")).collect();
+            // What is gone first, by its name: the disk may have the same one in another case.
+            let (gone, here): (Vec<_>, Vec<_>) = changes.iter().partition(|(_, kind)| *kind == ChangeKind::Removed);
+            let gone: Vec<_> = gone.into_iter().map(|(path, _)| (path.clone(), None)).collect();
+            repo.set_items(Some(&index), &gone)?;
+            let paths: String = here.iter().map(|(path, _)| format!("{path}\0")).collect();
             let arguments = ["update-index", "--add", "--remove", "--replace", "-z", "--stdin"];
             repo.run_with(&index, arguments).input(paths).output()?;
         }

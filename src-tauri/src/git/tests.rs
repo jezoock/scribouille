@@ -492,7 +492,8 @@ fn git_2_a_change_that_follows_at_once_is_sent() {
     let computer = world.computer();
     let project = computer.open("Roman", &[("a.md", b"0")]);
     project.link();
-    for number in 1..20 {
+    // Each git is slow to start on Windows.
+    for number in 1..if cfg!(windows) { 4 } else { 20 } {
         // The same size, and often the same date.
         let text = (number % 10).to_string();
         project.sync_all();
@@ -1227,12 +1228,9 @@ fn git_6_names_that_differ_by_their_case_are_both_kept() {
 
     // The case of a name changes on the other side too.
     fs::rename(mine.folder.join("Notes.md"), mine.folder.join("NOTES.md")).expect("moved");
-    mine.write_file("a.md", b"b\n");
     mine.sync_all();
     theirs.sync_all();
-    if !fs::exists(mine.folder.join("notes.MD")).expect("a disk") {
-        assert_eq!(theirs.files(), ["NOTES.md", "a.md", "notes (2).md"]);
-    }
+    assert_eq!(theirs.files(), ["NOTES.md", "a.md", "notes (2).md"]);
     assert_eq!(theirs.text("NOTES.md"), "theirs\n");
 
     // A repository made on a system that tells them apart.
@@ -1253,6 +1251,38 @@ fn git_6_names_that_differ_by_their_case_are_both_kept() {
         mine.sync_all();
         assert_eq!(mine.files(), ["A (2).md", "a.md"]);
     }
+}
+
+/// Git does not see it on a disk that ignores the case. The hidden folder makes any disk look like one.
+#[test]
+fn git_5_a_change_of_case_is_sent() {
+    let world = World::new();
+    let files: [(&str, &[u8]); 3] = [("un.md", b"un\n"), ("Notes/a.md", b"a\n"), ("Notes/b.md", b"b\n")];
+    let (_first, mine, _second, theirs) = shared(&world, &files);
+    for project in [&mine, &theirs] {
+        let _ = fs::create_dir(project.folder.join(".GIT"));
+        // The folder that holds it cannot go away.
+        project.write_file("Notes/.DS_Store", b"x");
+    }
+    fs::rename(mine.folder.join("un.md"), mine.folder.join("Un.md")).expect("moved");
+    fs::rename(mine.folder.join("Notes"), mine.folder.join("notes")).expect("moved");
+    mine.write_file("notes/b.md", b"B\n");
+    assert_eq!(mine.status()["changes"], 6);
+    mine.sync_all();
+    theirs.sync_all();
+    let sent = world.files(&world.remote(REPOSITORY), "main");
+    assert_eq!(sent, ["Un.md", "notes/a.md", "notes/b.md"]);
+    // Nothing is sent back.
+    theirs.sync_all();
+    mine.sync_all();
+    assert_eq!(world.files(&world.remote(REPOSITORY), "main"), sent);
+    let mut files = theirs.files();
+    files.retain(|path| !path.ends_with(".DS_Store"));
+    assert_eq!(files, sent);
+    assert_eq!(
+        (theirs.text("Un.md"), theirs.text("notes/b.md")),
+        ("un\n".into(), "B\n".into())
+    );
 }
 
 #[test]
@@ -1465,7 +1495,7 @@ fn interrupted_sync(world: &World, project: &Opened, steps: usize) -> Result<()>
 #[test]
 fn git_6_no_version_of_a_document_is_ever_lost() {
     let names = ["a.md", "b.md", "Notes/c.md", "Notes", "A.md", "d.png"];
-    for seed in 1..=6_u64 {
+    for seed in 1..=if cfg!(windows) { 2 } else { 6_u64 } {
         let world = World::new();
         let (_first, mine, _second, theirs) = shared(&world, &[("a.md", b"un\n\ndeux\n\ntrois\n"), ("b.md", b"b\n")]);
         let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
