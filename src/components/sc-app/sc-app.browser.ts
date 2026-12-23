@@ -372,6 +372,15 @@ describe('sc-app', () => {
       await expect.poll(() => visible('.sc-app__side.--right')).toBe(false);
     });
 
+    it('closes the panel when the keyboard goes to the text', async () => {
+      await page.viewport(720, 480);
+      await mount();
+      await shortcut('D');
+      await hasFocus(() => panel('left'));
+      content().focus();
+      await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
+    });
+
     it('finds the panels of the wide window again', async () => {
       await mount();
       await shortcut('M');
@@ -389,6 +398,17 @@ describe('sc-app', () => {
       expect(noHorizontalScroll()).toBe(true);
       expect(find('.sc-app__welcome').scrollWidth).toBeLessThanOrEqual(360);
     });
+  });
+
+  it('keeps a message clear of the way out of the focus mode', async () => {
+    const { backend } = await mount();
+    backend!.settings.write = () => Promise.reject({ code: 'diskFailed', detail: 'plus de place' });
+    await userEvent.click(radio(texts.themeDark));
+    await expect.poll(() => visible('ds-alert')).toBe(true);
+    await shortcut('F');
+    await expect.poll(() => visible('header')).toBe(false);
+    const exit = button(texts.leaveFocusMode).getBoundingClientRect();
+    expect(button(texts.dismiss).getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
   });
 
   it('has the landmarks of a page', async () => {

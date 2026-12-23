@@ -60,6 +60,12 @@ sc-app {
   }
 }
 
+.--focus .sc-app__notice.ds-alert {
+  margin-block-start: ds.ds-spacing(2);
+  // Clear of the button that leaves the focus mode.
+  margin-inline-end: ds.ds-spacing(8);
+}
+
 .sc-app__welcome {
   flex: 1;
   min-block-size: 0;

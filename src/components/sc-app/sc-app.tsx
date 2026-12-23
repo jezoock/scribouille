@@ -389,7 +389,8 @@ export class ScApp {
             )}
           </aside>
           {this.renderSplitter('left', widths.left, noSplitter)}
-          <main key="main" class="sc-app__page" ref={element => (this.main = element)}>
+          {/* The keyboard going to the text closes a panel that covers it. */}
+          <main key="main" class="sc-app__page" ref={element => (this.main = element)} onFocusin={() => (this.overlay = undefined)}>
             {project && (
               <sc-editor
                 key={project.id}
