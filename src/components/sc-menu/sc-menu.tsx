@@ -9,6 +9,13 @@ export interface MenuItem {
   shortcut?: string;
   /** With it, the item is one choice among those of its group, and this one is taken or not. */
   checked?: boolean;
+  /**
+   * With `checked`, several items of the group can be taken: choosing one with the pointer or Space leaves the menu open, for the
+   * next one. The page then gives the groups with the new state.
+   */
+  checkbox?: boolean;
+  /** A role of the palette (`--sc-color-<mark>`): a mark of this color beside the label, which says the same. */
+  mark?: string;
 }
 
 /** Items that go together, under their name if they have one. */
@@ -47,6 +54,19 @@ export class ScMenu {
   @Event() scMenuSelect!: EventEmitter<string>;
   @Event() scMenuClose!: EventEmitter<void>;
 
+  /** Whether the keyboard was in the menu before it rendered again. */
+  private hadFocus = false;
+
+  componentWillRender() {
+    this.hadFocus = this.host.contains(document.activeElement);
+  }
+
+  componentDidUpdate() {
+    this.place();
+    // The item that had the keyboard may be gone.
+    if (this.hadFocus && !this.host.contains(document.activeElement)) this.items()[0]?.focus({ preventScroll: true });
+  }
+
   componentWillLoad() {
     this.invoker = document.activeElement as HTMLElement | null;
   }
@@ -78,7 +98,8 @@ export class ScMenu {
     this.scMenuClose.emit();
   }
 
-  private choose(id: string) {
+  private choose({ id, checkbox }: MenuItem, stay = !!checkbox) {
+    if (stay) return void this.scMenuSelect.emit(id);
     if (this.invoker?.isConnected) this.invoker.focus({ preventScroll: true });
     this.scMenuSelect.emit(id);
     this.scMenuClose.emit();
@@ -94,7 +115,13 @@ export class ScMenu {
       items[(index + items.length) % items.length]?.focus();
     };
     const { key } = event;
-    if (key === 'ArrowDown') move(at + 1);
+    const id = items[at]?.getAttribute('data-id');
+    const item = this.groups.flatMap(group => group.items).find(other => other.id === id);
+    if (item?.checkbox && (key === 'Enter' || key === ' ')) {
+      // Without the click a button makes of these keys: Space goes on in the menu, Enter leaves it.
+      event.preventDefault();
+      if (!event.repeat) this.choose(item, key === ' ');
+    } else if (key === 'ArrowDown') move(at + 1);
     else if (key === 'ArrowUp') move(at < 0 ? -1 : at - 1);
     else if (key === 'Home') move(0);
     else if (key === 'End') move(-1);
@@ -139,28 +166,33 @@ export class ScMenu {
                   {group.label}
                 </div>
               )}
-              {group.items.map(({ id, label, hint, shortcut, checked }) => (
-                <button
-                  key={id}
-                  type="button"
-                  class="sc-menu__item"
-                  role={checked === undefined ? 'menuitem' : 'menuitemradio'}
-                  aria-checked={checked === undefined ? undefined : String(checked)}
-                  aria-keyshortcuts={shortcut}
-                  tabindex="-1"
-                  data-id={id}
-                  onClick={() => this.choose(id)}
-                  // The pointer and the keyboard share one highlight.
-                  onPointerMove={(event: PointerEvent) => (event.currentTarget as HTMLElement).focus({ preventScroll: true })}
-                >
-                  <span class="sc-menu__label">{label}</span>
-                  {hint && (
-                    <span class="sc-menu__hint" aria-hidden="true">
-                      {hint}
-                    </span>
-                  )}
-                </button>
-              ))}
+              {group.items.map(item => {
+                const { id, label, hint, shortcut, checked, checkbox, mark } = item;
+                const role = checked === undefined ? 'menuitem' : checkbox ? 'menuitemcheckbox' : 'menuitemradio';
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    class="sc-menu__item"
+                    role={role}
+                    aria-checked={checked === undefined ? undefined : String(checked)}
+                    aria-keyshortcuts={shortcut}
+                    tabindex="-1"
+                    data-id={id}
+                    onClick={() => this.choose(item)}
+                    // The pointer and the keyboard share one highlight.
+                    onPointerMove={(event: PointerEvent) => (event.currentTarget as HTMLElement).focus({ preventScroll: true })}
+                  >
+                    {mark && <span class="sc-menu__mark" style={{ '--sc-menu-mark': `var(--sc-color-${mark})` }} aria-hidden="true"></span>}
+                    <span class="sc-menu__label">{label}</span>
+                    {hint && (
+                      <span class="sc-menu__hint" aria-hidden="true">
+                        {hint}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>,
           ])}
         </div>

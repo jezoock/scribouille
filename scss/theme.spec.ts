@@ -103,6 +103,11 @@ const marks: [string, string[]][] = [
   // ds-tree, on the panel: the drop line, the icons and chevrons.
   ['--ds-color-primary-base', ['--ds-color-gray-lightest', '--ds-color-gray-lighter']],
   ['--ds-color-secondary-base', ['--ds-color-gray-lightest', '--ds-color-gray-lighter']],
+  // The marks of the tags: on a row of the tree (plain, under the pointer, selected), in a menu and in a dialog.
+  ...['gray', 'red', 'orange', 'green', 'blue', 'purple'].map((color): [string, string[]] => [
+    `--sc-color-tag-${color}`,
+    ['--sc-color-surface', '--sc-color-surface-alt', '--sc-color-surface-sunken', '--sc-color-accent-soft'],
+  ]),
 ];
 
 describe('theme', () => {
