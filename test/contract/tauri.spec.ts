@@ -53,6 +53,7 @@ const callEverything = async () => {
     await git.sync(project, ignore),
     await git.resolve(project, path, 'mine'),
     await git.resolve(project, path, 'theirs'),
+    await git.otherVersion(project, path),
     await settings.read(),
     await settings.write({ theme: 'dark', provider: 'claude' }),
     await settings.write({ theme: 'system', provider: null }),

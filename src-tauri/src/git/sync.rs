@@ -24,7 +24,7 @@ use crate::project_file::PROJECT_FILE;
 use crate::watch::{Change, Folder};
 
 /// What GitHub refuses, in bytes.
-const LARGEST_FILE: u64 = 100 << 20;
+pub const LARGEST_FILE: u64 = 100 << 20;
 /// How many times to start again when someone else sends something at the same time.
 const ATTEMPTS: usize = 5;
 /// In `.git`: what is known of a merge that waits for the user.

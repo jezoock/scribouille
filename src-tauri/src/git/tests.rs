@@ -380,7 +380,8 @@ fn git_1_links_a_project_after_a_question_with_the_whole_address() {
     assert_eq!(project.all_files(), ["a.md"]);
     let questions = computer.questions();
     assert!(
-        questions[0].contains(&format!("{}moi/roman.git\n", world.host().base)),
+        questions[0].contains(&format!("{}moi/roman.git\n", world.host().base))
+            && questions[0].contains("Dans un dépôt public, tout le monde peut les lire."),
         "{questions:?}"
     );
 
@@ -1184,6 +1185,59 @@ fn git_6_a_picture_is_never_mixed() {
     theirs.resolve("carte.png", ConflictSide::Theirs);
     assert_eq!(theirs.read_file("carte.png"), b"\0mine");
     theirs.sync_all();
+}
+
+#[test]
+fn git_8_gives_the_other_version_of_a_document_in_conflict() {
+    let world = World::new();
+    let files: &[(&str, &[u8])] = &[
+        ("a.md", b"a\n"),
+        ("[1].md", b"1\n"),
+        ("latin.txt", b"e\n"),
+        ("carte.png", b"\0base"),
+        ("gone.md", b"base\n"),
+        ("big.md", b"base\n"),
+    ];
+    let (_first, mine, _second, theirs) = shared(&world, files);
+    mine.write_file("a.md", "\u{feff}le leur\r\nété\r\n".as_bytes());
+    mine.write_file("[1].md", b"crochets\n");
+    mine.write_file("latin.txt", b"\xe9t\xe9\n");
+    mine.write_file("carte.png", b"\0leur");
+    mine.remove_file("gone.md");
+    mine.sync_all();
+    for name in ["a.md", "[1].md", "latin.txt", "carte.png", "gone.md"] {
+        theirs.write_file(name, b"le mien\n");
+    }
+    let other = |name: &str| other_version(theirs.app(), theirs.id(), path(name));
+    assert_eq!(code(other("a.md")), "notFound");
+    assert_eq!(conflicts(&theirs.sync()).as_array().map(Vec::len), Some(5));
+
+    let before = theirs.all_files();
+    let text = |name: &str| other(name).expect(name).text;
+    assert_eq!(text("a.md").as_deref(), Some("le leur\nété\n"));
+    assert_eq!(text("[1].md").as_deref(), Some("crochets\n"));
+    // Not UTF-8, not a text, removed.
+    for name in ["latin.txt", "carte.png", "gone.md"] {
+        assert_eq!(text(name), None, "{name}");
+    }
+    // Nothing is written, and nothing is left.
+    assert_eq!(theirs.all_files(), before);
+    assert_eq!(theirs.text("a.md"), "le mien\n");
+    let version = other("gone.md").expect("removed there");
+    assert!(
+        version.changed_here.is_some() && version.changed_there.is_some(),
+        "{version:?}"
+    );
+    // Only what waits for a choice: not another document, nor another object of the repository.
+    assert_eq!(code(other("big.md")), "notFound");
+
+    // What `theirs` writes is what was shown.
+    theirs.resolve("a.md", ConflictSide::Theirs);
+    assert_eq!(
+        theirs.text("a.md").trim_start_matches('\u{feff}').replace("\r\n", "\n"),
+        "le leur\nété\n"
+    );
+    assert_eq!(code(other("a.md")), "notFound");
 }
 
 #[test]

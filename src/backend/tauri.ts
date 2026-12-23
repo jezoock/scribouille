@@ -59,6 +59,7 @@ export const createTauriBackend = (): Backend => ({
     clone: (repository, onProgress) => call('git_clone', { repository, events: new Channel(onProgress) }),
     sync: (project, onProgress) => call('git_sync', { project, events: new Channel(onProgress) }),
     resolve: (project, path, keep) => call('git_resolve', { project, path, keep }),
+    otherVersion: (project, path) => call('git_other_version', { project, path }),
   },
   settings: {
     read: () => call('settings_read', {}),

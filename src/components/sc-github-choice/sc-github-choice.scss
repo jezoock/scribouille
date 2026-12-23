@@ -1,0 +1,130 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.sc-github__dialog .sc-github__path {
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.sc-github__dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: ds.ds-spacing(3);
+  margin: ds.ds-spacing(3) 0 ds.ds-spacing(1);
+  padding: 0 ds.ds-spacing(3);
+  font-size: ds.ds-token(font-size, 100);
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--sc-color-ink-muted);
+  }
+}
+
+// The two versions side by side, or one above the other in a narrow window.
+.sc-github__passage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: ds.ds-spacing(3);
+}
+
+.sc-github__comparison {
+  max-block-size: 50vh;
+  overflow-y: auto;
+  padding: ds.ds-spacing(2) ds.ds-spacing(3);
+  border: 1px solid var(--sc-color-line);
+  border-radius: ds.ds-radius(sm);
+  font-family: var(--sc-font-family-writing);
+  line-height: 1.6;
+
+  mark {
+    border-block-end: 2px solid var(--sc-color-accent);
+    background: var(--sc-color-accent-soft);
+    color: var(--sc-color-ink);
+  }
+}
+
+.sc-github__line {
+  display: block;
+  min-inline-size: 0;
+  white-space: pre-wrap;
+}
+
+.sc-github__passage {
+  margin-block: ds.ds-spacing(1);
+}
+
+.sc-github__side {
+  min-inline-size: 0;
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  border-radius: ds.ds-radius(sm);
+  background: var(--sc-color-surface-sunken);
+}
+
+// Above each column already: only a screen reader needs it here.
+.sc-github__passage .sc-github__label {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sc-github__comparison.--single .sc-github__label {
+  display: block;
+  font-family: var(--ds-font-family-default);
+  font-size: ds.ds-token(font-size, 100);
+  font-weight: 600;
+}
+
+.sc-github__nothing,
+.sc-github__skipped {
+  color: var(--sc-color-ink-muted);
+  font-style: italic;
+}
+
+.sc-github__skipped {
+  display: block;
+  padding-block: ds.ds-spacing(1);
+  font-family: var(--ds-font-family-default);
+  font-size: ds.ds-token(font-size, 100);
+  text-align: center;
+}
+
+.sc-github__dialog .sc-github__note {
+  margin-block: ds.ds-spacing(3) 0;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.sc-github__dialog .sc-github__question {
+  margin-block: ds.ds-spacing(3) 0;
+}
+
+@media (width <= 40rem) {
+  .sc-github__dates {
+    grid-template-columns: 1fr;
+    gap: ds.ds-spacing(2);
+    padding: 0;
+  }
+
+  .sc-github__passage {
+    grid-template-columns: 1fr;
+    gap: ds.ds-spacing(1);
+  }
+
+  // One above the other: each one says which it is.
+  .sc-github__passage .sc-github__label {
+    position: static;
+    display: block;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+    font-family: var(--ds-font-family-default);
+    font-size: ds.ds-token(font-size, 100);
+    font-weight: 600;
+  }
+}

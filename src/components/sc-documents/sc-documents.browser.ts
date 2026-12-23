@@ -618,6 +618,8 @@ describe('sc-documents', () => {
       await appears('Épilogue.md');
       await expect.poll(note).toBe(texts.keptInFilter('Épilogue.md'));
       await expect.poll(() => opened).toEqual(['Épilogue.md']);
+      // The new document takes the keyboard once it is there.
+      await expect.poll(() => document.activeElement?.closest('sc-document')).toBeTruthy();
 
       const chapter = 'Chapitres/02 - La traversée.md';
       await openTags(chapter);

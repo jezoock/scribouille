@@ -5,6 +5,7 @@ import { createSimulation, type Simulation } from '../../backend/simulation/simu
 import { fr as texts } from '../../i18n/fr';
 import '../sc-documents/sc-documents';
 import '../sc-editor/sc-editor';
+import '../sc-github/sc-github';
 import '../sc-music/sc-music';
 import '../sc-splitter/sc-splitter';
 import '../sc-theme/sc-theme';
@@ -301,5 +302,56 @@ describe('sc-app', () => {
     await settle();
     expect(themeClasses()).toEqual(['km-theme-dark']);
     expect(notice()).toContain(texts.themeNotSaved);
+  });
+
+  it('keeps the synchronisation under the documents, a new one for each project', async () => {
+    const { panel, button, click, find } = await mount();
+    const github = find('sc-github')!;
+    expect(Array.from(panel('left').children).map(child => child.tagName.toLowerCase())).toEqual(['sc-documents', 'sc-github']);
+    await click(button(texts.closeProject));
+    expect(find('sc-github')).toBeNull();
+    await click(find('.sc-welcome__project')!);
+    expect(find('sc-github')).not.toBe(github);
+  });
+
+  it('gives the synchronisation the means to save, and passes what it says to the window', async () => {
+    const { root, find, settle } = await mount();
+    const github = find<HTMLScGithubElement>('sc-github')!;
+    vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
+    await expect(github.save()).resolves.toBe(false);
+    const readAgain = vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
+    github.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
+    expect(readAgain).toHaveBeenCalledOnce();
+    github.dispatchEvent(new CustomEvent('scAnnounce', { detail: texts.github.done }));
+    await settle();
+    expect(Array.from(root.querySelectorAll('[role="status"]')).map(status => status.textContent)).toContain(texts.github.done);
+  });
+
+  it('reads the state of the synchronisation again when the application changes the project itself', async () => {
+    const { find } = await mount();
+    const refresh = vi.spyOn(find<HTMLScGithubElement>('sc-github')!, 'refresh').mockResolvedValue();
+    vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
+    find('sc-documents')!.dispatchEvent(new CustomEvent('scProjectWritten'));
+    find('sc-editor')!.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks the button of the panel when a choice waits out of sight', async () => {
+    const { button, click, find, settle } = await mount();
+    const documents = () => button(texts.documents);
+    const waiting = async (count: number) => {
+      find('sc-github')!.dispatchEvent(new CustomEvent('scChoicesWaiting', { detail: count }));
+      await settle();
+    };
+    await waiting(2);
+    expect(documents().hasAttribute('data-waiting')).toBe(false);
+    await click(documents());
+    expect(documents().dataset.waiting).toBe('true');
+    expect(documents().getAttribute('aria-description')).toBe(texts.github.waiting(2));
+
+    await click(button(texts.focusMode));
+    expect(button(texts.leaveFocusMode).dataset.waiting).toBe('true');
+    await waiting(0);
+    expect(button(texts.leaveFocusMode).hasAttribute('data-waiting')).toBe(false);
   });
 });

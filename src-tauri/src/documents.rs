@@ -149,6 +149,11 @@ impl Revision {
     }
 }
 
+/// The text of the content of a document, as `read` gives it. None when it is not UTF-8.
+pub fn text_of(bytes: &[u8]) -> Option<String> {
+    Format::decode(bytes).map(|(text, _)| text)
+}
+
 /// Deeper folders are left out of the tree. No project of a person has some; the code that goes through the tree could not stand it.
 const DEEPEST_FOLDER: usize = 100;
 

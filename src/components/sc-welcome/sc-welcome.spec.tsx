@@ -10,7 +10,8 @@ const mount = async (backend: Simulation = createSimulation()) => {
   const { root, waitForChanges } = await render(
     <sc-welcome backend={backend} onScProjectOpen={(event: CustomEvent) => opened(event.detail)} onScError={(event: CustomEvent) => failed(event.detail)}></sc-welcome>,
   );
-  const [open, create] = Array.from(root.querySelectorAll<HTMLElement>('ds-trigger'));
+  const open = root.querySelector<HTMLElement>('.sc-welcome__body > ds-trigger')!;
+  const create = root.querySelector<HTMLElement>('.sc-welcome__create ds-trigger')!;
   const input = root.querySelector('input')!;
   const type = (value: string) => {
     input.value = value;
@@ -45,6 +46,18 @@ describe('sc-welcome', () => {
     await click(open);
     expect(opened).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Roman' }));
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('offers to get a project from GitHub, in a dialog that gives the keyboard back', async () => {
+    const { root, click } = await mount();
+    const offer = root.querySelector<HTMLElement>('[data-action="clone"]')!;
+    expect(offer.textContent).toBe(texts.github.cloneOffer);
+    expect(root.querySelector('sc-github-clone')).toBeNull();
+    await click(offer);
+    const dialog = root.querySelector('sc-github-clone')!;
+    dialog.dispatchEvent(new CustomEvent('scClose'));
+    await click(root.querySelector<HTMLElement>('h1')!);
+    expect(root.querySelector('sc-github-clone')).toBeNull();
   });
 
   it('creates a project with the name, without its spaces', async () => {

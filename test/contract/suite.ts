@@ -579,6 +579,26 @@ export const describeGit = (create: () => Harness) => {
       expect(await git.sync(id, ignore)).toMatchObject({ changes: 0, ahead: 0, behind: 0, conflicts: [] });
     });
 
+    it('GIT-8: gives the other version of a document in conflict, and of nothing else', async () => {
+      const harness = create();
+      const { git, documents } = harness.backend;
+      const id = await synchronised(harness, { 'a.md': 'a', 'b.md': 'b' });
+      expect(await refusal(git.otherVersion(id, 'a.md'))).toBe('notFound');
+      harness.conflictNextSync(['a.md']);
+      await git.sync(id, ignore);
+
+      const other = await git.otherVersion(id, 'a.md');
+      expect(other).toMatchObject({ text: expect.any(String), changedHere: expect.any(Number), changedThere: expect.any(Number) });
+      expect(other.text).not.toBe('a');
+      expect((await documents.read(id, 'a.md')).text).toBe('a');
+      expect(await refusal(git.otherVersion(id, 'b.md'))).toBe('notFound');
+      expect(await refusal(git.otherVersion(id, '.git/config'))).toBe('invalidPath');
+
+      await git.resolve(id, 'a.md', 'theirs');
+      expect((await documents.read(id, 'a.md')).text).toBe(other.text);
+      expect(await refusal(git.otherVersion(id, 'a.md'))).toBe('notFound');
+    });
+
     it('GIT-7: does one thing at a time', async () => {
       const harness = create();
       const { git } = harness.backend;

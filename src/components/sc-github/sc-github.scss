@@ -1,0 +1,140 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-github {
+  display: block;
+  font-size: ds.ds-token(font-size, 100);
+  overflow-wrap: anywhere;
+
+  // The strip itself, when it has something to show.
+  &:has(> :not(sc-github-link, sc-github-choice, dialog)) {
+    padding: ds.ds-spacing(2) ds.ds-spacing(3);
+    border-block-start: 1px solid var(--sc-color-line);
+  }
+
+  > p {
+    margin: ds.ds-spacing(1) 0 0;
+  }
+}
+
+.sc-github__row {
+  display: flex;
+  gap: ds.ds-spacing(1);
+  align-items: center;
+}
+
+.sc-github__offer,
+.sc-github__sync,
+.sc-github__choice,
+.sc-github__help-button {
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--sc-color-surface-sunken);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+}
+
+.sc-github__offer,
+.sc-github__sync {
+  display: flex;
+  flex: 1;
+  gap: ds.ds-spacing(2);
+  align-items: center;
+  min-inline-size: 0;
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  text-align: start;
+}
+
+.sc-github__offer {
+  inline-size: 100%;
+  color: var(--sc-color-ink-muted);
+
+  &:hover {
+    color: var(--sc-color-ink);
+  }
+}
+
+.sc-github__sync {
+  border: 1px solid var(--sc-color-line);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-ink);
+}
+
+.sc-github__change {
+  flex: none;
+}
+
+.sc-github__state {
+  color: var(--sc-color-ink);
+}
+
+.sc-github__detail {
+  color: var(--sc-color-ink-muted);
+}
+
+.sc-github__failure {
+  margin-block-start: ds.ds-spacing(2);
+  padding-inline-start: ds.ds-spacing(2);
+  border-inline-start: 2px solid var(--sc-color-error);
+
+  p {
+    margin: 0;
+  }
+}
+
+.sc-github__help-button {
+  padding: ds.ds-spacing(1) 0;
+  color: var(--sc-color-accent);
+  text-decoration: underline;
+}
+
+.sc-github__title {
+  margin: ds.ds-spacing(3) 0 ds.ds-spacing(1);
+  font-size: inherit;
+}
+
+.sc-github__choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-github__choice {
+  display: block;
+  inline-size: 100%;
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  text-align: start;
+
+  .sc-github__name {
+    display: block;
+    color: var(--sc-color-ink);
+    font-weight: 600;
+  }
+
+  .sc-github__detail {
+    display: block;
+  }
+}
+
+// A dot on the button that shows the documents, while some wait for a choice out of sight.
+sc-app .sc-icon-button[data-waiting] {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.3rem;
+    inset-inline-end: 0.3rem;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-radius: 50%;
+    background: var(--sc-color-accent);
+  }
+}

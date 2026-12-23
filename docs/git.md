@@ -39,7 +39,7 @@ A remote whose name is an address is refused: git would take its `pushurl` for t
 
 An end at any point leaves a repository that works. In the middle of 4, the files already written are changes of the user for the next synchronisation, which finds them the same on both sides.
 
-**A merge that waits** is in `.git/scribouille.json`: the commit of the other side, the documents in conflict, and the versions that the user refused. The branch stays at the version of the user, so that git shows an ordinary repository, and a merge made with git ends this one.
+**A merge that waits** is in `.git/scribouille.json`: the commit of the other side, the documents in conflict, and the versions that the user refused. The branch stays at the version of the user, so that git shows an ordinary repository, and a merge made with git ends this one. To show the other side, `git_other_version` writes its file in a folder of `.git`, as a synchronisation would, and reads it there.
 
 Without `user.name`, the author is « Scribouille »; without `user.email`, there is no address. Git would make one from the names of the session and of the computer, and GitHub shows them.
 

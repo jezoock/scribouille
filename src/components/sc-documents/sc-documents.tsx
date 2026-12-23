@@ -130,6 +130,8 @@ export class ScDocuments {
 
   @Event() scOpenDocument!: EventEmitter<OpenDocumentDetail>;
   @Event() scEntryMoved!: EventEmitter<EntryMovedDetail>;
+  /** A change of the user was written, or failed: an entry or a tag, which the backend does not tell back. */
+  @Event() scProjectWritten!: EventEmitter<void>;
   @Event() scError!: EventEmitter<ErrorDetail>;
 
   componentWillLoad() {
@@ -506,7 +508,10 @@ export class ScDocuments {
 
   /** The changes go to the disk one after the other, in the order the user made them. */
   private operate(change: () => Promise<void>) {
-    this.queue = this.queue.then(change).catch(reason => this.report(reason));
+    this.queue = this.queue
+      .then(change)
+      .catch(reason => this.report(reason))
+      .then(() => void this.scProjectWritten.emit());
   }
 
   private async startRename(path: string) {

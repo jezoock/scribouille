@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, Runtime};
 
 use crate::documents::{DocumentContent, Entry, Revision};
 use crate::error::{Error, Result};
-use crate::git::{ConflictSide, GitStatus, Repository, SyncProgress};
+use crate::git::{ConflictSide, GitStatus, OtherVersion, Repository, SyncProgress};
 use crate::llm::{Provider, RunEvent, RunId, RunRequest};
 use crate::path::EntryPath;
 use crate::projects::{Project, ProjectChange, ProjectId};

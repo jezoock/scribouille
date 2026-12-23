@@ -5,6 +5,7 @@ import type {
   Entry,
   EntryPath,
   GitStatus,
+  OtherVersion,
   Preferences,
   Project,
   ProjectChange,
@@ -77,6 +78,7 @@ export interface Git {
   clone(repository: Repository, onProgress: (progress: SyncProgress) => void): Promise<Project | null>;
   sync(project: ProjectId, onProgress: (progress: SyncProgress) => void): Promise<GitStatus>;
   resolve(project: ProjectId, path: EntryPath, keep: ConflictSide): Promise<GitStatus>;
+  otherVersion(project: ProjectId, path: EntryPath): Promise<OtherVersion>;
 }
 
 export interface AppSettings {
