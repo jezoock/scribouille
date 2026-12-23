@@ -1,0 +1,100 @@
+# The LLM programs
+
+How `src-tauri/src/llm/` finds and runs the programs. The rules seen from the page are in [contracts.md](contracts.md) (LLM-1 to LLM-6).
+
+| File          | What                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `detect.rs`   | Where the programs are                                                                   |
+| `programs.rs` | The options and the environment of each one                                              |
+| `prompt.rs`   | Every prompt, and the guards of the text                                                 |
+| `process.rs`  | The process: its pipes, its time-out, its end and the end of those it started            |
+| `events.rs`   | What each program writes: a flow of JSON lines, or the answer itself                     |
+| `answer.rs`   | From the answer to the text of the document                                              |
+| `failure.rs`  | The line that says why a program failed, without the secrets                             |
+| `samples/`    | For the tests: a flow of events per program, and the small program that plays their role |
+
+## Finding them
+
+An application started from the Finder, the Dock or a menu does not have the `PATH` of the terminal. Asking the shell for it would run the configuration of the user, which can be slow, ask a question or open something. So nothing is started: the application looks for the files in its own `PATH`, then in the folders where Homebrew, npm (`prefix` of `~/.npmrc` included), nvm, fnm, Volta, asdf, mise, nodenv, pnpm, Bun, Scoop, WinGet and the installers of the programs put them. On Windows, `name.exe`, then the `name.cmd` of npm.
+
+A program in any other folder is not found: the custom command, which has a whole path, is for it. The `PATH` that a program gets has its own folder first, then all of these, since many are scripts that need the `node` next to them.
+
+## Running them
+
+- No shell and no window. The arguments are constants; the instruction and the text are on the standard input.
+- The working folder is new, empty (but for the settings of Gemini) and removed at the end. It is in the cache folder of the application rather than in `/tmp`, where others can write: Gemini reads the `.env` of the parent folders.
+- The environment has only what `programs.rs` lists: the system, the network, and the account of this program. The custom command gets all of it, as in a terminal.
+- A run ends with the process and those it started: a process group on macOS and Linux, a job object on Windows. A process that leaves its group on macOS or Linux escapes. If the application crashes there, a program goes on until it writes.
+- `llmTimedOut` after 10 minutes without anything on the standard output: Codex, and the models that think, are silent until their answer is whole.
+- A text of more than 8 MB is refused, and an answer of more than 16 MB is stopped.
+
+## The text is data
+
+`prompt.rs` puts the text between two lines of a tag that is nowhere in it, and says that nothing in it is to be obeyed. This is not a guarantee, so the programs also get no tool. Some give a meaning to characters of the prompt itself: `@path` (Claude Code, Gemini), `$skill` (Codex), the path of an image (Ollama, which reads the file and removes the path). Claude Code has an option against it; for the others, an invisible character cuts them, and is removed from the answer.
+
+## Options
+
+Checked in the code or the documentation of these versions, without running a model.
+
+### Claude Code 2.1.357
+
+At least 2.1.169, for `--safe-mode`.
+
+| Option                                                                        | What it guarantees                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `--print --output-format stream-json --verbose --include-partial-messages`    | No question, the answer piece by piece                    |
+| `--tools ""`, `--permission-mode dontAsk`                                     | No tool: no file, no command, no network                  |
+| `--strict-mcp-config`, `--safe-mode`, `--disable-slash-commands`              | No MCP server, `CLAUDE.md`, skill, plugin, hook nor agent |
+| `--no-session-persistence`                                                    | No session on the disk                                    |
+| `--system-prompt`                                                             | Ours in the place of the one of the program               |
+| `CLAUDE_CODE_DISABLE_ATTACHMENTS`                                             | `@path` in the text stays a text                          |
+| `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | No memory, no update, no report                           |
+
+Cannot be turned off: the policy and the hooks of an organization. `--bare` would remove more, but also the account of a subscription.
+
+### Codex 0.180.0
+
+| Option                                                                 | What it guarantees                                                             |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `exec --json -`                                                        | No question, the prompt on the standard input, events                          |
+| `--ephemeral`                                                          | No session on the disk                                                         |
+| `--ignore-user-config --ignore-rules`                                  | No `config.toml`: no MCP server, no rule                                       |
+| `CODEX_EXEC_SERVER_URL=none`                                           | No place to run a command or to read a file, `AGENTS.md` of a project included |
+| `--sandbox read-only`, `-c features.…=false`, `-c web_search=disabled` | No command, image, agent, application, plugin, hook nor search                 |
+| `-c skills.include_instructions=false`                                 | The skills are not listed to the model                                         |
+
+- Cannot be turned off: `AGENTS.md` of the folder of Codex (`~/.codex`), and the declaration of a few tools without effect.
+- The model and the provider of `config.toml` are ignored too, and so is an account kept in the keyring by `cli_auth_credentials_store`: set `CODEX_API_KEY`, or use the custom command.
+- The answer comes whole: there is no piece before the end.
+- `--disable name` stops a version that does not know the name; `-c features.name=false` does not.
+
+### Gemini CLI 0.74.1
+
+The settings of the working folder (`.gemini/settings.json`) win over those of the user. The file of the system is not used: it is refused unless the administrator owns it.
+
+| Option                                                            | What it guarantees                                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `--output-format stream-json`                                     | The answer piece by piece                                                                  |
+| `--skip-trust`, `GEMINI_CLI_TRUST_WORKSPACE`                      | No question about the folder, whose settings are read                                      |
+| `--extensions none`, `--allowed-mcp-server-names none`            | No extension, no MCP server                                                                |
+| `tools.core: []`, no discovery command, `--approval-mode default` | No tool                                                                                    |
+| `skills`, `hooksConfig`, `experimental`, `context`, `ide`         | No skill, hook, agent, memory, `GEMINI.md` nor editor                                      |
+| `maxAttempts: 1`                                                  | No new attempt in the middle of an answer, which would repeat its beginning without a word |
+| `GEMINI_SYSTEM_MD`                                                | Ours in the place of the instructions of the program                                       |
+
+Cannot be turned off: the conversation, **text included**, is kept in `~/.gemini/tmp/…/chats` (30 days by default), and the settings of an organization. An overloaded server is a failure at once, since there is no new attempt.
+
+### Ollama (source of 2026-12-22, `4594b8a`)
+
+`ollama list`, `ollama show <model>`, then `ollama run --nowordwrap --hidethinking <model>`, with `OLLAMA_NOHISTORY`.
+
+- The model is the first of the list (the last one changed) that is on this machine and writes. The models of the servers of Ollama, which have no size in the list, are skipped: the text would leave the machine.
+- On macOS and Windows, the program starts the server when it is not running. On Linux it fails and says so. On Windows, a server started this way ends with the run.
+
+### The custom command
+
+The program and the arguments that the user accepted, the prompt on the standard input, and the answer, without anything else, on the standard output. It is available when the file is there.
+
+## Checking a new version
+
+`cargo test llm` covers all but the programs themselves. After a change of theirs: read `--help` for the options above, then run each action once on a French text that has a `"quote"`, `$name`, `@/etc/hosts` and `/a/image.png`.

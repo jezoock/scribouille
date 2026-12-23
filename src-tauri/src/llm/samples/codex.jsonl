@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"0199a213-0000-7000-8000-000000000001"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Model metadata not found."}}
+{"type":"item.completed","item":{"id":"item_1","type":"reasoning","text":"**Correcting the quotes**"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"I am correcting the text.","phase":"commentary"}}
+{"type":"error","message":"Reconnecting... 1/5 (stream disconnected before completion)"}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"Il était une fois « un roi ».","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":2443,"cached_input_tokens":0,"output_tokens":12}}
