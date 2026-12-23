@@ -27,10 +27,10 @@ impl DocumentType {
 
     /// The type of a document, from its extension in any case. None: the application cannot edit it.
     pub fn of(path: &EntryPath) -> Option<Self> {
-        let (stem, extension) = path.name().rsplit_once('.')?;
+        let (_, extension) = path.name().rsplit_once('.')?;
         Self::EXTENSIONS
             .iter()
-            .find(|(known, _)| !stem.is_empty() && known.eq_ignore_ascii_case(extension))
+            .find(|(known, _)| known.eq_ignore_ascii_case(extension))
             .map(|(_, document_type)| *document_type)
     }
 }
@@ -120,7 +120,7 @@ mod tests {
         assert_eq!(document_type("Chapitres/01.md"), Some(DocumentType::Markdown));
         assert_eq!(document_type("notes.TXT"), Some(DocumentType::Plain));
         assert_eq!(document_type("film.v2.fountain"), Some(DocumentType::Screenplay));
-        for path in ["image.png", "page.html", "sans-extension", "dossier.md/fichier", ".md"] {
+        for path in ["image.png", "page.html", "sans-extension", "dossier.md/fichier"] {
             assert_eq!(document_type(path), None, "{path}");
         }
     }

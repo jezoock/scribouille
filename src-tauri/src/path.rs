@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 /// The path of a document or of a folder, relative to the project, with `/` between its segments: `Chapitres/01.md`.
 ///
 /// A value of this type is safe to add to the folder of the project, as far as its text can tell. It has no `..`, no absolute
-/// path, no drive, no `\`, no control character, no name that Windows reserves, and nothing inside `.git` or `.scribouille`. On
-/// Windows, it also has no character that Windows forbids. What only the disk knows, such as a link that leaves the project, is
-/// checked where the disk is read: see `Error::OutsideProject`.
+/// path, no drive, no `\`, no control character, no name that Windows reserves, and nothing hidden: no name that starts with a dot,
+/// so nothing inside `.git`, `.github` or `.scribouille`. On Windows, it also has no character that Windows forbids. What only the
+/// disk knows, such as a link that leaves the project, is checked where the disk is read: see `Error::OutsideProject`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(try_from = "String", into = "String")]
@@ -68,10 +68,9 @@ fn has_drive(path: &str) -> bool {
 }
 
 fn is_allowed_segment(segment: &str, windows: bool) -> bool {
-    !matches!(segment, "" | "." | "..")
-        && !segment.contains(|character: char| character == '\\' || character.is_control())
+    !segment.contains(|character: char| character == '\\' || character.is_control())
         && !is_reserved_by_windows(segment)
-        && !is_private(segment)
+        && !is_hidden(segment)
         && !(windows && (segment.contains(['<', '>', ':', '"', '|', '?', '*']) || segment.ends_with(['.', ' '])))
 }
 
@@ -89,9 +88,10 @@ fn is_reserved_by_windows(segment: &str) -> bool {
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$") || numbered("COM") || numbered("LPT")
 }
 
-/// `.git` and `.scribouille`, however the disks of Windows and macOS let them be written: another case, a dot or a space at the
-/// end, characters that do not show, the short name of Windows (`GIT~1`).
-fn is_private(segment: &str) -> bool {
+/// An empty name, or one that starts with a dot: `.`, `..`, and what the tree does not show. A script of the page could otherwise
+/// put there a file that the user would send to GitHub without seeing it, such as a workflow. Characters that do not show do not
+/// count, and `.git` and `.scribouille` also have a short name on Windows (`GIT~1`).
+fn is_hidden(segment: &str) -> bool {
     let ignored = |character: char| matches!(character, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}');
     let name = segment.replace(ignored, "").to_lowercase();
     let name = name.trim_end_matches(['.', ' ']);
@@ -99,7 +99,7 @@ fn is_private(segment: &str) -> bool {
         name.strip_prefix(prefix)
             .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()))
     };
-    matches!(name, ".git" | ".scribouille") || is_short("git~") || is_short("scribo~")
+    name.is_empty() || name.starts_with('.') || is_short("git~") || is_short("scribo~")
 }
 
 #[cfg(test)]

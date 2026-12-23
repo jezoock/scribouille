@@ -46,7 +46,7 @@ const encode = (text: string, { bom, lineEnd, finalNewline }: Format): Uint8Arra
 const treeOf = (disk: Disk, folder: string): Entry[] =>
   disk
     .paths()
-    .filter(path => parentOf(path) === folder && !nameOf(path).startsWith('.') && isEntryPath(path))
+    .filter(path => parentOf(path) === folder && isEntryPath(path))
     .map(path => (disk.isFolder(path) ? { kind: 'folder', path, children: treeOf(disk, path) } : { kind: 'file', path, type: typeOf(path) }));
 
 export const simulateDocuments = (state: State): Documents => {

@@ -77,7 +77,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 A first version: T13 may refine it.
 
 - **GIT-1** A project is linked to a repository of GitHub, named `owner/name`, after a native confirmation. The link is the remote `origin` of its git repository, and nothing else: it is not in `project.json`.
-- **GIT-2** `git_sync` commits, pulls and pushes when the user asks, and tells its steps. A document changed on both sides is in `conflicts`: the disk keeps the version of the user, without conflict markers, until `git_resolve` chooses a side.
+- **GIT-2** `git_sync` commits, pulls and pushes when the user asks, and tells its steps. A document changed on both sides is in `conflicts`: the disk keeps the version of the user, without conflict markers, until `git_resolve` chooses a side. A file without an `EntryPath`, such as `.gitignore`, cannot be in `conflicts`: T13 decides how to tell it, and loses neither version.
 
 ### Settings
 
@@ -125,12 +125,12 @@ What remains possible for a script of the page, and is accepted: to read, change
 
 ### Paths
 
-`EntryPath` (`path.rs`) refuses, on every system: an empty path or segment, `.` and `..`, an absolute path, a drive, `\`, control characters, the names that Windows reserves (`nul.md`), and anything in `.git` or `.scribouille`, even written in another way (`.GIT`, `.git.`, `GIT~1`). On Windows, also `< > : " | ? *` and a final dot or space. `test/contract/paths.json` has the cases, for Rust and the simulation.
+`EntryPath` (`path.rs`) refuses, on every system: an empty path or segment, `.` and `..`, an absolute path, a drive, `\`, control characters, the names that Windows reserves (`nul.md`), and any name that starts with a dot, which the tree does not show. So the page cannot reach `.git` or `.scribouille`, even written in another way (`.GIT`, `GIT~1`), nor put in `.github/workflows` a file that the user would send to GitHub without seeing it. On Windows, also `< > : " | ? *` and a final dot or space. `test/contract/paths.json` has the cases, for Rust and the simulation.
 
 A path that is allowed can still go through a link. The rules for the disk, which T08 applies:
 
 - Links are not listed in the tree.
-- Before any access, resolve the real path of the entry, or of its folder when the entry is to be created. Outside the real folder of the project, or in its `.git` or `.scribouille`: `outsideProject`.
+- Before any access, resolve the real path of the entry, or of its folder when the entry is to be created. Outside the real folder of the project, or in a hidden folder of it (`GITHUB~1` is `.github` on Windows): `outsideProject`.
 - A move or a trash acts on the link itself, never on what it points to.
 - A file whose name is not an `EntryPath` is left out of the tree.
 

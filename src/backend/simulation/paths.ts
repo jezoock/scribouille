@@ -1,15 +1,15 @@
 // The rules of `EntryPath` (src-tauri/src/path.rs), for a system other than Windows. Both are tested with test/contract/paths.json.
 
 const reservedByWindows = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])$/i;
-const privateNames = /^(\.git|\.scribouille|git~\d+|scribo~\d+)$/;
+// Nothing, a name that starts with a dot, or the short name of `.git` and `.scribouille` on Windows.
+const hidden = /^$|^\.|^(git|scribo)~\d+$/;
 // The characters that the disks of macOS ignore in a name.
 const ignored = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/gu;
 
 const isSegment = (segment: string) =>
-  !['', '.', '..'].includes(segment) &&
   !/[\\\p{Cc}]/u.test(segment) &&
   !reservedByWindows.test(segment.split('.')[0].trimEnd()) &&
-  !privateNames.test(
+  !hidden.test(
     segment
       .replace(ignored, '')
       .toLowerCase()

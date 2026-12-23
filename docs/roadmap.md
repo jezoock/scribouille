@@ -25,26 +25,26 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 
 ## Tâches
 
-| ID  | Dépôt       | Livrable                                                                                                            | Dépend de     | Statut       |
-| --- | ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------- | ------------ |
-| T01 | scribouille | Socle Tauri 2 + Stencil, tests, CI                                                                                  | –             | terminée     |
-| T02 | scribouille | Contrats entre Rust et l'interface, avec des simulations pour développer en parallèle                               | T01           | en cours     |
-| T03 | dot-stash   | `ds-tree` : clavier, renommage, déplacement, badges ; release 0.5.0                                                 | –             | en relecture |
-| T04 | k-meleon    | Lire et remplacer la sélection dans la syntaxe du type, en une seule annulation ; après le type HTML                | –             |              |
-| T05 | mPlay3r     | Mode intégré facultatif, code Rust utilisable depuis une autre app, paquet npm ; après l'audit en cours             | –             |              |
-| T08 | scribouille | Projets et fichiers : écriture sûre, corbeille, surveillance du disque                                              | T02           |              |
-| T09 | scribouille | Interface à trois zones, panneaux repliables, mode focus, clair et sombre                                           | T02           |              |
-| T10 | scribouille | Arborescence des dossiers et des documents                                                                          | T03, T08, T09 |              |
-| T11 | scribouille | Onglets et `<km-editor>`, sauvegarde automatique, conflits, protection des documents que k-meleon ne représente pas | T08, T09      |              |
-| T12 | scribouille | Tags : ajout, filtre et tri dans l'arborescence                                                                     | T10           |              |
-| T13 | scribouille | Moteur Git : clone, commit, pull, push, conflits                                                                    | T08           |              |
-| T14 | scribouille | Interface GitHub : lier un dépôt, synchroniser                                                                      | T13           |              |
-| T15 | scribouille | mPlay3r dans le panneau de droite, avec le thème de l'app                                                           | T05, T09      |              |
-| T16 | scribouille | Lancement des CLI LLM : flux, annulation, isolation                                                                 | T02           |              |
-| T17 | scribouille | Nettoyer, améliorer, modifier le texte, avec l'aperçu des différences                                               | T04, T11, T16 |              |
-| T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 |              |
-| T19 | scribouille | Tests de bout en bout, accessibilité, sécurité                                                                      | T18           |              |
-| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19           |              |
+| ID  | Dépôt       | Livrable                                                                                                            | Dépend de     | Statut   |
+| --- | ----------- | ------------------------------------------------------------------------------------------------------------------- | ------------- | -------- |
+| T01 | scribouille | Socle Tauri 2 + Stencil, tests, CI                                                                                  | –             | terminée |
+| T02 | scribouille | Contrats entre Rust et l'interface, avec des simulations pour développer en parallèle                               | T01           | terminée |
+| T03 | dot-stash   | `ds-tree` : clavier, renommage, déplacement, badges ; release 0.5.0                                                 | –             | terminée |
+| T04 | k-meleon    | Lire et remplacer la sélection dans la syntaxe du type, en une seule annulation ; après le type HTML                | –             |          |
+| T05 | mPlay3r     | Mode intégré facultatif, code Rust utilisable depuis une autre app, paquet npm ; après l'audit en cours             | –             |          |
+| T08 | scribouille | Projets, fichiers et réglages enregistrés : écriture sûre, corbeille, surveillance du disque                        | T02           |          |
+| T09 | scribouille | Interface à trois zones, panneaux repliables, mode focus, clair et sombre                                           | T02           |          |
+| T10 | scribouille | Arborescence des dossiers et des documents                                                                          | T03, T08, T09 |          |
+| T11 | scribouille | Onglets et `<km-editor>`, sauvegarde automatique, conflits, protection des documents que k-meleon ne représente pas | T08, T09      |          |
+| T12 | scribouille | Tags : ajout, filtre et tri dans l'arborescence                                                                     | T10           |          |
+| T13 | scribouille | Moteur Git : clone, commit, pull, push, conflits                                                                    | T08           |          |
+| T14 | scribouille | Interface GitHub : lier un dépôt, synchroniser                                                                      | T13           |          |
+| T15 | scribouille | mPlay3r dans le panneau de droite, avec le thème de l'app                                                           | T05, T09      |          |
+| T16 | scribouille | Lancement des CLI LLM : flux, annulation, isolation                                                                 | T02           |          |
+| T17 | scribouille | Nettoyer, améliorer, modifier le texte, avec l'aperçu des différences                                               | T04, T11, T16 |          |
+| T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 |          |
+| T19 | scribouille | Tests de bout en bout, accessibilité, sécurité                                                                      | T18           |          |
+| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19           |          |
 
 T06 (thème) et T07 (plugin Rust) de mPlay3r ont été fondues dans T15 et T05, pour n'ouvrir qu'une pull request sur mPlay3r.
 

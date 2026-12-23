@@ -46,9 +46,9 @@ type: DocumentType | null, };
  * The path of a document or of a folder, relative to the project, with `/` between its segments: `Chapitres/01.md`.
  *
  * A value of this type is safe to add to the folder of the project, as far as its text can tell. It has no `..`, no absolute
- * path, no drive, no `\`, no control character, no name that Windows reserves, and nothing inside `.git` or `.scribouille`. On
- * Windows, it also has no character that Windows forbids. What only the disk knows, such as a link that leaves the project, is
- * checked where the disk is read: see `Error::OutsideProject`.
+ * path, no drive, no `\`, no control character, no name that Windows reserves, and nothing hidden: no name that starts with a dot,
+ * so nothing inside `.git`, `.github` or `.scribouille`. On Windows, it also has no character that Windows forbids. What only the
+ * disk knows, such as a link that leaves the project, is checked where the disk is read: see `Error::OutsideProject`.
  */
 export type EntryPath = string;
 
