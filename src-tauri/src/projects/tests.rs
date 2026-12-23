@@ -203,16 +203,15 @@ fn doc_10_the_system_takes_a_file_in_its_trash_or_leaves_it() {
     let is_in_trash = system.trash(&file);
     assert_ne!(is_in_trash, file.exists());
     assert!(!system.trash(&file.with_file_name("absent.md")));
-    if !is_in_trash {
-        eprintln!("not tested: this computer has no trash");
-        return;
-    }
     // On macOS, only the user can look into the trash.
     #[cfg(not(target_os = "macos"))]
-    {
+    if is_in_trash {
         let mut items = trash::os_limited::list().expect("the trash");
         items.retain(|item| Path::new(&item.name).file_stem() == Path::new(&name).file_stem());
         assert_eq!(items.len(), 1);
         trash::os_limited::purge_all(items).expect("removed from the trash");
+    }
+    if !is_in_trash {
+        eprintln!("not tested: this computer has no trash");
     }
 }
