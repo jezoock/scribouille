@@ -270,9 +270,12 @@ describe('sc-editor', () => {
         const [box, bounds] = [element.getBoundingClientRect(), list.getBoundingClientRect()];
         return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
       };
-      expect(inside(tab(names[19]))).toBe(true);
+      // With the button that closes it.
+      expect(inside(tab(names[19]).closest('.sc-tab')!)).toBe(true);
       expect(inside(tab(names[0]))).toBe(false);
-      expect(tab(names[19]).getBoundingClientRect().width).toBeGreaterThan(70);
+      // The names are whole: their end tells them apart.
+      const text = tab(names[19]).querySelector('.sc-tab__text')!;
+      expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
       tab(names[19]).focus();
       await type('{Home}');
       await hasFocus(() => tab(names[0]));

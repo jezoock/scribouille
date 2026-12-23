@@ -216,7 +216,7 @@ export class ScEditor {
     this.front = tab;
     this.changed();
     await this.rendered();
-    this.host.querySelector(`#sc-tab-${tab.id}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    this.host.querySelector(`#sc-tab-${tab.id}`)?.closest('.sc-tab')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     if (focus) await this.focusText();
   }
 

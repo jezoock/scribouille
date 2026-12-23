@@ -39,9 +39,9 @@ sc-editor {
 
 .sc-tab {
   display: flex;
-  flex: 0 1 auto;
+  // Names cut to the same first letters would tell nothing: the list scrolls instead.
+  flex: none;
   align-items: center;
-  min-inline-size: 7rem;
   max-inline-size: 15rem;
   border-block-end: 2px solid transparent;
   color: var(--sc-color-ink-muted);

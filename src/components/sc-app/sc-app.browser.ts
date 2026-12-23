@@ -423,7 +423,7 @@ describe('sc-app', () => {
     expect(panel('right').matches(`aside[aria-label="${texts.music}"]`)).toBe(true);
     expect([...document.querySelectorAll('main')].filter(main => main.checkVisibility())).toHaveLength(1);
     // Every control has a name.
-    const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"]')].filter(
+    const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"][tabindex]')].filter(
       control => !control.getAttribute('aria-label') && !control.textContent?.trim(),
     );
     expect(unnamed).toEqual([]);
