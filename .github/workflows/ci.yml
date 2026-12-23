@@ -106,8 +106,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --features tauri/custom-protocol -- -D warnings
 
+      # `--show-output`: a test says what this computer did not let it check.
       - name: Tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --features tauri/custom-protocol
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --features tauri/custom-protocol -- --show-output
 
   desktop:
     name: Desktop (${{ matrix.os }})
