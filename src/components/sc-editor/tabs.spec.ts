@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { tabCommandOf } from './shortcuts';
+import { copyPaths, loadTabs, saveTabs, tabNames } from './tabs';
+
+describe('the names of the tabs', () => {
+  it.each([
+    [
+      ['a.md', 'Notes/b.md'],
+      ['', ''],
+    ],
+    [
+      ['Un/01.md', 'Deux/01.md', 'b.md'],
+      ['Un', 'Deux', ''],
+    ],
+    [
+      ['01.md', 'Un/01.md'],
+      ['/', 'Un'],
+    ],
+    // Enough to tell them apart, and no more.
+    [
+      ['A/Un/01.md', 'B/Un/01.md', 'Deux/01.md'],
+      ['A/Un', 'B/Un', 'Deux'],
+    ],
+    [
+      ['Un/01.md', 'A/Un/01.md'],
+      ['Un', 'A/Un'],
+    ],
+  ])('of %j have the folders %j', (paths, folders) => {
+    expect(tabNames(paths).map(({ folder }) => folder)).toEqual(folders);
+    expect(tabNames(paths).map(({ name }) => name)).toEqual(paths.map(path => path.split('/').at(-1)));
+  });
+});
+
+describe('the tabs of a project', () => {
+  const storage = new Map<string, string>();
+
+  beforeEach(() => {
+    storage.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+  });
+
+  it('are found again, those of each project', () => {
+    saveTabs('p1', { paths: ['a.md', 'b.md'], front: 'b.md' });
+    saveTabs('p2', { paths: ['c.md'], front: 'c.md' });
+    expect(loadTabs('p1')).toEqual({ paths: ['a.md', 'b.md'], front: 'b.md' });
+    expect(loadTabs('p2')).toEqual({ paths: ['c.md'], front: 'c.md' });
+    saveTabs('p2', { paths: [] });
+    expect([...storage.keys()]).toEqual(['sc-tabs:p1']);
+  });
+
+  it.each(['', '{', 'null', '[]', '3', '{"paths":3}', '{"paths":[1,null,""],"front":"a.md"}'])('are none when the storage has %j', stored => {
+    storage.set('sc-tabs:p1', stored);
+    expect(loadTabs('p1')).toEqual({ paths: [], front: undefined });
+  });
+
+  it('are once each, and none without a storage', () => {
+    storage.set('sc-tabs:p1', '{"paths":["a.md","a.md",2,"b.md"],"front":"c.md"}');
+    expect(loadTabs('p1')).toEqual({ paths: ['a.md', 'b.md'], front: undefined });
+    vi.stubGlobal('localStorage', undefined);
+    expect(loadTabs('p1')).toEqual({ paths: [] });
+    expect(() => saveTabs('p1', { paths: ['a.md'] })).not.toThrow();
+  });
+});
+
+it('a copy has a name of its own, with the same extension', () => {
+  const paths = copyPaths('Notes 1.0/L’été.fin.md', number => (number === 1 ? 'copie' : `copie ${number}`));
+  expect([paths.next().value, paths.next().value]).toEqual(['Notes 1.0/L’été.fin (copie).md', 'Notes 1.0/L’été.fin (copie 2).md']);
+});
+
+describe('the shortcuts of the tabs', () => {
+  const press = (key: string, ...modifiers: ('ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey')[]) =>
+    ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...Object.fromEntries(modifiers.map(name => [name, true])) }) as unknown as KeyboardEvent;
+
+  it('are Ctrl, or Command on a Mac, with a letter', () => {
+    expect([tabCommandOf(press('w', 'ctrlKey'), false), tabCommandOf(press('W', 'metaKey'), true)]).toEqual(['close', 'close']);
+    expect([tabCommandOf(press('s', 'ctrlKey'), false), tabCommandOf(press('s', 'metaKey'), true)]).toEqual(['save', 'save']);
+    expect([tabCommandOf(press('w', 'ctrlKey'), true), tabCommandOf(press('w', 'metaKey'), false), tabCommandOf(press('w'), false)]).toEqual([undefined, undefined, undefined]);
+    // Those of the window have Shift, and AltGr is Ctrl+Alt on Windows.
+    expect([tabCommandOf(press('W', 'ctrlKey', 'shiftKey'), false), tabCommandOf(press('w', 'ctrlKey', 'altKey'), false)]).toEqual([undefined, undefined]);
+  });
+
+  it('are Ctrl with Tab or a page key, on every system', () => {
+    for (const mac of [true, false]) {
+      expect(tabCommandOf(press('Tab', 'ctrlKey'), mac)).toBe('next');
+      expect(tabCommandOf(press('Tab', 'ctrlKey', 'shiftKey'), mac)).toBe('previous');
+      expect(tabCommandOf(press('PageDown', 'ctrlKey'), mac)).toBe('next');
+      expect(tabCommandOf(press('PageUp', 'ctrlKey'), mac)).toBe('previous');
+      expect(tabCommandOf(press('Tab'), mac)).toBeUndefined();
+    }
+  });
+});

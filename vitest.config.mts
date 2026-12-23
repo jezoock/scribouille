@@ -45,6 +45,8 @@ export default defineVitestConfig({
           name: 'unit',
           include: ['src/**/*.spec.{ts,tsx}'],
           environment: 'stencil',
+          // The modules of the editor that protection.ts reads: they are written for a bundler.
+          server: { deps: { inline: [/k-meleon/] } },
           restoreMocks: true,
           unstubGlobals: true,
         },
