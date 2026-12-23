@@ -49,6 +49,54 @@ To update a library, install the address of its new release. The lockfile must b
 
 A component keeps its layout in its own stylesheet (`styleUrl`), with the tokens of the engine.
 
+The icons of the application that dot-stash has not (panels, focus, theme) are SVG images of Lucide in `scss/_icons.scss`, given to the engine and drawn by `ds-icon` (`scss/_window.scss`).
+
+## The window
+
+`sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project, the theme, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
+
+| Component      | What                                                      | Lives                                                  |
+| -------------- | --------------------------------------------------------- | ------------------------------------------------------ |
+| `sc-welcome`   | Without an open project: open, create, recent projects    | While no project is open                               |
+| `sc-documents` | Left panel: the documents. Placeholder, for T10           | As long as its project: a new one for each             |
+| `sc-editor`    | Middle: the text. A sample that is saved nowhere, for T11 | As long as its project: a new one for each             |
+| `sc-music`     | Right panel: the music. Placeholder, for T15              | As long as the application, also on the welcome screen |
+| `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter            | With the panels                                        |
+| `sc-theme`     | System, light or dark                                     | In the bar                                             |
+
+- **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
+- **Panels**: their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
+- **Focus mode**: only the text and the button that leaves it. Not kept between two starts.
+- **Shortcuts** (`sc-app/shortcuts.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music. Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types.
+- **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus.
+
+### Between the zones
+
+The types of the details are in `src/zones.ts`.
+
+| From           | To         | How                                                                                           |
+| -------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                       |
+| `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                              |
+| `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                           |
+| `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash |
+| the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                 |
+| `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                   |
+| `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
+| `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
+
+`sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
+
+### For the next tasks
+
+A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` and the components of the libraries it renders to `src/libraries.ts`. It does not change `sc-app`, `sc-splitter`, `sc-welcome`, `sc-theme`, `layout.ts`, the other zones, nor the names and details of the properties, methods and events above.
+
+- **T10** fills in `sc-documents`: the tree (`ds-tree`), from `backend.documents.tree` and `project-changed`. It emits `scOpenDocument` when the user opens a file, marks `current`, calls `save()` before `documents.move` or `documents.trash` and does nothing when it is false, and emits `scEntryMoved` after. The zone scrolls: its height is the one of the panel.
+- **T11** fills in `sc-editor`: the tabs and the editors, autosave and conflicts ("The life of a document" in contracts.md). `openDocument` shows a document in its tab; `save` writes all that is not saved and resolves to false, having said why, when it cannot; `entryMoved` follows the move or closes what is gone; `focusText` puts the keyboard in the text of the tab in front. It emits `scCurrentDocument` when this tab changes. The zone scrolls, and `km-toolbar` sticks to its top (`sc-editor.scss`); in the focus mode, tabs and toolbar are hidden. The sample text goes.
+- **T15** fills in `sc-music`: mPlay3r, with the theme of the application (decision D8). It is created once, at the first start, and never removed: nothing in it depends on the project. Its panel is between 240 and 480 px wide, and can be hidden at any time.
+
+**The window closing is not covered.** Closing a project asks the text to save; closing the window does not. The page would need either a permission of Tauri (`core:window:allow-destroy`, which the contract forbids today) or a command of the shell that asks the page to save before the window closes. T11 needs one of them, as an amendment of the contract.
+
 ## Content security policy
 
 The policy is in `src-tauri/tauri.conf.json`: everything comes from the application, no inline script, no remote origin. `connect-src` has the two origins of the IPC of Tauri (`ipc:`, and `http://ipc.localhost` on Windows).
@@ -64,5 +112,5 @@ Stencil adds the styles of the components as `<style>` elements, which `style-sr
 | Command                | What                                                                                                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm test`             | Components in a simulated DOM, the contract on the simulation, the theme compiled with Sass, the version equal in every file           |
-| `npm run test:browser` | The build (`www/`) in Chromium: the editor, the keyboard, the colors of both modes                                                     |
+| `npm run test:browser` | The build (`www/`) in Chromium: the editor, the panels, the focus mode, the keyboard, a narrow window, the colors of both modes        |
 | `cargo test`           | The shell, its permissions, the generated types. `--features tauri/custom-protocol` embeds the page, without it its tests are left out |

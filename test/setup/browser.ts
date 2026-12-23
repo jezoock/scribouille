@@ -1,5 +1,5 @@
 import { afterEach } from 'vitest';
-import { commands } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 
 // The browser tests run the application as Tauri embeds it: the stylesheet and the components of www/build/, loaded once per file.
 const BUILD_MISSING = 'run `npm run build` first: the browser tests load the build of the application';
@@ -17,9 +17,13 @@ await new Promise((resolve, reject) => {
 const entry = '/www/build/scribouille.esm.js';
 await import(/* @vite-ignore */ entry);
 
-// Each test starts on an empty page, in the light mode of the system.
+// Each test starts on an empty page, at the size of the window of the application, in the light mode of the system.
 afterEach(async () => {
   document.body.replaceChildren();
+  localStorage.clear();
+  await page.viewport(1280, 800);
+  // A tooltip under the mouse would take the next Escape.
+  await commands.restMouse();
   document.documentElement.classList.remove('km-theme-light', 'km-theme-dark');
   await commands.emulateColorScheme('light');
 });

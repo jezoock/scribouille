@@ -1,96 +1,273 @@
 import { h, render } from '@stencil/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Backend } from '../../backend/backend';
-import { createSimulation } from '../../backend/simulation/simulation';
+import { BackendError, errorText } from '../../backend/errors';
+import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
+import '../sc-documents/sc-documents';
+import '../sc-editor/sc-editor';
+import '../sc-music/sc-music';
+import '../sc-splitter/sc-splitter';
+import '../sc-theme/sc-theme';
+import '../sc-welcome/sc-welcome';
 import './sc-app';
 
-/** The dark mode of the system, that a test switches. */
-const system = { matches: false, listeners: new Set<() => void>() };
-
-const setSystemDark = (dark: boolean) => {
-  system.matches = dark;
-  system.listeners.forEach(listener => listener());
-};
+const storage = new Map<string, string>();
 
 beforeEach(() => {
-  system.matches = false;
-  system.listeners.clear();
+  storage.clear();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
+  vi.stubGlobal('innerWidth', 1280);
   document.documentElement.classList.remove('km-theme-light', 'km-theme-dark');
-  vi.stubGlobal('matchMedia', () => ({
-    get matches() {
-      return system.matches;
-    },
-    addEventListener: (_type: string, listener: () => void) => system.listeners.add(listener),
-    removeEventListener: (_type: string, listener: () => void) => system.listeners.delete(listener),
-  }));
 });
 
-const mount = async (backend: Backend = createSimulation()) => {
+const mount = async (backend: Simulation = createSimulation()) => {
   const { root, waitForChanges } = await render(<sc-app backend={backend}></sc-app>);
-  const button = root.querySelector('ds-trigger') as HTMLElement;
-  return { root, button, waitForChanges };
+  /** The promises of the simulation, then the page. */
+  const settle = async () => {
+    for (let turn = 0; turn < 3; turn++) {
+      await new Promise(resolve => setTimeout(resolve));
+      await waitForChanges();
+    }
+  };
+  await settle();
+  const find = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T & HTMLElement>(selector);
+  const panel = (side: 'left' | 'right') => find(`.sc-app__side.--${side}`)!;
+  const button = (label: string) => find(`button[aria-label="${label}"]`)!;
+  const notice = () => (find('ds-alert')!.hidden ? undefined : find('ds-alert p')!.textContent);
+  const click = async (element: HTMLElement) => {
+    element.click();
+    await settle();
+  };
+  const press = async (key: string, modifiers: KeyboardEventInit = {}) => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, ...modifiers }));
+    await settle();
+  };
+  const shortcut = (key: string) => press(key, { ctrlKey: true, shiftKey: true });
+  return { root, backend, find, panel, button, notice, click, press, shortcut, settle };
 };
 
-const isForced = (mode: 'light' | 'dark') => document.documentElement.classList.contains(`km-theme-${mode}`);
+const closed = async () => {
+  const app = await mount();
+  await app.click(app.button(texts.closeProject));
+  return app;
+};
+
+const themeClasses = () => ['km-theme-light', 'km-theme-dark'].filter(name => document.documentElement.classList.contains(name));
 
 describe('sc-app', () => {
-  it('shows the name of the application and a Markdown editor', async () => {
-    const { root } = await mount();
-    expect(root.querySelector('h1')?.textContent).toBe('Scribouille');
-    expect(root.querySelector('km-editor')?.getAttribute('type')).toBe('markdown');
+  it('opens the last project again, with the three zones', async () => {
+    const { find, panel } = await mount();
+    expect(find('h1')?.textContent).toBe('Le dernier train');
+    expect(panel('left').querySelector('sc-documents')).not.toBeNull();
+    expect(panel('right').querySelector('sc-music')).not.toBeNull();
+    expect(find('main.sc-app__page sc-editor km-editor')?.getAttribute('type')).toBe('markdown');
+    expect(find('sc-welcome')).toBeNull();
+    expect(find('.sc-app__workspace')!.hidden).toBe(false);
   });
 
-  it('follows the system until the user chooses a mode', async () => {
-    const { button, waitForChanges } = await mount();
-    expect(button.textContent).toBe(texts.themeToDark);
-
-    setSystemDark(true);
-    await waitForChanges();
-    expect(button.textContent).toBe(texts.themeToLight);
-    expect(isForced('light') || isForced('dark')).toBe(false);
-
-    button.click();
-    await waitForChanges();
-    expect(button.textContent).toBe(texts.themeToDark);
-    expect(isForced('light')).toBe(true);
-
-    setSystemDark(false);
-    setSystemDark(true);
-    await waitForChanges();
-    expect(button.textContent).toBe(texts.themeToDark);
-  });
-
-  it('starts with the mode of the settings', async () => {
+  it('shows the welcome screen when the last project was closed', async () => {
     const backend = createSimulation();
-    await backend.settings.write({ theme: 'dark', provider: null });
-    const { button } = await mount(backend);
-    expect(button.textContent).toBe(texts.themeToLight);
-    expect(isForced('dark')).toBe(true);
+    const [project] = await backend.projects.recent();
+    await backend.projects.reopen(project.id);
+    await backend.projects.close(project.id);
+    const { find, notice } = await mount(backend);
+    expect(find('sc-welcome')).not.toBeNull();
+    expect(find('.sc-app__workspace')!.hidden).toBe(true);
+    expect(find('sc-editor')).toBeNull();
+    expect(notice()).toBeUndefined();
   });
 
-  it('follows the system when the settings cannot be read', async () => {
+  it('shows the welcome screen and says why the last project is missing', async () => {
+    const backend = createSimulation();
+    vi.spyOn(backend.projects, 'reopen').mockRejectedValue(new BackendError({ code: 'projectMissing' }));
+    const { find, notice } = await mount(backend);
+    expect(find('sc-welcome')).not.toBeNull();
+    expect(notice()).toBe(`${texts.reopenFailed('Le dernier train')} ${errorText(new BackendError({ code: 'projectMissing' }))}`);
+  });
+
+  it('shows a usable welcome screen when no command is implemented', async () => {
+    const backend = createSimulation();
+    const notImplemented = () => Promise.reject(new BackendError({ code: 'notImplemented', command: 'x' }));
+    vi.spyOn(backend.settings, 'read').mockImplementation(notImplemented);
+    vi.spyOn(backend.projects, 'recent').mockImplementation(notImplemented);
+    const { find, notice } = await mount(backend);
+    expect(find('sc-welcome ds-trigger')).not.toBeNull();
+    expect(notice()).toContain('Cette fonction n’est pas encore disponible.');
+  });
+
+  it('hides the message once the user dismissed it, and shows the next one', async () => {
     const backend = createSimulation();
     backend.controls.failNext({ code: 'diskFailed', detail: 'boom' });
-    const { root } = await mount(backend);
-    expect(root.querySelector('km-editor')).not.toBeNull();
-    expect(isForced('light') || isForced('dark')).toBe(false);
+    const { find, notice, button, click, settle } = await mount(backend);
+    expect(notice()).toContain(texts.settingsUnread);
+    find('ds-alert')!.dispatchEvent(new CustomEvent('alertDismissed'));
+    await settle();
+    expect(notice()).toBeUndefined();
+    vi.spyOn(backend.projects, 'open').mockRejectedValue(new BackendError({ code: 'accessDenied', path: 'x' }));
+    await click(find('sc-welcome ds-trigger')!);
+    expect(notice()).toBe(errorText(new BackendError({ code: 'accessDenied', path: 'x' })));
+    expect(button(texts.closeProject)).toBeNull();
   });
 
-  it('forces one mode at a time', async () => {
-    const { button, waitForChanges } = await mount();
-    button.click();
-    await waitForChanges();
-    expect([isForced('light'), isForced('dark')]).toEqual([false, true]);
-    button.click();
-    await waitForChanges();
-    expect([isForced('light'), isForced('dark')]).toEqual([true, false]);
+  it('closes the project once the text is saved, and shows the welcome screen', async () => {
+    const { backend, find, button, click } = await mount();
+    const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(true);
+    await click(button(texts.closeProject));
+    expect(save).toHaveBeenCalledOnce();
+    expect(find('sc-welcome')).not.toBeNull();
+    expect((await backend.settings.read()).lastProject).toBeNull();
   });
 
-  it('stops listening to the system when it leaves the page', async () => {
-    const { root } = await mount();
-    expect(system.listeners.size).toBe(1);
+  it('keeps the project when the text cannot be saved', async () => {
+    const { backend, find, button, click } = await mount();
+    vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
+    await click(button(texts.closeProject));
+    expect(find('sc-welcome')).toBeNull();
+    expect((await backend.settings.read()).lastProject).not.toBeNull();
+  });
+
+  it('gives new documents and a new text to each project, and keeps the music', async () => {
+    const { find, click, button } = await mount();
+    const [documents, editor, music] = [find('sc-documents'), find('sc-editor'), find('sc-music')];
+    await click(button(texts.closeProject));
+    expect(find('sc-music')).toBe(music);
+    await click(find('.sc-welcome__project')!);
+    expect(find('sc-documents')).not.toBe(documents);
+    expect(find('sc-editor')).not.toBe(editor);
+    expect(find('sc-music')).toBe(music);
+  });
+
+  it('passes what the documents say to the text', async () => {
+    const { find } = await mount();
+    const editor = find<HTMLScEditorElement>('sc-editor')!;
+    const open = vi.spyOn(editor, 'openDocument').mockResolvedValue();
+    const moved = vi.spyOn(editor, 'entryMoved').mockResolvedValue();
+    const documents = find('sc-documents')!;
+    documents.dispatchEvent(new CustomEvent('scOpenDocument', { detail: { path: 'Notes/a.md' } }));
+    documents.dispatchEvent(new CustomEvent('scEntryMoved', { detail: { from: 'Notes', to: null } }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('Notes/a.md');
+    expect(moved).toHaveBeenCalledExactlyOnceWith('Notes', null);
+  });
+
+  it('tells the documents which one the text shows', async () => {
+    const { find, settle } = await mount();
+    find('sc-editor')!.dispatchEvent(new CustomEvent('scCurrentDocument', { detail: 'Notes/a.md' }));
+    await settle();
+    expect(find<HTMLScDocumentsElement>('sc-documents')!.current).toBe('Notes/a.md');
+  });
+
+  it('gives the documents the means to save before they change a file', async () => {
+    const { find } = await mount();
+    vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
+    await expect(find<HTMLScDocumentsElement>('sc-documents')!.save()).resolves.toBe(false);
+  });
+
+  it('adds up the steps of the arrows of a separator, within the bounds', async () => {
+    const { find, settle } = await mount();
+    const separator = find<HTMLScSplitterElement>('sc-splitter')!;
+    const width = separator.value;
+    separator.dispatchEvent(new CustomEvent('scStep', { detail: 16 }));
+    separator.dispatchEvent(new CustomEvent('scStep', { detail: 16 }));
+    await settle();
+    expect(separator.value).toBe(width + 32);
+    separator.dispatchEvent(new CustomEvent('scStep', { detail: -1000 }));
+    await settle();
+    expect(separator.value).toBe(separator.min);
+  });
+
+  it('folds and unfolds the panels with their buttons and shortcuts, and keeps it', async () => {
+    const { root, backend, panel, button, click, shortcut, find } = await mount();
+    expect(button(texts.documents).getAttribute('aria-expanded')).toBe('true');
+    await click(button(texts.documents));
+    expect(panel('left').hidden).toBe(true);
+    expect(button(texts.documents).getAttribute('aria-expanded')).toBe('false');
+    await shortcut('M');
+    expect(panel('right').hidden).toBe(true);
+    // Folded, not removed: what plays keeps playing.
+    expect(find('sc-music')).not.toBeNull();
+
     root.remove();
-    expect(system.listeners.size).toBe(0);
+    const again = await mount(backend);
+    expect([again.panel('left').hidden, again.panel('right').hidden]).toEqual([true, true]);
+    await again.shortcut('D');
+    expect(again.panel('left').hidden).toBe(false);
+  });
+
+  it('keeps only the text in the focus mode, and brings back what was open', async () => {
+    const { panel, button, shortcut, press, find, click } = await mount();
+    await click(button(texts.music));
+    await click(button(texts.focusMode));
+    expect(find('header')).toBeNull();
+    expect(find('sc-splitter')!.hidden).toBe(true);
+    expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
+    expect(find('sc-editor')!.getAttribute('class')).toContain('--focus');
+    expect(find('[role="status"]')?.textContent).toBe(texts.focusModeEntered('Ctrl+Maj+F'));
+
+    // No panel to open in the focus mode.
+    await shortcut('D');
+    expect(panel('left').hidden).toBe(true);
+
+    await press('Escape');
+    expect([panel('left').hidden, panel('right').hidden]).toEqual([false, true]);
+
+    await shortcut('F');
+    expect(find('header')).toBeNull();
+    await click(button(texts.leaveFocusMode));
+    expect(find('header')).not.toBeNull();
+  });
+
+  it('has no panel nor shortcut on the welcome screen', async () => {
+    const { button, shortcut, find } = await closed();
+    expect(button(texts.documents)).toBeNull();
+    expect(button(texts.focusMode)).toBeNull();
+    await shortcut('F');
+    expect(find('header')).not.toBeNull();
+  });
+
+  it('opens the panels over the text, one at a time, in a narrow window', async () => {
+    vi.stubGlobal('innerWidth', 720);
+    const { panel, button, click, press, find } = await mount();
+    expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
+    expect(find('sc-splitter')!.hidden).toBe(true);
+    await click(button(texts.documents));
+    expect(panel('left').hidden).toBe(false);
+    await click(button(texts.music));
+    expect([panel('left').hidden, panel('right').hidden]).toEqual([true, false]);
+    await press('Escape');
+    expect(panel('right').hidden).toBe(true);
+    await click(button(texts.documents));
+    await click(find('.sc-app__scrim')!);
+    expect(panel('left').hidden).toBe(true);
+    // Nothing of it is kept: the wide window finds its panels again.
+    expect(storage.size).toBe(0);
+    vi.stubGlobal('innerWidth', 1280);
+    window.dispatchEvent(new Event('resize'));
+    await click(button(texts.music));
+    expect([panel('left').hidden, panel('right').hidden]).toEqual([false, true]);
+  });
+
+  it('applies the theme of the settings, and saves the one the user takes', async () => {
+    const backend = createSimulation();
+    await backend.settings.write({ theme: 'dark', provider: 'ollama' });
+    const { find, settle } = await mount(backend);
+    expect(themeClasses()).toEqual(['km-theme-dark']);
+    const choose = async (theme: string) => {
+      find('sc-theme')!.dispatchEvent(new CustomEvent('scThemeChange', { detail: theme }));
+      await settle();
+    };
+    await choose('light');
+    expect(themeClasses()).toEqual(['km-theme-light']);
+    await choose('system');
+    expect(themeClasses()).toEqual([]);
+    expect((await backend.settings.read()).preferences).toEqual({ theme: 'system', provider: 'ollama' });
+  });
+
+  it('applies the theme even when it cannot be saved, and says so', async () => {
+    const { backend, find, notice, settle } = await mount();
+    vi.spyOn(backend.settings, 'write').mockRejectedValue(new BackendError({ code: 'diskFailed', detail: 'boom' }));
+    find('sc-theme')!.dispatchEvent(new CustomEvent('scThemeChange', { detail: 'dark' }));
+    await settle();
+    expect(themeClasses()).toEqual(['km-theme-dark']);
+    expect(notice()).toContain(texts.themeNotSaved);
   });
 });

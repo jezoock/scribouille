@@ -17,7 +17,7 @@ export default defineConfig(
     },
     rules: {
       // `h` is the JSX factory: it must be imported even though the source never calls it.
-      '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^h$' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^h$' }],
     },
   },
   {

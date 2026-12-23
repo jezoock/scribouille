@@ -88,6 +88,8 @@ const texts: [string, string[]][] = [
   ['--km-color-text-muted', ['--km-color-surface', '--km-color-surface-alt', '--km-color-menu-background']],
   ['--km-color-link', ['--km-color-surface', '--km-color-surface-alt', '--km-color-code-background', '--km-color-menu-background', '--km-color-readonly-background']],
   ['--km-color-selection-text', ['--km-color-selection-background']],
+  // ds-tree: a selected row, its hover.
+  ['--ds-color-primary-darker', ['--ds-color-primary-light', '--ds-color-gray-lighter']],
 ];
 
 // [border, mark or focus ring, what it is next to]: at least 3:1.
@@ -98,6 +100,9 @@ const marks: [string, string[]][] = [
   ['--km-color-caret', ['--km-color-surface', '--km-color-surface-alt']],
   ['--km-color-pressed-border', ['--km-color-surface-alt', '--km-color-pressed']],
   ['--km-color-invalid', ['--km-color-surface', '--km-color-menu-background']],
+  // ds-tree, on the panel: the drop line, the icons and chevrons.
+  ['--ds-color-primary-base', ['--ds-color-gray-lightest', '--ds-color-gray-lighter']],
+  ['--ds-color-secondary-base', ['--ds-color-gray-lightest', '--ds-color-gray-lighter']],
 ];
 
 describe('theme', () => {
@@ -115,6 +120,16 @@ describe('theme', () => {
     const names = new Set([...css.matchAll(/(--(?:ds|km)-color-[\w-]+):/g)].map(([, name]) => name));
     expect(names.size).toBeGreaterThan(50);
     expect([...names].filter(name => !root.get(name)?.startsWith('var(--sc-color-'))).toEqual([]);
+  });
+
+  it('gives a color of the application to every color of ds-tree', () => {
+    const tree = declarations('ds-tree');
+    const colors = [...tree.keys()].filter(name => /(background|color)$/.test(name));
+    expect(colors.length).toBeGreaterThan(5);
+    for (const name of colors) {
+      const [, reference] = /^var\((--ds-(?:color-[\w-]+|focus-color))\)$/.exec(tree.get(name)!) ?? [];
+      expect(resolve('light', reference), name).toMatch(/^#/);
+    }
   });
 
   describe.each(['light', 'dark'] as const)('%s', mode => {
