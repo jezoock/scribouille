@@ -14,6 +14,7 @@ L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https:/
 
 - Node.js 22 ou plus récent, avec npm
 - Rust stable ([rustup](https://rustup.rs/))
+- Git 2.38 ou plus récent, pour la synchronisation et ses tests (Ubuntu 22.04 a une version plus ancienne)
 - selon le système :
 
 | Système        | À installer                                                                                                                                                                 |
