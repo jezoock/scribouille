@@ -708,9 +708,11 @@ fn git_3_ssh_is_the_one_of_the_user_and_asks_nothing() {
     let computer = world.computer_with(host);
     let project = computer.open("Roman", &[("a.md", b"a")]);
     project.link();
-    assert!(project.try_sync().is_err());
+    assert_ne!(code(project.try_sync()), "gitNotLinked");
     computer.choose(Some(&computer.projects()));
-    assert!(clone(computer.app(), repository(REPOSITORY), channel().0).is_err());
+    // Another name than the one of the project, for a disk that ignores the case.
+    let cloned = clone(computer.app(), repository("moi/essai"), channel().0);
+    assert_ne!(code(cloned), "alreadyExists");
     let said = fs::read_to_string(said).expect("it ran");
     let runs: Vec<_> = said.lines().filter(|line| line.contains("upload-pack")).collect();
     assert_eq!(runs.len(), 2, "{said}");
