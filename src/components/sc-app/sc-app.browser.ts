@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { Backend } from '../../backend/backend';
+import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 
 type StencilElement = HTMLElement & { componentOnReady: () => Promise<unknown> };
@@ -29,10 +30,14 @@ const append = async (backend?: Backend) => {
   return app;
 };
 
-/** The application once the last project is open, the keyboard in its text. */
-const mount = async (backend?: Backend) => {
+const first = 'Chapitres/01 - Le départ.md';
+
+/** The application once the last project is open with its first document, the keyboard in its text. */
+const mount = async (backend: Backend = createSimulation()) => {
+  const [project] = await backend.projects.recent();
+  localStorage.setItem(`sc-tabs:${project.id}`, JSON.stringify({ paths: [first], front: first }));
   const app = await append(backend);
-  await expect.poll(() => document.querySelector('.km-editor__content h1')?.textContent).toBe('Bienvenue dans Scribouille');
+  await expect.poll(() => document.querySelector('.km-editor__content h1')?.textContent).toBe('Le départ');
   await hasFocus(content);
   return app;
 };
@@ -96,7 +101,7 @@ describe('sc-app', () => {
       expect(find('h1').textContent).toBe('Le dernier train');
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, true]);
       const page = find('.sc-app__page').getBoundingClientRect();
-      const column = find('.sc-editor__page').getBoundingClientRect();
+      const column = find('.sc-document__page').getBoundingClientRect();
       expect(Math.abs(column.left - page.left - (page.right - column.right))).toBeLessThanOrEqual(1);
       // The application takes the window, and only the zones scroll.
       expect(find('sc-app').getBoundingClientRect().height).toBe(window.innerHeight);
@@ -132,7 +137,7 @@ describe('sc-app', () => {
       await userEvent.keyboard('{Tab}');
       await userEvent.keyboard('Nouvelles{Enter}');
       await expect.poll(() => find('h1').textContent).toBe('Nouvelles');
-      await hasFocus(content);
+      await hasFocus(() => find('.sc-editor__empty'));
     });
 
     it('asks for the name of a new project', async () => {
@@ -238,7 +243,7 @@ describe('sc-app', () => {
       expect(visible(`button[aria-label="${texts.leaveFocusMode}"]`)).toBe(true);
       await hasFocus(content);
       await userEvent.keyboard('{End} encore');
-      expect(content().querySelector('h1')!.textContent).toBe('Bienvenue dans Scribouille encore');
+      expect(content().querySelector('h1')!.textContent).toBe('Le départ encore');
 
       // Escape in the text is the editor's.
       await userEvent.keyboard('{Escape}');
@@ -350,7 +355,7 @@ describe('sc-app', () => {
       await expect.poll(() => visible('header')).toBe(false);
       expect(noHorizontalScroll()).toBe(true);
       const exit = button(texts.leaveFocusMode).getBoundingClientRect();
-      expect(find('.sc-editor__page .km-editor__content').getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
+      expect(find('.sc-document__page .km-editor__content').getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
     });
 
     it('opens one panel at a time over the text, and gives the keyboard back', async () => {
@@ -426,8 +431,7 @@ describe('sc-app', () => {
 
   it('loads the Markdown type of the editor, with its toolbar in French', async () => {
     await mount();
-    expect(find<HTMLKmEditorElement>('km-editor').value).toBe(texts.sampleText);
-    expect(find('.km-editor__content strong').textContent).toBe('Markdown');
+    expect(find('.km-editor__content strong').textContent).toBe('six heures');
     expect(find('km-toolbar').getAttribute('aria-label') ?? find('km-toolbar [role="toolbar"]').getAttribute('aria-label')).toBe('Mise en forme du texte');
   });
 

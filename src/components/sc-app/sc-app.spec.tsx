@@ -60,7 +60,7 @@ describe('sc-app', () => {
     expect(find('h1')?.textContent).toBe('Le dernier train');
     expect(panel('left').querySelector('sc-documents')).not.toBeNull();
     expect(panel('right').querySelector('sc-music')).not.toBeNull();
-    expect(find('main.sc-app__page sc-editor km-editor')?.getAttribute('type')).toBe('markdown');
+    expect(find('main.sc-app__page sc-editor')?.textContent).toContain(texts.noDocument);
     expect(find('sc-welcome')).toBeNull();
     expect(find('.sc-app__workspace')!.hidden).toBe(false);
   });
@@ -194,14 +194,14 @@ describe('sc-app', () => {
   });
 
   it('keeps only the text in the focus mode, and brings back what was open', async () => {
-    const { panel, button, shortcut, press, find, click } = await mount();
+    const { root, panel, button, shortcut, press, find, click } = await mount();
     await click(button(texts.music));
     await click(button(texts.focusMode));
     expect(find('header')).toBeNull();
     expect(find('sc-splitter')!.hidden).toBe(true);
     expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
     expect(find('sc-editor')!.getAttribute('class')).toContain('--focus');
-    expect(find('[role="status"]')?.textContent).toBe(texts.focusModeEntered('Ctrl+Maj+F'));
+    expect(Array.from(root.querySelectorAll('[role="status"]')).at(-1)?.textContent).toBe(texts.focusModeEntered('Ctrl+Maj+F'));
 
     // No panel to open in the focus mode.
     await shortcut('D');

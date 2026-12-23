@@ -61,6 +61,7 @@ export class OpenDocument {
   private timer?: ReturnType<typeof setTimeout>;
   /** When the oldest change that is not saved was typed. */
   private changedAt?: number;
+  private started = false;
   private closed = false;
   /** What the page was last told. */
   private shown: unknown[] = [];
@@ -93,6 +94,7 @@ export class OpenDocument {
 
   /** Reads the document for the first time. Rejects when it cannot be read. */
   async open() {
+    this.started = true;
     await this.decide(async () => this.accept(await this.read()));
   }
 
@@ -127,7 +129,7 @@ export class OpenDocument {
 
   /** The disk may have another version. */
   check() {
-    if (this.closed) return;
+    if (!this.started || this.closed) return;
     this.toCheck = true;
     void this.work();
   }

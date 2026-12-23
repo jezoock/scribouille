@@ -20,3 +20,6 @@ export const tabCommandOf = (event: KeyboardEvent, mac = isMac()): TabCommand | 
 
 /** The shortcut that closes a document, as a tooltip shows it. */
 export const closeLabel = (mac = isMac()) => (mac ? '⌘W' : `${texts.keys.control}+W`);
+
+/** The same, as `aria-keyshortcuts` takes it. */
+export const ariaClose = (mac = isMac()) => `${mac ? 'Meta' : 'Control'}+W`;
