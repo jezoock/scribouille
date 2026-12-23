@@ -147,10 +147,12 @@ export class ScDocument {
     this.refresh();
   }
 
-  private readonly onInput = (event: CustomEvent<{ value: string }>) => {
+  private onInput(event: CustomEvent<{ value: string }>, generation: number) {
+    // An editor whose text was replaced stays until the page is rendered: what is typed there would bring its old text back.
+    if (generation !== this.generation) return;
     this.caret = undefined;
     this.document.edit(join({ ...this.parts, body: event.detail.value }));
-  };
+  }
 
   private readonly onModeChange = ({ detail: { mode } }: CustomEvent<{ mode: 'rich' | 'source' }>) => {
     if (mode === this.mode) return;
@@ -238,7 +240,7 @@ export class ScDocument {
   }
 
   render() {
-    const { problem, failed } = this;
+    const { problem, failed, generation } = this;
     const frontMatter = this.parts && frontMatterOf(this.parts);
     return (
       <Host hidden={!this.front} class={{ '--source': this.mode === 'source' }}>
@@ -256,7 +258,7 @@ export class ScDocument {
               </details>
             )}
             <km-editor
-              key={`editor-${this.generation}`}
+              key={`editor-${generation}`}
               ref={element => element && (this.editor = element)}
               type={this.type}
               mode={this.mode}
@@ -266,7 +268,7 @@ export class ScDocument {
               labels={editorLabels}
               placeholder={texts.editorPlaceholder}
               value={this.initial}
-              onKmInput={this.onInput}
+              onKmInput={(event: CustomEvent<{ value: string }>) => this.onInput(event, generation)}
               onKmModeChange={this.onModeChange}
             ></km-editor>
           </div>

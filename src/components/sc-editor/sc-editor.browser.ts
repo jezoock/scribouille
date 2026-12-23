@@ -523,6 +523,23 @@ describe('sc-editor', () => {
     });
   });
 
+  it('never writes the old text of a protected document over a version that has just come', async () => {
+    const old = '<div>\n  <p>Un</p>\n</div>\n';
+    const other = '<div>\n  <p>Deux</p>\n</div>\n';
+    await start({ 'Page.md': old });
+    await open('Page.md');
+    const { document: opened } = find<HTMLScDocumentElement>(front);
+    const before = kmEditor();
+    backend.controls.writeFile('Page.md', other);
+    // Before the page shows the new version, a key goes to the editor that has the old one.
+    while (opened.text !== other) await Promise.resolve();
+    before.dispatchEvent(new CustomEvent('kmInput', { bubbles: true, detail: { value: `${old.trim()}X` } }));
+    expect(opened.text).toBe(other);
+    await expect.poll(text).toBe(other.trim());
+    expect(await editor.save()).toBe(true);
+    expect(onDisk('Page.md')).toBe(other);
+  });
+
   it('keeps the front matter out of the text, and to the byte', async () => {
     const head = '---\ntitle:   "Un"\ntags: [a,b]\n---\n\n';
     await start({ 'Un.md': `${head}${one}\n` });
