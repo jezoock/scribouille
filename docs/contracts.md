@@ -124,7 +124,7 @@ The right panel will host mPlay3r, whose addons run in the page: **any script of
 
 - Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. A test calls every command, and some that are not listed.
 - The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
-- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`.
+- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
 - A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
 - The content security policy stays as it is: no remote origin.
 

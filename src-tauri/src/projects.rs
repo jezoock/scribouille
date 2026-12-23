@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
@@ -44,6 +45,9 @@ pub struct ProjectChange {
     pub tags: bool,
 }
 
+/// The least time to read a question.
+const READING_TIME: Duration = Duration::from_secs(1);
+
 /// What the user and the system do, that the tests replace.
 pub trait Native: Send + Sync + 'static {
     /// Asks for a folder. None when the user gives up.
@@ -66,12 +70,20 @@ impl<R: Runtime> Native for System<R> {
     }
 
     fn confirm(&self, title: &str, question: &str, action: &str) -> bool {
-        let buttons = MessageDialogButtons::OkCancelCustom(action.into(), "Annuler".into());
-        let mut dialog = self.0.dialog().message(question).title(title).buttons(buttons);
-        if let Some(window) = self.0.get_webview_window("main") {
-            dialog = dialog.parent(&window);
+        loop {
+            let buttons = MessageDialogButtons::OkCancelCustom(action.into(), "Annuler".into());
+            let mut dialog = self.0.dialog().message(question).title(title).buttons(buttons);
+            if let Some(window) = self.0.get_webview_window("main") {
+                dialog = dialog.parent(&window);
+            }
+            // The system makes the action the default one, and gives no choice: a page that asks while the user writes could get the
+            // Enter meant for the text. Nobody has read the question that fast, so it is asked again.
+            let start = Instant::now();
+            let is_accepted = dialog.blocking_show();
+            if !is_accepted || start.elapsed() > READING_TIME {
+                return is_accepted;
+            }
         }
-        dialog.blocking_show()
     }
 
     fn trash(&self, path: &Path) -> bool {
