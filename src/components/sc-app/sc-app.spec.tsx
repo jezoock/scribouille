@@ -162,6 +162,19 @@ describe('sc-app', () => {
     await expect(find<HTMLScDocumentsElement>('sc-documents')!.save()).resolves.toBe(false);
   });
 
+  it('adds up the steps of the arrows of a separator, within the bounds', async () => {
+    const { find, settle } = await mount();
+    const separator = find<HTMLScSplitterElement>('sc-splitter')!;
+    const width = separator.value;
+    separator.dispatchEvent(new CustomEvent('scStep', { detail: 16 }));
+    separator.dispatchEvent(new CustomEvent('scStep', { detail: 16 }));
+    await settle();
+    expect(separator.value).toBe(width + 32);
+    separator.dispatchEvent(new CustomEvent('scStep', { detail: -1000 }));
+    await settle();
+    expect(separator.value).toBe(separator.min);
+  });
+
   it('folds and unfolds the panels with their buttons and shortcuts, and keeps it', async () => {
     const { root, backend, panel, button, click, shortcut, find } = await mount();
     expect(button(texts.documents).getAttribute('aria-expanded')).toBe('true');
@@ -185,7 +198,7 @@ describe('sc-app', () => {
     await click(button(texts.music));
     await click(button(texts.focusMode));
     expect(find('header')).toBeNull();
-    expect(find('sc-splitter')).toBeNull();
+    expect(find('sc-splitter')!.hidden).toBe(true);
     expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
     expect(find('sc-editor')!.getAttribute('class')).toContain('--focus');
     expect(find('[role="status"]')?.textContent).toBe(texts.focusModeEntered('Ctrl+Maj+F'));
@@ -215,7 +228,7 @@ describe('sc-app', () => {
     vi.stubGlobal('innerWidth', 720);
     const { panel, button, click, press, find } = await mount();
     expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
-    expect(find('sc-splitter')).toBeNull();
+    expect(find('sc-splitter')!.hidden).toBe(true);
     await click(button(texts.documents));
     expect(panel('left').hidden).toBe(false);
     await click(button(texts.music));

@@ -68,7 +68,15 @@ describe('sc-welcome', () => {
     type('Le dernier train');
     await click(create);
     expect(opened).not.toHaveBeenCalled();
-    expect(failed).toHaveBeenCalledExactlyOnceWith({ reason: expect.objectContaining({ details: { code: 'alreadyExists', path: 'Le dernier train' } }) });
+    expect(failed).toHaveBeenCalledExactlyOnceWith({ reason: expect.objectContaining({ details: { code: 'alreadyExists', path: 'Le dernier train' } }), context: undefined });
+  });
+
+  it('says which recent project could not be opened', async () => {
+    const backend = createSimulation();
+    const { root, click, failed } = await mount(backend);
+    backend.controls.failNext({ code: 'projectMissing' });
+    await click(root.querySelector<HTMLElement>('.sc-welcome__project')!);
+    expect(failed).toHaveBeenCalledExactlyOnceWith({ reason: expect.objectContaining({ details: { code: 'projectMissing' } }), context: texts.reopenFailed('Le dernier train') });
   });
 
   it('asks once while a dialog is open', async () => {

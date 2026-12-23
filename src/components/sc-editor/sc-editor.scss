@@ -7,7 +7,7 @@ sc-editor {
 
 // A column of 65 to 75 characters, centred: the measure is counted in the font of the text.
 .sc-editor__page {
-  max-inline-size: calc(62ch + 2 * var(--sc-editor-gutter));
+  max-inline-size: calc(58ch + 2 * var(--sc-editor-gutter));
   margin-inline: auto;
   font-family: var(--sc-font-family-writing);
   font-size: var(--sc-font-size-writing);

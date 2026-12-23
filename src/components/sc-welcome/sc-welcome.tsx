@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
-import type { Project, ProjectId } from '../../backend/generated';
+import type { Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import type { ErrorDetail } from '../../zones';
 
@@ -40,14 +40,14 @@ export class ScWelcome {
   }
 
   /** One project at a time: a second action waits for the first, and its native dialog. */
-  private async run(action: () => Promise<Project | null>) {
+  private async run(action: () => Promise<Project | null>, context?: string) {
     if (this.busy) return;
     this.busy = true;
     try {
       const project = await action();
       if (project) this.scProjectOpen.emit(project);
     } catch (reason) {
-      this.scError.emit({ reason });
+      this.scError.emit({ reason, context });
     } finally {
       this.busy = false;
     }
@@ -55,7 +55,7 @@ export class ScWelcome {
 
   private readonly open = () => this.run(() => this.backend.projects.open());
 
-  private readonly reopen = (project: ProjectId) => this.run(() => this.backend.projects.reopen(project));
+  private readonly reopen = ({ id, name }: Project) => this.run(() => this.backend.projects.reopen(id), texts.reopenFailed(name));
 
   private readonly create = () => {
     const name = this.name.trim();
@@ -108,7 +108,7 @@ export class ScWelcome {
             <ul class="sc-welcome__recent" aria-labelledby="sc-welcome-recent">
               {this.recent.map(project => (
                 <li key={project.id}>
-                  <button type="button" class="sc-welcome__project" onClick={() => this.reopen(project.id)}>
+                  <button type="button" class="sc-welcome__project" onClick={() => this.reopen(project)}>
                     <span class="sc-welcome__project-name">{project.name}</span>
                     <span class="sc-welcome__location">{project.location}</span>
                   </button>

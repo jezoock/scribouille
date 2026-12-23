@@ -7,6 +7,10 @@ sc-splitter {
   cursor: col-resize;
   touch-action: none;
 
+  &[hidden] {
+    display: none;
+  }
+
   &::after {
     content: '';
     position: absolute;

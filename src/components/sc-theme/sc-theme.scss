@@ -23,6 +23,11 @@ sc-theme {
   color: var(--sc-color-ink-muted);
   cursor: pointer;
 
+  // The mask of the icon would paint it over the radio.
+  ds-icon {
+    pointer-events: none;
+  }
+
   input {
     position: absolute;
     inset: 0;

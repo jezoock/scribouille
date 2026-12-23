@@ -35,13 +35,14 @@ export class ScSplitter {
 
   /** The width the user asks for, within the bounds. A folded panel is unfolded by its parent. */
   @Event() scResize!: EventEmitter<number>;
+  /** The user moves the separator by this much: positive to widen. The parent adds it to the width it has now. */
+  @Event() scStep!: EventEmitter<number>;
   /** The user asks to fold or unfold the panel. */
   @Event() scToggle!: EventEmitter<void>;
 
   /** A move of the separator to the right, in pixels, as a change of the width of the panel. */
-  private widen(width: number, distance: number) {
-    const wanted = width + (this.side === 'left' ? distance : -distance);
-    this.scResize.emit(Math.round(Math.min(Math.max(wanted, this.min), this.max)));
+  private gain(distance: number) {
+    return this.side === 'left' ? distance : -distance;
   }
 
   @Listen('keydown')
@@ -50,8 +51,9 @@ export class ScSplitter {
     if (event.key === 'Enter') this.scToggle.emit();
     // A folded panel has no width to change.
     else if (this.collapsed) return;
-    else if (event.key === 'ArrowLeft') this.widen(this.value, -step);
-    else if (event.key === 'ArrowRight') this.widen(this.value, step);
+    // Presses can come faster than the page shows them: a step, not a width computed from the one shown here.
+    else if (event.key === 'ArrowLeft') this.scStep.emit(this.gain(-step));
+    else if (event.key === 'ArrowRight') this.scStep.emit(this.gain(step));
     else if (event.key === 'Home') this.scResize.emit(this.min);
     else if (event.key === 'End') this.scResize.emit(this.max);
     else return;
@@ -72,8 +74,8 @@ export class ScSplitter {
     if (event.pointerId !== this.drag?.pointer) return;
     const distance = event.clientX - this.drag.x;
     // A folded panel comes back once it is pulled far enough to be seen.
-    if (this.collapsed && (this.side === 'left' ? distance : -distance) < this.min / 2) return;
-    this.widen(this.drag.width, distance);
+    if (this.collapsed && this.gain(distance) < this.min / 2) return;
+    this.scResize.emit(Math.round(Math.min(Math.max(this.drag.width + this.gain(distance), this.min), this.max)));
   };
 
   private readonly onPointerEnd = (event: PointerEvent) => {

@@ -287,11 +287,17 @@ export class ScApp {
     );
   }
 
-  private renderSplitter(side: Side, width: number) {
+  private stepPanel(side: Side, step: number) {
+    const width = fit(this.panels, this.viewport)[side] + step;
+    this.resizePanel(side, Math.min(Math.max(width, limits[side].min), maxWidth(side, this.panels, this.viewport)));
+  }
+
+  private renderSplitter(side: Side, width: number, hidden: boolean) {
     const { width: label, id } = panelTexts[side];
     return (
       <sc-splitter
         key={`splitter-${side}`}
+        hidden={hidden}
         side={side}
         label={label}
         controls={id}
@@ -300,6 +306,7 @@ export class ScApp {
         max={maxWidth(side, this.panels, this.viewport)}
         collapsed={!this.panels[side].open}
         onScResize={(event: CustomEvent<number>) => this.resizePanel(side, event.detail)}
+        onScStep={(event: CustomEvent<number>) => this.stepPanel(side, event.detail)}
         onScToggle={() => this.togglePanel(side)}
       />
     );
@@ -308,7 +315,7 @@ export class ScApp {
   render() {
     const { project, backend, focusMode, narrow } = this;
     const widths = narrow ? { left: this.panels.left.width, right: this.panels.right.width } : fit(this.panels, this.viewport);
-    const splitters = !!project && !narrow && !focusMode;
+    const noSplitter = !project || narrow || focusMode;
     return (
       <Host class={{ 'sc-app': true, '--focus': focusMode, '--narrow': narrow }} style={{ '--sc-app-left-width': `${widths.left}px`, '--sc-app-right-width': `${widths.right}px` }}>
         {!focusMode && (
@@ -356,7 +363,8 @@ export class ScApp {
             />
           </main>
         )}
-        {/* Always there, so that the music does not stop when the project changes or a panel is folded. */}
+        {/* Always there, with the same children in the same places: an element that is moved loses the focus, and what plays in the
+            right panel would stop. */}
         <div key="workspace" class="sc-app__workspace" hidden={!project}>
           <aside
             key="left"
@@ -380,7 +388,7 @@ export class ScApp {
               />
             )}
           </aside>
-          {splitters && this.renderSplitter('left', widths.left)}
+          {this.renderSplitter('left', widths.left, noSplitter)}
           <main key="main" class="sc-app__page" ref={element => (this.main = element)}>
             {project && (
               <sc-editor
@@ -394,7 +402,7 @@ export class ScApp {
               />
             )}
           </main>
-          {splitters && this.renderSplitter('right', widths.right)}
+          {this.renderSplitter('right', widths.right, noSplitter)}
           <aside
             key="right"
             id={panelTexts.right.id}

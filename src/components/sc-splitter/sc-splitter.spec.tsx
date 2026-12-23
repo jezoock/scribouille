@@ -4,6 +4,7 @@ import './sc-splitter';
 
 const mount = async (side: 'left' | 'right' = 'left', collapsed = false) => {
   const resize = vi.fn();
+  const step = vi.fn();
   const toggle = vi.fn();
   const { root } = await render(
     <sc-splitter
@@ -15,6 +16,7 @@ const mount = async (side: 'left' | 'right' = 'left', collapsed = false) => {
       max={400}
       collapsed={collapsed}
       onScResize={(event: CustomEvent<number>) => resize(event.detail)}
+      onScStep={(event: CustomEvent<number>) => step(event.detail)}
       onScToggle={toggle}
     ></sc-splitter>,
   );
@@ -23,7 +25,7 @@ const mount = async (side: 'left' | 'right' = 'left', collapsed = false) => {
     root.dispatchEvent(event);
     return event;
   };
-  return { root, resize, toggle, press };
+  return { root, resize, step, toggle, press };
 };
 
 const attributes = (element: Element, names: string[]) => names.map(name => element.getAttribute(name));
@@ -49,32 +51,41 @@ describe('sc-splitter', () => {
   });
 
   it.each([
-    ['left', 'ArrowRight', 266],
-    ['left', 'ArrowLeft', 234],
-    ['right', 'ArrowLeft', 266],
-    ['right', 'ArrowRight', 234],
-    ['left', 'Home', 200],
-    ['left', 'End', 400],
-  ] as const)('of the %s panel, on %s, asks for the width %i', async (side, key, width) => {
-    const { press, resize } = await mount(side);
+    ['left', 'ArrowRight', 16],
+    ['left', 'ArrowLeft', -16],
+    ['right', 'ArrowLeft', 16],
+    ['right', 'ArrowRight', -16],
+  ] as const)('of the %s panel, on %s, asks to widen it by %i', async (side, key, by) => {
+    const { press, step } = await mount(side);
+    press(key);
+    expect(step).toHaveBeenCalledExactlyOnceWith(by);
+  });
+
+  it.each([
+    ['Home', 200],
+    ['End', 400],
+  ])('on %s, asks for the width %i', async (key, width) => {
+    const { press, resize } = await mount();
     press(key);
     expect(resize).toHaveBeenCalledExactlyOnceWith(width);
   });
 
   it('asks to fold or unfold on Enter, and to resize nothing while folded', async () => {
-    const { press, resize, toggle } = await mount('left', true);
+    const { press, resize, step, toggle } = await mount('left', true);
     press('ArrowRight');
     press('End');
+    expect(step).not.toHaveBeenCalled();
     expect(resize).not.toHaveBeenCalled();
     press('Enter');
     expect(toggle).toHaveBeenCalledOnce();
   });
 
   it('leaves the other keys, and those with a modifier, to the page', async () => {
-    const { press, resize, toggle } = await mount();
+    const { press, resize, step, toggle } = await mount();
     for (const key of ['Tab', 'a', 'ArrowUp']) press(key);
     press('ArrowLeft', { altKey: true });
     press('Enter', { ctrlKey: true });
+    expect(step).not.toHaveBeenCalled();
     expect(resize).not.toHaveBeenCalled();
     expect(toggle).not.toHaveBeenCalled();
   });
