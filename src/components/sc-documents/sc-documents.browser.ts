@@ -50,7 +50,8 @@ const mount = async () => {
   await (app as unknown as StencilElement).componentOnReady();
   backend = app.backend as Simulation;
   await appears('Chapitres');
-  await expect.poll(() => document.activeElement?.closest('km-editor')).not.toBeNull();
+  // No document is open: the keyboard is where the text will be.
+  await hasFocus(() => find('.sc-editor__empty'));
   return app;
 };
 
@@ -104,13 +105,19 @@ describe('sc-documents', () => {
       expect(opened).toEqual([]);
       await userEvent.click(label('Chapitres/02 - La traversée.md'));
       expect(opened).toEqual(['Chapitres/02 - La traversée.md']);
+      // The keyboard goes to the text each time.
+      const inText = () => expect.poll(() => document.activeElement?.closest('sc-document')?.textContent).toBeTruthy();
+      await inText();
       // The open one again, and another one with the keyboard.
       await userEvent.click(label('Chapitres/02 - La traversée.md'));
+      await inText();
+      await focusNode('Chapitres/02 - La traversée.md');
       await userEvent.keyboard('{ArrowUp}{Enter}');
       expect(opened.slice(1)).toEqual(['Chapitres/02 - La traversée.md', 'Chapitres/01 - Le départ.md']);
+      await inText();
 
       opened = [];
-      await userEvent.keyboard('{F2}');
+      await startRename('Chapitres/01 - Le départ.md');
       await type('{Home}x{Escape}');
       expect(opened).toEqual([]);
     });
@@ -177,7 +184,8 @@ describe('sc-documents', () => {
       await expect.poll(() => opened).toEqual(['Épilogue.md']);
       expect(label('Épilogue.md').textContent).toBe('Épilogue');
       expect(read('Épilogue.md')).toHaveLength(0);
-      await hasFocus(() => node('Épilogue.md'));
+      // The keyboard went through the node, and is in the text.
+      await expect.poll(() => document.activeElement?.closest('sc-document')).toBeTruthy();
       expect(node('Épilogue.md').getAttribute('aria-selected')).toBe('true');
     });
 

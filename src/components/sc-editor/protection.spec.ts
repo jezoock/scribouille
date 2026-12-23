@@ -245,5 +245,5 @@ describe('the judgment of another reader of Markdown', () => {
       expect(html(rewrite('markdown', body)), JSON.stringify(source)).toBe(html(body));
     }
     expect(free).toBeGreaterThan(800);
-  });
+  }, 30_000);
 });

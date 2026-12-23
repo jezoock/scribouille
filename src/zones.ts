@@ -12,6 +12,11 @@ export interface EntryMovedDetail {
   to: EntryPath | null;
 }
 
+/** `scEntryCreated`: the text went to a new document, which the backend does not tell back. */
+export interface EntryCreatedDetail {
+  path: EntryPath;
+}
+
 /** `scError`: something failed, to tell the user. `reason` is what the backend rejected with, `context` a sentence before its text. */
 export interface ErrorDetail {
   reason: unknown;

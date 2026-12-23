@@ -29,6 +29,7 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
   styleUrl: 'sc-app.scss',
 })
 export class ScApp {
+  private documents?: HTMLScDocumentsElement;
   private editor?: HTMLScEditorElement;
   private welcome?: HTMLScWelcomeElement;
   private main?: HTMLElement;
@@ -390,6 +391,7 @@ export class ScApp {
             {project && (
               <sc-documents
                 key={project.id}
+                ref={element => (this.documents = element)}
                 backend={backend!}
                 project={project}
                 current={this.current}
@@ -411,6 +413,7 @@ export class ScApp {
                 project={project}
                 focusMode={focusMode}
                 onScCurrentDocument={(event: CustomEvent<EntryPath | null>) => (this.current = event.detail ?? undefined)}
+                onScEntryCreated={() => this.documents?.readAgain()}
                 onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
               />
             )}

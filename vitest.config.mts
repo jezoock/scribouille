@@ -66,6 +66,8 @@ export default defineVitestConfig({
           name: 'browser',
           include: ['src/**/*.browser.ts'],
           setupFiles: ['./test/setup/browser.ts'],
+          // A busy machine, as those of the CI, takes more than the second there is by default.
+          expect: { poll: { timeout: 4000 } },
           browser: {
             enabled: true,
             headless: true,

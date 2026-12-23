@@ -181,6 +181,13 @@ describe('sc-app', () => {
     expect(find<HTMLScDocumentsElement>('sc-documents')!.current).toBe('Notes/a.md');
   });
 
+  it('tells the documents that the text went to a new one', async () => {
+    const { find } = await mount();
+    const readAgain = vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
+    find('sc-editor')!.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
+    expect(readAgain).toHaveBeenCalledOnce();
+  });
+
   it('gives the documents the means to save before they change a file', async () => {
     const { find } = await mount();
     vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);

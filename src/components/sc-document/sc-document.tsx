@@ -3,9 +3,10 @@ import { fr as editorLabels } from 'k-meleon/labels/fr';
 import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
+import { nameOf } from '../../names';
 import type { OpenDocument } from '../sc-editor/open-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
-import { copyPaths, nameOf } from '../sc-editor/tabs';
+import { copyPaths } from '../sc-editor/tabs';
 import { caretOf, follow, placeCaret } from './caret';
 
 interface Choice {
@@ -53,6 +54,8 @@ export class ScDocument {
   @Event({ bubbles: false }) scDocumentClose!: EventEmitter<void>;
   /** The user keeps both versions: this page goes on with a new document, and the detail is the path it had. */
   @Event({ bubbles: false }) scDocumentCopy!: EventEmitter<EntryPath>;
+  /** The user created again the document, which was gone. */
+  @Event({ bubbles: false }) scDocumentRecreate!: EventEmitter<void>;
 
   async componentWillLoad() {
     this.document.listener = event => (event === 'text' ? this.replace() : this.refresh());
@@ -180,13 +183,18 @@ export class ScDocument {
     this.scDocumentCopy.emit(path);
   }
 
+  private async recreate() {
+    await this.document.recreate();
+    this.scDocumentRecreate.emit();
+  }
+
   private get problem(): { message: string; choices: Choice[] } | undefined {
     const { problem, path } = this.document;
     if (!problem) return undefined;
     const saveCopy = { label: texts.saveCopy, run: () => this.copy() };
     const close = { label: texts.closeUnsaved, run: () => this.scDocumentClose.emit() };
     if (problem.kind === 'gone') {
-      return { message: texts.isGone(nameOf(path)), choices: [{ label: texts.recreate, run: () => this.document.recreate() }, close] };
+      return { message: texts.isGone(nameOf(path)), choices: [{ label: texts.recreate, run: () => this.recreate() }, close] };
     }
     if (problem.kind === 'failure') {
       return { message: `${texts.notSaved} ${errorText(problem.reason)}`, choices: [{ label: texts.retry, run: () => this.document.save() }, saveCopy, close] };

@@ -2,12 +2,13 @@ import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, St
 import type { Backend } from '../../backend/backend';
 import type { Entry, EntryPath, Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
-import type { ErrorDetail } from '../../zones';
+import { nameOf } from '../../names';
+import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { isMac } from '../sc-app/shortcuts';
 import { OpenDocument } from './open-document';
 import { split } from './protection';
 import { ariaClose, closeLabel, tabCommandOf } from './shortcuts';
-import { loadTabs, nameOf, saveTabs, tabNames, type StoredTabs } from './tabs';
+import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
 
 interface Tab {
   id: number;
@@ -62,6 +63,8 @@ export class ScEditor {
 
   /** The document that is shown changed: null when none is. */
   @Event() scCurrentDocument!: EventEmitter<EntryPath | null>;
+  /** The user kept a text in a new document, or created again one that was gone. */
+  @Event() scEntryCreated!: EventEmitter<EntryCreatedDetail>;
   @Event() scError!: EventEmitter<ErrorDetail>;
 
   componentWillLoad() {
@@ -199,6 +202,7 @@ export class ScEditor {
 
   private async show(tab: Tab, { focus = true } = {}) {
     this.wanted = tab;
+    const from = document.activeElement;
     if (!tab.isOpen) {
       try {
         await (tab.opening ??= tab.document.open());
@@ -217,7 +221,9 @@ export class ScEditor {
     this.changed();
     await this.rendered();
     this.host.querySelector(`#sc-tab-${tab.id}`)?.closest('.sc-tab')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    if (focus) await this.focusText();
+    // A long document takes time: the keyboard stays where the user went meanwhile.
+    const active = document.activeElement;
+    if (focus && (!active || active === from || active === document.body || this.host.contains(active))) await this.focusText();
   }
 
   /** Saves the document, then closes its tab. The tab stays when the text would be lost: its page says why. */
@@ -276,6 +282,7 @@ export class ScEditor {
     this.add(original, this.tabs.indexOf(tab));
     this.announcement = texts.copySaved(nameOf(tab.document.path));
     this.changed();
+    this.scEntryCreated.emit({ path: tab.document.path });
   }
 
   private readonly onTabKeyDown = (event: KeyboardEvent) => {
@@ -380,6 +387,7 @@ export class ScEditor {
               onScDocumentChange={() => this.changed()}
               onScDocumentClose={() => this.forget(tab)}
               onScDocumentCopy={(event: CustomEvent<EntryPath>) => this.copied(tab, event.detail)}
+              onScDocumentRecreate={() => this.scEntryCreated.emit({ path: tab.document.path })}
             ></sc-document>
           ))}
         {this.ready && !tabs.length && (

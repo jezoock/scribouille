@@ -1,18 +1,20 @@
 // The names of the tabs, and those that come back at the next start: a detail of the window, kept in `localStorage`.
 import type { EntryPath, ProjectId } from '../../backend/generated';
+import { nameOf, shortNameOf } from '../../names';
 
 export interface TabName {
+  /** Without its extension, as in the tree, unless another document only differs by it. */
   name: string;
   /** Enough of the folders to tell it from the other documents of this name. Empty when it is the only one. */
   folder: string;
 }
 
-export const nameOf = (path: EntryPath) => path.slice(path.lastIndexOf('/') + 1);
-
 export const tabNames = (paths: EntryPath[]): TabName[] =>
   paths.map(path => {
-    const name = nameOf(path);
-    const others = paths.filter(other => other !== path && nameOf(other) === name).map(other => other.split('/'));
+    const whole = nameOf(path);
+    const short = shortNameOf(whole);
+    const name = paths.some(other => nameOf(other) !== whole && shortNameOf(nameOf(other)) === short) ? whole : short;
+    const others = paths.filter(other => other !== path && nameOf(other) === whole).map(other => other.split('/'));
     if (!others.length) return { name, folder: '' };
     const parts = path.split('/');
     let start = parts.length - 2;

@@ -27,7 +27,12 @@ describe('the names of the tabs', () => {
     ],
   ])('of %j have the folders %j', (paths, folders) => {
     expect(tabNames(paths).map(({ folder }) => folder)).toEqual(folders);
-    expect(tabNames(paths).map(({ name }) => name)).toEqual(paths.map(path => path.split('/').at(-1)));
+  });
+
+  it('are those of the tree, whole when only the extension tells them apart', () => {
+    const names = (...paths: string[]) => tabNames(paths).map(({ name }) => name);
+    expect(names('Un/01.md', 'Deux/01.md', 'La gare.fountain', 'v1.2.txt')).toEqual(['01', '01', 'La gare', 'v1.2']);
+    expect(names('Un.md', 'Un.txt', 'Deux.md')).toEqual(['Un.md', 'Un.txt', 'Deux']);
   });
 });
 

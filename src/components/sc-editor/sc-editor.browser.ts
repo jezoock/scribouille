@@ -12,6 +12,7 @@ let backend: Simulation;
 let project: Project;
 let editor: HTMLScEditorElement;
 let current: (EntryPath | null)[];
+let created: EntryPath[];
 let errors: unknown[];
 
 const find = <T extends Element = HTMLElement>(selector: string): T => {
@@ -44,7 +45,9 @@ const mount = async () => {
   editor = document.createElement('sc-editor');
   Object.assign(editor, { backend, project });
   current = [];
+  created = [];
   errors = [];
+  editor.addEventListener('scEntryCreated', event => created.push((event as CustomEvent<{ path: EntryPath }>).detail.path));
   editor.addEventListener('scCurrentDocument', event => current.push((event as CustomEvent<EntryPath | null>).detail));
   editor.addEventListener('scError', event => errors.push((event as CustomEvent).detail));
   const main = document.createElement('main');
@@ -95,19 +98,19 @@ describe('sc-editor', () => {
     await start({ 'Un.md': one });
     expect(find('.sc-editor__empty').textContent).toContain(texts.noDocument);
     await open('Un.md');
-    expect([tabs(), selected()]).toEqual([['Un.md'], 'Un.md']);
+    expect([tabs(), selected()]).toEqual([['Un'], 'Un']);
     await expect.poll(text).toBe('Un\nIl pleut.');
     expect(find('.sc-editor__words').textContent).toBe(texts.wordCount(3));
     await toEnd();
     await type(' Encore.');
-    expect(tab('Un.md').textContent).toContain(texts.documentUnsaved);
+    expect(tab('Un').textContent).toContain(texts.documentUnsaved);
     expect(onDisk('Un.md')).toBe(one);
     await expect.poll(() => onDisk('Un.md'), saved).toBe('# Un\n\nIl pleut. Encore.\n');
-    await expect.poll(() => tab('Un.md').textContent).not.toContain(texts.documentUnsaved);
+    await expect.poll(() => tab('Un').textContent).not.toContain(texts.documentUnsaved);
     expect(find('.sc-editor__words').textContent).toBe(texts.wordCount(4));
     // The same tab, and not another one.
     await editor.openDocument('Un.md');
-    expect(tabs()).toEqual(['Un.md']);
+    expect(tabs()).toEqual(['Un']);
   });
 
   it('saves when the window loses the focus, and when asked', async () => {
@@ -146,14 +149,15 @@ describe('sc-editor', () => {
       const { scrollTop } = scroller();
       await open('Deux.md');
       await type('X');
-      await userEvent.click(tab('Long.md'));
+      await userEvent.click(tab('Long'));
       await hasFocus(content);
       expect(Math.abs(scroller().scrollTop - scrollTop)).toBeLessThanOrEqual(1);
       await type('!');
       expect(text()).toMatch(/Paragraphe 79 fin!\.$/);
-      await type('{Control>}z{/Control}');
-      await expect.poll(text).toMatch(/Paragraphe 79\.$/);
-      await userEvent.click(tab('Deux.md'));
+      // One step to undo or two, by the time that passed between them.
+      for (let step = 0; step < 2 && !text().endsWith('Paragraphe 79.'); step++) await type('{Control>}z{/Control}');
+      expect(text()).toMatch(/Paragraphe 79\.$/);
+      await userEvent.click(tab('Deux'));
       await hasFocus(content);
       expect(text()).toBe('XDeux\nIl neige.');
       await type('{Control>}z{/Control}');
@@ -164,28 +168,24 @@ describe('sc-editor', () => {
       await start({ 'Un.md': one, 'Deux.md': two, 'Trois.md': '' });
       for (const path of ['Un.md', 'Deux.md', 'Trois.md']) await open(path);
       expect(all('[role="tab"]').map(element => element.tabIndex)).toEqual([-1, -1, 0]);
-      tab('Trois.md').focus();
+      tab('Trois').focus();
       await type('{ArrowRight}');
-      await hasFocus(() => tab('Un.md'));
+      await hasFocus(() => tab('Un'));
       await type('{ArrowLeft}{ArrowLeft}');
-      await hasFocus(() => tab('Deux.md'));
+      await hasFocus(() => tab('Deux'));
       await type('{Home}{End}{ArrowLeft}');
       // Going over a tab does not open it.
-      expect(selected()).toBe('Trois.md');
+      expect(selected()).toBe('Trois');
       await type('{Enter}');
-      await expect.poll(selected).toBe('Deux.md');
+      await expect.poll(selected).toBe('Deux');
       await hasFocus(content);
-      tab('Deux.md').focus();
+      tab('Deux').focus();
       await type('{Delete}');
-      await expect.poll(tabs).toEqual(['Un.md', 'Trois.md']);
-      await expect.poll(selected).toBe('Trois.md');
+      await expect.poll(tabs).toEqual(['Un', 'Trois']);
+      await expect.poll(selected).toBe('Trois');
       await hasFocus(content);
       const panel = find(front);
-      expect([panel.getAttribute('role'), panel.getAttribute('aria-labelledby'), panel.id]).toEqual([
-        'tabpanel',
-        tab('Trois.md').id,
-        tab('Trois.md').getAttribute('aria-controls'),
-      ]);
+      expect([panel.getAttribute('role'), panel.getAttribute('aria-labelledby'), panel.id]).toEqual(['tabpanel', tab('Trois').id, tab('Trois').getAttribute('aria-controls')]);
     });
 
     it('go with the shortcuts, from the text', async () => {
@@ -193,10 +193,10 @@ describe('sc-editor', () => {
       await open('Un.md');
       await open('Deux.md');
       await type('{Control>}{PageDown}{/Control}');
-      await expect.poll(selected).toBe('Un.md');
+      await expect.poll(selected).toBe('Un');
       await hasFocus(content);
       await type('{Control>}{PageUp}{/Control}');
-      await expect.poll(selected).toBe('Deux.md');
+      await expect.poll(selected).toBe('Deux');
       const press = (key: string, shiftKey = false) => {
         const event = new KeyboardEvent('keydown', { key, shiftKey, ctrlKey: true, bubbles: true, cancelable: true });
         content().dispatchEvent(event);
@@ -204,13 +204,13 @@ describe('sc-editor', () => {
       };
       // The browser of the tests keeps these ones.
       expect(press('Tab')).toBe(true);
-      await expect.poll(selected).toBe('Un.md');
+      await expect.poll(selected).toBe('Un');
       expect(press('Tab', true)).toBe(true);
-      await expect.poll(selected).toBe('Deux.md');
+      await expect.poll(selected).toBe('Deux');
       await hasFocus(content);
       await type('Z');
       expect(press('w')).toBe(true);
-      await expect.poll(tabs).toEqual(['Un.md']);
+      await expect.poll(tabs).toEqual(['Un']);
       expect(onDisk('Deux.md')).toBe('# ZDeux\n\nIl neige.\n');
       await hasFocus(content);
       press('w');
@@ -226,7 +226,7 @@ describe('sc-editor', () => {
     it('say which document is which, when two have the same name', async () => {
       await start({ 'Acte I/01.md': one, 'Acte II/01.md': two });
       await open('Acte I/01.md');
-      expect(find('[role="tab"]').textContent).toBe('01.md');
+      expect(find('[role="tab"]').textContent).toBe('01');
       await open('Acte II/01.md');
       expect(all('.sc-tab__folder').map(element => element.textContent)).toEqual(['Acte I', 'Acte II']);
     });
@@ -234,8 +234,8 @@ describe('sc-editor', () => {
     it('come back at the next start, without those of the documents that are gone', async () => {
       await start({ 'Un.md': one, 'Deux.md': two, 'Trois.md': '' });
       for (const path of ['Un.md', 'Deux.md', 'Trois.md']) await open(path);
-      await userEvent.click(tab('Deux.md'));
-      await expect.poll(selected).toBe('Deux.md');
+      await userEvent.click(tab('Deux'));
+      await expect.poll(selected).toBe('Deux');
       backend.controls.removeEntry('Trois.md');
       const reads: string[] = [];
       const read = backend.documents.read.bind(backend.documents);
@@ -244,13 +244,13 @@ describe('sc-editor', () => {
         return read(id, path);
       };
       await mount();
-      await expect.poll(tabs).toEqual(['Un.md', 'Deux.md']);
-      expect([selected(), text(), current]).toEqual(['Deux.md', 'Deux\nIl neige.', ['Deux.md']]);
+      await expect.poll(tabs).toEqual(['Un', 'Deux']);
+      expect([selected(), text(), current]).toEqual(['Deux', 'Deux\nIl neige.', ['Deux.md']]);
       // Nobody asked for the keyboard, and the other document is read when it is shown.
       expect([document.activeElement, reads]).toEqual([document.body, ['Deux.md']]);
       await editor.focusText();
       await hasFocus(content);
-      await userEvent.click(tab('Un.md'));
+      await userEvent.click(tab('Un'));
       await expect.poll(text).toBe('Un\nIl pleut.');
     });
 
@@ -262,9 +262,9 @@ describe('sc-editor', () => {
     });
 
     it('stay usable when there are twenty of them', async () => {
-      const names = Array.from({ length: 20 }, (_, index) => `Chapitre ${index + 1}.md`);
-      await start(Object.fromEntries(names.map(name => [name, one])));
-      for (const name of names) await open(name);
+      const names = Array.from({ length: 20 }, (_, index) => `Chapitre ${index + 1}`);
+      await start(Object.fromEntries(names.map(name => [`${name}.md`, one])));
+      for (const name of names) await open(`${name}.md`);
       const list = find('.sc-editor__list');
       const inside = (element: HTMLElement) => {
         const [box, bounds] = [element.getBoundingClientRect(), list.getBoundingClientRect()];
@@ -311,7 +311,7 @@ describe('sc-editor', () => {
       await open('Deux.md');
       backend.controls.writeFile('Un.md', '# Un\n\nIl pleut encore.\n');
       await expect.poll(() => find<HTMLKmEditorElement>('sc-document[hidden] km-editor').value).toBe('# Un\n\nIl pleut encore.');
-      await userEvent.click(tab('Un.md'));
+      await userEvent.click(tab('Un'));
       await expect.poll(text).toBe('Un\nIl pleut encore.');
     });
   });
@@ -327,7 +327,7 @@ describe('sc-editor', () => {
       // It does not take the keyboard: the sentence goes on.
       await type(' Encore.');
       expect(text()).toBe('Un\nIl pleut. À moi. Encore.');
-      expect(tab('Un.md').textContent).toContain(texts.documentInTrouble);
+      expect(tab('Un').textContent).toContain(texts.documentInTrouble);
       expect(await editor.save()).toBe(false);
       expect(onDisk('Notes/Un.md')).toBe('# Un\n\nÀ eux.\n');
     };
@@ -358,13 +358,14 @@ describe('sc-editor', () => {
       const copy = `Notes/Un (${texts.copyName(1)}).md`;
       await expect.poll(() => onDisk(copy)).toBe('# Un\n\nIl pleut. À moi. Encore.\n');
       expect(onDisk('Notes/Un.md')).toBe('# Un\n\nÀ eux.\n');
-      await expect.poll(tabs).toEqual(['Un.md', 'Un (ma version).md']);
-      expect([selected(), current.at(-1)]).toEqual(['Un (ma version).md', copy]);
+      await expect.poll(tabs).toEqual(['Un', 'Un (ma version)']);
+      expect([selected(), current.at(-1)]).toEqual(['Un (ma version)', copy]);
+      expect(created).toEqual([copy]);
       await hasFocus(content);
       // The history of the text goes on too.
       await type('{Control>}z{/Control}');
       expect(text()).not.toBe('Un\nIl pleut. À moi. Encore.');
-      await userEvent.click(tab('Un.md'));
+      await userEvent.click(tab('Un'));
       await expect.poll(text).toBe('Un\nÀ eux.');
     });
 
@@ -389,15 +390,16 @@ describe('sc-editor', () => {
     await userEvent.click(choice(texts.recreate));
     await expect.poll(() => onDisk('Notes/Un.md')).toBe('# AUn\n\nIl pleut.\n');
     expect(message()).toBe('');
+    expect(created).toEqual(['Notes/Un.md']);
 
     await open('Deux.md');
     backend.controls.removeEntry('Deux.md');
     await expect.poll(message).toContain(texts.isGone('Deux.md'));
     // Closing the tab would lose the text: the user says so.
     await userEvent.click(find('.sc-tab.--front .sc-tab__close'));
-    expect(tabs()).toEqual(['Un.md', 'Deux.md']);
+    expect(tabs()).toEqual(['Un', 'Deux']);
     await userEvent.click(choice(texts.closeUnsaved));
-    await expect.poll(tabs).toEqual(['Un.md']);
+    await expect.poll(tabs).toEqual(['Un']);
     await hasFocus(content);
   });
 
@@ -425,7 +427,7 @@ describe('sc-editor', () => {
       const from = current.at(-1)!;
       await backend.documents.move(project.id, from, path);
       await editor.entryMoved(from, path);
-      await expect.poll(tabs).toEqual([path]);
+      await expect.poll(() => tab('Scène')?.title).toBe(path);
       expect(current.at(-1)).toBe(path);
     }
     await expect.poll(() => [kmEditor().type, content().closest('.km-editor--screenplay') !== null]).toEqual(['screenplay', true]);
@@ -435,13 +437,28 @@ describe('sc-editor', () => {
     await expect.poll(() => onDisk('Scène.fountain'), saved).toBe('INT. GARE - NUIT\n\n*Un* quai. Seul.\n');
   });
 
+  it('leaves the keyboard where the user went while a document was read', async () => {
+    await start({ 'Un.md': one });
+    const elsewhere = document.createElement('input');
+    document.body.append(elsewhere);
+    const read = backend.documents.read.bind(backend.documents);
+    backend.documents.read = async (...args) => {
+      const content = await read(...args);
+      elsewhere.focus();
+      return content;
+    };
+    await editor.openDocument('Un.md');
+    await expect.poll(selected).toBe('Un');
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it('says why a document cannot be opened', async () => {
     await start({ 'Un.md': one });
     await open('Un.md');
     await editor.openDocument('Absent.md');
     await expect.poll(() => errors.length).toBe(1);
     expect(errors.pop()).toMatchObject({ context: texts.openFailed });
-    expect([tabs(), selected(), current]).toEqual([['Un.md'], 'Un.md', ['Un.md']]);
+    expect([tabs(), selected(), current]).toEqual([['Un'], 'Un', ['Un.md']]);
   });
 
   it('follows a move and a trash of the application', async () => {
@@ -457,7 +474,7 @@ describe('sc-editor', () => {
     await expect.poll(() => onDisk('Archives/Deux.md'), saved).toBe('# ABDeux\n\nIl neige.\n');
     await backend.documents.trash(project.id, 'Archives/Deux.md');
     await editor.entryMoved('Archives/Deux.md', null);
-    await expect.poll(tabs).toEqual(['Un.md']);
+    await expect.poll(tabs).toEqual(['Un']);
     await expect.poll(() => current.at(-1)).toBe('Archives/Un.md');
   });
 

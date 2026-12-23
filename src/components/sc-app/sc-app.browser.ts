@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { Backend } from '../../backend/backend';
-import { createSimulation } from '../../backend/simulation/simulation';
+import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 
 type StencilElement = HTMLElement & { componentOnReady: () => Promise<unknown> };
@@ -402,6 +402,67 @@ describe('sc-app', () => {
       await hasFocus(() => find('sc-welcome ds-trigger'));
       expect(noHorizontalScroll()).toBe(true);
       expect(find('.sc-app__welcome').scrollWidth).toBeLessThanOrEqual(360);
+    });
+  });
+
+  describe('the tree and the text', () => {
+    const node = (path: string) => document.querySelector<HTMLElement>(`.ds-tree__item[data-key="${path}"]`);
+    const row = (path: string) => node(path)!.querySelector<HTMLElement>('.ds-tree__label')!;
+    const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].map(tab => tab.title);
+    const choose = async (label: string) => {
+      const choice = () => [...document.querySelectorAll<HTMLElement>('.sc-document__choice')].find(({ textContent }) => textContent === label);
+      await expect.poll(choice).toBeTruthy();
+      await userEvent.click(choice()!);
+    };
+    const start = async () => {
+      // The simulation of the page, whose errors are those that its components know.
+      const { backend } = await append();
+      await expect.poll(() => node('Chapitres')).not.toBeNull();
+      await userEvent.click(row('Chapitres'));
+      await expect.poll(() => node(first)).not.toBeNull();
+      await userEvent.click(row(first));
+      await expect.poll(() => document.activeElement?.closest('sc-document')).toBeTruthy();
+      return (backend as Simulation).controls;
+    };
+
+    it('open a new document, and follow its name and its trash', async () => {
+      const { readFile } = await start();
+      await userEvent.click(find('.sc-documents__header [data-action="new"]'));
+      await userEvent.click(find('.sc-menu__item[data-id="new:markdown"]'));
+      await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+      await userEvent.keyboard('Épilogue{Enter}');
+      const [created, renamed] = ['Chapitres/Épilogue.md', 'Chapitres/Fin.md'];
+      await expect.poll(tabs).toEqual([first, created]);
+      await expect.poll(() => document.activeElement?.closest('sc-document:not([hidden])')).toBeTruthy();
+      await userEvent.keyboard('Le quai est vide.');
+      node(created)!.focus();
+      await userEvent.keyboard('{F2}');
+      await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
+      await userEvent.keyboard('Fin{Enter}');
+      await expect.poll(tabs).toEqual([first, renamed]);
+      // What was not saved yet went with it.
+      expect(new TextDecoder().decode(readFile(renamed)!)).toBe('Le quai est vide.\n');
+      await hasFocus(() => node(renamed)!);
+      await userEvent.keyboard('{Delete}');
+      await expect.poll(() => document.querySelector('dialog [data-answer="confirm"]')).not.toBeNull();
+      await userEvent.click(find('dialog [data-answer="confirm"]'));
+      await expect.poll(tabs).toEqual([first]);
+      await expect.poll(() => node(renamed)).toBeNull();
+    });
+
+    it('show the copy of a conflict, and a document created again', async () => {
+      const { writeFile, removeEntry } = await start();
+      await userEvent.keyboard('Moi. ');
+      writeFile(first, '# Eux\n');
+      await choose(texts.keepBoth);
+      const copy = `${first.slice(0, -3)} (${texts.copyName(1)}).md`;
+      await expect.poll(() => node(copy)?.getAttribute('aria-selected')).toBe('true');
+      expect(row(copy).textContent).toBe(`01 - Le départ (${texts.copyName(1)})`);
+
+      removeEntry(copy);
+      await expect.poll(() => node(copy)).toBeNull();
+      await choose(texts.recreate);
+      await expect.poll(() => node(copy)?.getAttribute('aria-selected')).toBe('true');
     });
   });
 
