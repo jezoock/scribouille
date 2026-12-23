@@ -48,6 +48,18 @@ describe('sc-welcome', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
+  it('offers to get a project from GitHub, in a dialog that gives the keyboard back', async () => {
+    const { root, click } = await mount();
+    const offer = root.querySelector<HTMLElement>('[data-action="clone"]')!;
+    expect(offer.textContent).toBe(texts.github.cloneOffer);
+    expect(root.querySelector('sc-github-clone')).toBeNull();
+    await click(offer);
+    const dialog = root.querySelector('sc-github-clone')!;
+    dialog.dispatchEvent(new CustomEvent('scClose'));
+    await click(root.querySelector<HTMLElement>('h1')!);
+    expect(root.querySelector('sc-github-clone')).toBeNull();
+  });
+
   it('creates a project with the name, without its spaces', async () => {
     const { create, type, click, opened } = await mount();
     type('  Nouvelles  ');

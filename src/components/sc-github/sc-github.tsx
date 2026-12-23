@@ -91,7 +91,6 @@ export class ScGithub {
   /** The project changed, by the application or another one: reads its state again, once the changes pause. */
   @Method()
   async refresh() {
-    this.synced = false;
     clearTimeout(this.groupTimer);
     this.groupTimer = setTimeout(() => this.read(), groupAfter);
   }
@@ -100,7 +99,6 @@ export class ScGithub {
   @Listen('kmInput', { target: 'window' })
   onTyped() {
     if (this.progress === undefined && (this.status?.kind !== 'repository' || isToSend(this.status))) return;
-    this.synced = false;
     clearTimeout(this.typedTimer);
     this.typedTimer = setTimeout(() => this.read(), typedAfter);
   }
@@ -222,11 +220,16 @@ export class ScGithub {
     this.apply(status);
     this.note = note;
     this.failure = undefined;
+    this.synced = false;
     const next = list[Math.min(before, list.length - 1)];
-    this.close(...(next ? [`[data-path="${CSS.escape(next.path)}"]`] : ['.sc-github__main']));
+    this.close(...(next ? [`[data-path="${next.path.replace(/["\\]/g, '\\$&')}"]`] : ['.sc-github__main']));
     if (list.length) this.scAnnounce.emit(texts.waiting(list.length));
     // Nothing waits any more: the synchronisation the user asked for can end.
-    else void this.sync();
+    else {
+      void this.sync();
+      // Where the other version went is still to be read.
+      this.note = note;
+    }
   }
 
   private renderOffer() {
