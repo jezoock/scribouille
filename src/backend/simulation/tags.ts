@@ -42,8 +42,10 @@ export const moveTags = (folder: Folder, from: string, to: string | null) => {
 export const simulateTags = (state: State): Tags => {
   const checkName = (file: ProjectFile, name: string, id?: string) => {
     if (name === '' || name !== name.trim()) fail({ code: 'invalidArgument', name: 'name' });
-    const taken = Object.entries(file.tags).some(([other, tag]) => other !== id && tag.name.toLowerCase() === name.toLowerCase());
-    if (taken) fail({ code: 'tagExists', name });
+    const hasName = (tag: Omit<Tag, 'id'>) => tag.name.toLowerCase() === name.toLowerCase();
+    // Two tags may have one name after a synchronisation: each can still be changed.
+    const kept = id !== undefined && hasName(file.tags[id]);
+    if (!kept && Object.values(file.tags).some(hasName)) fail({ code: 'tagExists', name });
   };
 
   const checkTag = (file: ProjectFile, id: string) => {

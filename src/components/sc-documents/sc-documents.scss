@@ -13,21 +13,59 @@ sc-documents {
   inset-block-start: 0;
   z-index: 1;
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 1px;
   align-items: center;
-  padding: ds.ds-spacing(2) ds.ds-spacing(2) ds.ds-spacing(1) ds.ds-spacing(3);
+  padding: ds.ds-spacing(2) ds.ds-spacing(1) ds.ds-spacing(1) ds.ds-spacing(2);
   background: var(--sc-color-surface-alt);
 
   // Room for the title in the narrowest panel.
   .sc-icon-button {
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
+    inline-size: 1.625rem;
+    block-size: 1.625rem;
+  }
+
+  .sc-icon-button[data-action='view']:has(~ .sc-documents__filter) {
+    color: var(--sc-color-accent);
   }
 
   .sc-icon-button[aria-disabled='true'] {
     background: transparent;
     color: var(--sc-color-line);
     cursor: default;
+  }
+}
+
+// What the filter shows, with the way out.
+.sc-documents__filter {
+  display: flex;
+  flex-basis: 100%;
+  gap: ds.ds-spacing(1);
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-start: ds.ds-spacing(2);
+  border-radius: ds.ds-radius(sm);
+  background: var(--sc-color-accent-soft);
+  color: var(--sc-color-ink);
+  font-size: ds.ds-token(font-size, 100);
+
+  > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sc-documents__nothing {
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+
+  p {
+    margin: 0;
+    padding: ds.ds-spacing(2) ds.ds-spacing(3);
+  }
+
+  ds-trigger {
+    margin-inline-start: ds.ds-spacing(3);
   }
 }
 
@@ -96,6 +134,97 @@ sc-documents {
 
   .ds-tree__item:not(.--selected) > .ds-tree__row:has(ds-badge[type='sc-locked']) > .ds-tree__label {
     color: var(--sc-color-ink-muted);
+  }
+
+  // The tags: a mark of their color each, after the name, which comes first. Three at most, then a plus. Their names are read, and
+  // shown on the row that has the keyboard.
+  .ds-tree__badges {
+    gap: 3px;
+    align-items: center;
+  }
+
+  ds-badge[type^='tag-'] {
+    box-sizing: border-box;
+    inline-size: 0.5rem;
+    min-inline-size: 0;
+    block-size: 0.5rem;
+    padding: 0;
+    overflow: hidden;
+
+    // A border, not a background: forced colors keep it.
+    border: 0.25rem solid var(--sc-tag);
+    background: transparent;
+
+    .ds-badge__text {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @each $color in gray, red, orange, green, blue, purple {
+    ds-badge[type='tag-#{'' + $color}'] {
+      --sc-tag: var(--sc-color-tag-#{'' + $color});
+    }
+  }
+
+  $fourth: "ds-badge[type^='tag-'] ~ ds-badge[type^='tag-'] ~ ds-badge[type^='tag-'] ~ ds-badge[type^='tag-']";
+
+  .ds-tree__item:not(:focus-visible) > .ds-tree__row {
+    #{$fourth} {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+
+    > .ds-tree__badges:has(#{$fourth})::after {
+      content: '+';
+      color: var(--sc-color-ink-muted);
+      line-height: 1;
+    }
+  }
+
+  .ds-tree__item:focus-visible > .ds-tree__row:has(ds-badge[type^='tag-']) {
+    flex-wrap: wrap;
+
+    > .ds-tree__badges {
+      flex-basis: 100%;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      padding-block-end: 2px;
+    }
+
+    ds-badge[type^='tag-'] {
+      display: inline-flex;
+      gap: ds.ds-spacing(1);
+      inline-size: auto;
+      max-inline-size: 100%;
+      block-size: auto;
+      padding: 0 ds.ds-spacing(1);
+      border: 1px solid var(--sc-color-line);
+      background: var(--sc-color-surface);
+      color: var(--sc-color-ink);
+      font-weight: normal;
+      white-space: normal;
+
+      &::before {
+        content: '';
+        flex: none;
+        border: 0.25rem solid var(--sc-tag);
+        border-radius: 50%;
+      }
+
+      .ds-badge__text {
+        position: static;
+        inline-size: auto;
+        block-size: auto;
+        clip-path: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
   }
 
   // The badges of this panel are read, not seen: the icon and the row show the same.
@@ -170,4 +299,73 @@ sc-documents {
   gap: ds.ds-spacing(2);
   justify-content: flex-end;
   margin-block-start: ds.ds-spacing(5);
+}
+
+// A mark of the color of a tag, beside its name.
+.sc-tag-mark {
+  flex: none;
+  border: 0.3125rem solid var(--sc-tag);
+  border-radius: 50%;
+}
+
+.sc-documents__tags {
+  overflow-y: auto;
+  max-block-size: 40vh;
+  margin: 0 0 ds.ds-spacing(3);
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: ds.ds-spacing(2);
+    align-items: center;
+  }
+}
+
+.sc-documents__tag-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.sc-documents__field {
+  display: block;
+
+  input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin-block-start: ds.ds-spacing(1);
+  }
+}
+
+.sc-documents__dialog .sc-documents__error {
+  margin-block: ds.ds-spacing(1) 0;
+  color: var(--sc-color-error);
+  font-size: ds.ds-token(font-size, 100);
+
+  &:empty {
+    margin: 0;
+  }
+}
+
+.sc-documents__colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: ds.ds-spacing(1);
+  margin: ds.ds-spacing(3) 0 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--sc-color-accent);
+
+  legend {
+    margin-block-end: ds.ds-spacing(1);
+    padding: 0;
+  }
+
+  label {
+    display: flex;
+    gap: ds.ds-spacing(2);
+    align-items: center;
+    cursor: pointer;
+  }
 }

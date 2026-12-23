@@ -332,6 +332,15 @@ export const describeTags = (create: () => Harness) => {
       expect(await refusal(tags.assign(id, 'absent.md', [draft.id]))).toBe('notFound');
     });
 
+    it('TAG-2: lets two tags that already have one name keep it', async () => {
+      const { backend, openProject, writeFile } = create();
+      const { id } = await openProject('Roman', { 'a.md': '' });
+      const tags = { x: { name: 'Lieu', color: 'red' }, y: { name: 'lieu', color: 'blue' } };
+      writeFile('.scribouille/project.json', JSON.stringify({ version: 1, tags, entries: {} }));
+      await backend.tags.update(id, { id: 'y', name: 'lieu', color: 'green' });
+      expect((await backend.tags.list(id)).tags.find(tag => tag.id === 'y')?.color).toBe('green');
+    });
+
     it('TAG-3: the tags follow an entry that the page moves, with those of what it holds', async () => {
       const { backend, openProject } = create();
       const { id } = await openProject('Roman', { 'Notes/a.md': '', 'Notes 2/a.md': '' });

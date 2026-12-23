@@ -1,8 +1,9 @@
 // What the tree shows of the entries of a project, and the names and paths it asks the backend for. No state, no page.
 import type { Components } from 'dot-stash';
-import type { DocumentType, Entry, EntryPath } from '../../backend/generated';
+import type { DocumentType, Entry, EntryPath, Tag } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf, shortNameOf, splitName, typeOfName } from '../../names';
+import { compareTags } from './tags';
 
 export type TreeNode = Exclude<Components.DsTree['items'], string | undefined>[number];
 type Badge = NonNullable<TreeNode['badges']>[number];
@@ -57,10 +58,20 @@ const collator = new Intl.Collator('fr', { numeric: true });
 
 const shortName = (entry: Entry) => (entry.kind === 'folder' ? nameOf(entry.path) : shortNameOf(nameOf(entry.path)));
 
-/** Folders first, then files, as a French reader sorts them: 2 before 10, "Chapitre" before "Chapitre 2". */
-export const sortEntries = (entries: Entry[]) =>
+/** By the first tag, those without one last. */
+const compareFirstTags = (a?: Tag[], b?: Tag[]) => (a && b ? compareTags(a[0], b[0]) : Number(!a) - Number(!b));
+
+/**
+ * Folders first, then files, as a French reader sorts them: 2 before 10, "Chapitre" before "Chapitre 2". With `tags`, those of the
+ * first tag come first, then those of the next one.
+ */
+export const sortEntries = (entries: Entry[], tags?: Map<EntryPath, Tag[]>) =>
   [...entries].sort(
-    (a, b) => Number(a.kind === 'file') - Number(b.kind === 'file') || collator.compare(shortName(a), shortName(b)) || collator.compare(nameOf(a.path), nameOf(b.path)),
+    (a, b) =>
+      Number(a.kind === 'file') - Number(b.kind === 'file') ||
+      (tags ? compareFirstTags(tags.get(a.path), tags.get(b.path)) : 0) ||
+      collator.compare(shortName(a), shortName(b)) ||
+      collator.compare(nameOf(a.path), nameOf(b.path)),
   );
 
 const fold = (label: string) => label.normalize('NFC').toLocaleLowerCase('fr');
@@ -93,14 +104,17 @@ export const indexEntries = (entries: Entry[], index = new Map<EntryPath, Entry>
 };
 
 /** A badge the stylesheet hides: it is read as a part of the name of the node, and marks its row. */
-const mark = (type: 'kind' | 'current' | 'locked', label: string) => ({ label, type: `sc-${type}` }) as unknown as Badge;
+const mark = (type: 'kind' | 'current' | 'locked' | 'tags', label: string) => ({ label, type: `sc-${type}` }) as unknown as Badge;
 
-const badgesOf = (entry: Entry, current?: EntryPath): Badge[] => {
-  if (entry.kind === 'folder') return [];
+const badgesOf = (entry: Entry, current?: EntryPath, tags?: Tag[]): Badge[] => {
   const badges: Badge[] = [];
-  if (!entry.type) badges.push(mark('locked', texts.notEditableBadge));
-  else if (entry.type !== 'markdown') badges.push(mark('kind', texts.typeNames[entry.type].toLocaleLowerCase('fr')));
-  if (entry.path === current) badges.push(mark('current', texts.currentBadge));
+  if (entry.kind === 'file') {
+    if (!entry.type) badges.push(mark('locked', texts.notEditableBadge));
+    else if (entry.type !== 'markdown') badges.push(mark('kind', texts.typeNames[entry.type].toLocaleLowerCase('fr')));
+    if (entry.path === current) badges.push(mark('current', texts.currentBadge));
+  }
+  // Seen: a mark of their color. Their names are read, and shown on the row that has the keyboard.
+  if (tags) badges.push(mark('tags', texts.tagsBadge), ...tags.map(tag => ({ label: tag.name, type: `tag-${tag.color}` }) as unknown as Badge));
   return badges;
 };
 
@@ -112,20 +126,33 @@ const draftNode = ({ folder, kind, name }: Draft): TreeNode => ({
   ...(kind === 'folder' && { children: [] }),
 });
 
+export interface NodeOptions {
+  current?: EntryPath;
+  draft?: Draft;
+  tags?: Map<EntryPath, Tag[]>;
+  byTag?: boolean;
+  /** What a filter leaves. Without it, everything is shown. */
+  shown?: Set<EntryPath>;
+}
+
 /** The nodes of `ds-tree` for the entries of a project: their keys are the paths. */
-export const toNodes = (entries: Entry[], { current, draft }: { current?: EntryPath; draft?: Draft } = {}): TreeNode[] => {
+export const toNodes = (entries: Entry[], { current, draft, tags, byTag, shown }: NodeOptions = {}): TreeNode[] => {
+  // The folder of a draft is shown, whatever the filter says.
+  const isShown = (path: string) => !shown || shown.has(path) || (!!draft && isWithin(draft.folder, path));
   const level = (entries: Entry[], folder: string): TreeNode[] => {
+    // Of all the entries, so that a filter changes no label.
     const labels = labelsOf(entries);
-    const nodes = sortEntries(entries).map(entry => ({
+    const visible = sortEntries(entries, byTag ? tags : undefined).filter(entry => isShown(entry.path));
+    const nodes = visible.map(entry => ({
       key: entry.path,
       label: labels.get(entry.path)!,
       icon: entry.kind === 'folder' ? 'folder-empty' : entry.type ? icons[entry.type] : 'file-other',
-      badges: badgesOf(entry, current),
+      badges: badgesOf(entry, current, tags?.get(entry.path)),
       ...(entry.kind === 'folder' && { children: level(entry.children, entry.path) }),
     }));
     if (draft?.folder === folder) {
       // Where the user looks: first among the folders, or first among the files.
-      const at = draft.kind === 'folder' ? 0 : entries.filter(entry => entry.kind === 'folder').length;
+      const at = draft.kind === 'folder' ? 0 : visible.filter(entry => entry.kind === 'folder').length;
       nodes.splice(at, 0, draftNode(draft) as (typeof nodes)[number]);
     }
     return nodes;

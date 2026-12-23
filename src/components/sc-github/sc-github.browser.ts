@@ -300,6 +300,27 @@ describe('sc-github', () => {
     expect(tree.scrollHeight).toBeGreaterThan(tree.clientHeight);
   });
 
+  it('has something to send once a tag is put or an empty document is made, which the backend does not tell', async () => {
+    const { backend, id } = await linked();
+    await press('.sc-github__sync');
+    await expect.poll(state).toBe(texts.upToDate);
+    const [tag] = (await backend.tags.list(id)).tags;
+    await userEvent.click(node('Notes')!.querySelector('.ds-tree__label')!);
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await press('sc-menu [data-id="tags"]');
+    await press(`sc-menu [data-id="tag:${tag.id}"]`);
+    await expect.poll(state).toBe(texts.toSend);
+
+    await userEvent.keyboard('{Escape}{Escape}');
+    await press('.sc-github__sync');
+    await expect.poll(state).toBe(texts.upToDate);
+    await userEvent.click(button(fr.newDocument));
+    await press('sc-menu [data-id="new:markdown"]');
+    await hasFocus('.ds-tree__input');
+    await userEvent.keyboard('Page blanche{Enter}');
+    await expect.poll(state).toBe(texts.toSend);
+  });
+
   it('opens its dialogs over a narrow window, and keeps them when the window becomes narrow', async () => {
     await inConflict();
     await choose();

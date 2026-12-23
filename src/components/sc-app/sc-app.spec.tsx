@@ -327,12 +327,11 @@ describe('sc-app', () => {
     expect(Array.from(root.querySelectorAll('[role="status"]')).map(status => status.textContent)).toContain(texts.github.done);
   });
 
-  it('reads the state again when the application changes an entry itself', async () => {
+  it('reads the state of the synchronisation again when the application changes the project itself', async () => {
     const { find } = await mount();
     const refresh = vi.spyOn(find<HTMLScGithubElement>('sc-github')!, 'refresh').mockResolvedValue();
-    vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'entryMoved').mockResolvedValue();
     vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
-    find('sc-documents')!.dispatchEvent(new CustomEvent('scEntryMoved', { detail: { from: 'Notes', to: null } }));
+    find('sc-documents')!.dispatchEvent(new CustomEvent('scProjectWritten'));
     find('sc-editor')!.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
     expect(refresh).toHaveBeenCalledTimes(2);
   });

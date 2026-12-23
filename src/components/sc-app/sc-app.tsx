@@ -168,8 +168,8 @@ export class ScApp {
     await this.backend!.window.close(saved);
   }
 
-  /** An entry was moved, removed or added by the application, which `project-changed` does not tell. */
-  private entryChanged() {
+  /** The application itself changed an entry or a tag, which `project-changed` does not tell. */
+  private projectWritten() {
     void this.github?.refresh?.();
   }
 
@@ -415,10 +415,8 @@ export class ScApp {
                 current={this.current}
                 save={this.save}
                 onScOpenDocument={(event: CustomEvent<OpenDocumentDetail>) => this.openDocument(event.detail)}
-                onScEntryMoved={(event: CustomEvent<EntryMovedDetail>) => {
-                  this.editor?.entryMoved(event.detail.from, event.detail.to);
-                  this.entryChanged();
-                }}
+                onScEntryMoved={(event: CustomEvent<EntryMovedDetail>) => this.editor?.entryMoved(event.detail.from, event.detail.to)}
+                onScProjectWritten={() => this.projectWritten()}
                 onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
               />
             )}
@@ -448,7 +446,7 @@ export class ScApp {
                 onScCurrentDocument={(event: CustomEvent<EntryPath | null>) => (this.current = event.detail ?? undefined)}
                 onScEntryCreated={() => {
                   this.documents?.readAgain();
-                  this.entryChanged();
+                  this.projectWritten();
                 }}
                 onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
               />

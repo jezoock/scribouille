@@ -57,7 +57,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 ### Tags
 
 - **TAG-1** The tags are listed by name. `tag_assign` replaces the tags of an entry; an empty list removes them.
-- **TAG-2** The name of a tag has no space around it and is not taken, in any case (`tagExists`). Its id is made by the backend and never changes.
+- **TAG-2** The name of a tag has no space around it and is not taken, in any case (`tagExists`). When another hand gave one name to two tags, each one can keep it and still change its color. Its id is made by the backend and never changes.
 - **TAG-3** The tags belong to a path. They follow what the page moves, with those of all a folder holds, and go away with what it sends to the trash. Read them again after both.
 - **TAG-4** What another application moves or removes leaves its tags at the old path: they come back with the entry, for example after a change of branch.
 - **TAG-5** `project.json` keeps the fields that the application does not know.
