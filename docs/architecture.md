@@ -15,7 +15,7 @@ What Scribouille is made of, and the choices that are not visible in the code. T
 
 ## Contract between the shell and the interface
 
-The rules, the security and what each task fills in are in [contracts.md](contracts.md). The choices behind them:
+The rules, the security and what each task fills in are in [contracts.md](contracts.md), and how the LLM programs are run in [llm.md](llm.md). The choices behind them:
 
 - **Rust is the source of truth**: `src-tauri/src/commands.rs` has the list of commands with their types. A macro makes from it the commands, their permissions, and the types in TypeScript. The domains are plain functions that know nothing of the IPC.
 - **The types are generated with ts-rs**, a development dependency only. tauri-specta would also generate the client, but its version for Tauri 2 is still a release candidate. The arguments of the commands and samples of every result are compared across both languages by the tests, since a generated type can be wrong about what serde writes.
