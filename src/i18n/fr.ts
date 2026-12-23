@@ -283,6 +283,7 @@ export const fr = {
 
     choice: {
       title: (name: string) => `Deux versions de «\u00a0${name}\u00a0»`,
+      removedTitle: (name: string) => `«\u00a0${name}\u00a0», supprimé d’un côté`,
       intro: {
         bothChanged: 'Ce document a été modifié sur cet ordinateur et sur GitHub. Que gardez-vous\u00a0?',
         removedHere: 'Vous avez supprimé ou déplacé ce document ici, et il a été modifié sur GitHub. Que gardez-vous\u00a0?',

@@ -108,6 +108,21 @@ describe('sc-github', () => {
     expect(document.querySelectorAll('sc-github [style], sc-github-link [style]')).toHaveLength(0);
   });
 
+  it('keeps the keyboard on the main button when the state that changes it is read late', async () => {
+    const { backend } = await start();
+    await press('.sc-github__offer');
+    await hasFocus('input[name="repository"]');
+    await userEvent.keyboard('moi/roman{Enter}');
+    await expect.poll(dialog).toContain(texts.linked('moi/roman'));
+    const status = backend.git.status.bind(backend.git);
+    let answer = () => {};
+    backend.git.status = project => new Promise(resolve => (answer = () => void status(project).then(resolve)));
+    await userEvent.keyboard('{Escape}');
+    await hasFocus('.sc-github__offer');
+    answer();
+    await hasFocus('.sc-github__sync');
+  });
+
   it('lets the user write while it synchronises', async () => {
     const { backend, onDisk } = await linked();
     await openChapter();

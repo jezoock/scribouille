@@ -204,10 +204,6 @@ export class ScGithubChoice {
     const identical = this.blocks.every(block => !block.changed);
     return [
       identical && <p>{texts.identical}</p>,
-      <div class="sc-github__columns" aria-hidden="true">
-        <span>{texts.here}</span>
-        <span>{texts.there}</span>
-      </div>,
       <div class="sc-github__comparison" tabindex="0" role="group" aria-label={texts.comparison}>
         {this.blocks.map((block, index) =>
           block.changed ? (
@@ -247,9 +243,9 @@ export class ScGithubChoice {
     ];
   }
 
-  private renderButton(label: string, run: () => void, choice: string) {
+  private renderButton(label: string, run: () => void, choice: string, mods = 'stl-2') {
     return (
-      <ds-trigger type="button" mods="stl-1" data-choice={choice} onClick={run}>
+      <ds-trigger type="button" mods={mods} data-choice={choice} onClick={run}>
         {label}
       </ds-trigger>
     );
@@ -289,7 +285,8 @@ export class ScGithubChoice {
           kind === 'bothChanged' && [
             this.renderButton(texts.keepMine, () => this.choose('mine'), 'mine'),
             this.renderButton(texts.keepTheirs, () => this.choose('theirs'), 'theirs'),
-            both && this.renderButton(texts.keepBoth, () => this.keep('both'), 'both'),
+            // The one that puts nothing aside.
+            both && this.renderButton(texts.keepBoth, () => this.keep('both'), 'both', 'stl-1'),
           ]}
         {versions &&
           kind === 'removedHere' && [
@@ -309,7 +306,13 @@ export class ScGithubChoice {
     const { versions, error } = this;
     return (
       <Host>
-        <Dialog id="sc-github-choice-title" title={texts.title(this.name)} busy={this.busy} wide onClose={() => this.scClose.emit()}>
+        <Dialog
+          id="sc-github-choice-title"
+          title={(this.conflict.kind === 'bothChanged' ? texts.title : texts.removedTitle)(this.name)}
+          busy={this.busy}
+          wide
+          onClose={() => this.scClose.emit()}
+        >
           <p class="sc-github__path">{this.conflict.path}</p>
           <p>{texts.intro[this.conflict.kind]}</p>
           {versions ? this.renderVersions(versions) : !error && <p>{texts.loading}</p>}

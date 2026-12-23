@@ -7,9 +7,10 @@
 
 .sc-github__dates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: ds.ds-spacing(2);
-  margin: ds.ds-spacing(3) 0;
+  grid-template-columns: 1fr 1fr;
+  gap: ds.ds-spacing(3);
+  margin: ds.ds-spacing(3) 0 ds.ds-spacing(1);
+  padding: 0 ds.ds-spacing(3);
   font-size: ds.ds-token(font-size, 100);
 
   dt {
@@ -23,17 +24,10 @@
 }
 
 // The two versions side by side, or one above the other in a narrow window.
-.sc-github__columns,
 .sc-github__passage {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: ds.ds-spacing(3);
-}
-
-.sc-github__columns {
-  padding: 0 ds.ds-spacing(3) ds.ds-spacing(1);
-  font-size: ds.ds-token(font-size, 100);
-  font-weight: 600;
 }
 
 .sc-github__comparison {
@@ -111,8 +105,10 @@
 }
 
 @media (width <= 40rem) {
-  .sc-github__columns {
-    display: none;
+  .sc-github__dates {
+    grid-template-columns: 1fr;
+    gap: ds.ds-spacing(2);
+    padding: 0;
   }
 
   .sc-github__passage {

@@ -40,7 +40,7 @@ export class ScGithub {
   /** What opened the dialog, to give it the keyboard back. */
   private opener?: HTMLElement;
   private waiting = 0;
-  private pending: (() => void)[] = [];
+  private pending: (() => unknown)[] = [];
 
   @Element() host!: HTMLElement;
 
@@ -132,6 +132,9 @@ export class ScGithub {
   }
 
   private apply(status: GitStatus) {
+    // The main button is not the same before and after the link: the keyboard follows it.
+    const main = this.host.querySelector('.sc-github__main');
+    if (main && main === document.activeElement) this.pending.push(() => !main.isConnected && this.host.querySelector<HTMLElement>('.sc-github__main')?.focus());
     this.status = status;
     this.unreadable = undefined;
     this.tellWaiting(status.kind === 'repository' ? status.conflicts.length : 0);
