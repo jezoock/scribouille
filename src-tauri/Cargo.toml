@@ -37,6 +37,9 @@ tempfile = "3"
 
 # Git.
 
+# Music. Not on crates.io: the tag of the npm package `mplay3r`.
+tauri-plugin-mplay3r = { git = "https://github.com/jezoock/mPlay3r", tag = "v0.3.0" }
+
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs"] }
 

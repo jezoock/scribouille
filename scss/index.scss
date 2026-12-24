@@ -4,6 +4,7 @@
 @use './tokens';
 @use 'pkg:dot-stash/scss/themes/default' as dot-stash;
 @use 'pkg:k-meleon/scss/themes/default' as k-meleon;
+@use 'pkg:mplay3r/scss/themes/minimal/host' as mplay3r;
 @use './modes';
 @use './writing';
 @use './window';

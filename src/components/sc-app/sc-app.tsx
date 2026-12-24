@@ -60,9 +60,13 @@ export class ScApp {
   @State() focusMode = false;
   @State() current?: EntryPath;
   @State() notice?: string;
+  /** What the player says while its panel, where its own messages are, is out of sight. */
+  @State() musicNotice?: string;
   @State() announcement = '';
   /** The documents that wait for a choice after a synchronisation. */
   @State() waiting = 0;
+  /** The window was displayed once: the player can start. */
+  @State() displayed = false;
 
   async componentWillLoad() {
     this.panels = loadPanels();
@@ -85,6 +89,12 @@ export class ScApp {
 
   componentDidLoad() {
     if (this.project) this.focusTextIfFree();
+    // The player reads its state and looks for its files, which may be on a slow disk: neither the window nor the text waits for it.
+    setTimeout(() => (this.displayed = true));
+  }
+
+  componentWillRender() {
+    if (this.project && this.isOpen('right')) this.musicNotice = undefined;
   }
 
   componentDidRender() {
@@ -112,6 +122,17 @@ export class ScApp {
   private report({ reason, context }: ErrorDetail) {
     this.notice = [context, errorText(reason)].filter(Boolean).join(' ');
   }
+
+  /** A message of the player, for the user who does not see it. One of the application is never replaced by it. */
+  private reportMusic(message?: string) {
+    const hidden = !this.project || !this.isOpen('right');
+    this.musicNotice = message && hidden ? texts.trackFailed(message) : undefined;
+  }
+
+  private readonly dismissNotice = () => {
+    if (this.notice) this.notice = undefined;
+    else this.musicNotice = undefined;
+  };
 
   private applyTheme(theme: Theme) {
     this.theme = theme;
@@ -346,6 +367,7 @@ export class ScApp {
   render() {
     const { project, backend, focusMode, narrow } = this;
     const widths = narrow ? { left: this.panels.left.width, right: this.panels.right.width } : fit(this.panels, this.viewport);
+    const notice = this.notice ?? this.musicNotice;
     const noSplitter = !project || narrow || focusMode;
     return (
       <Host class={{ 'sc-app': true, '--focus': focusMode, '--narrow': narrow }} style={{ '--sc-app-left-width': `${widths.left}px`, '--sc-app-right-width': `${widths.right}px` }}>
@@ -360,7 +382,8 @@ export class ScApp {
               )}
               {project && <IconButton icon="logout" label={texts.closeProject} onClick={this.closeProject} />}
             </div>
-            <div class="sc-app__group">
+            <div class="sc-app__group --end">
+              <mp-mini class="sc-app__music" target="#sc-player" labels={texts.player} onMouseDown={keepFocus} />
               <sc-theme value={this.theme} onScThemeChange={(event: CustomEvent<Theme>) => this.chooseTheme(event.detail)} />
               {project && this.renderFocusButton()}
               {project && this.renderPanelButton('right')}
@@ -376,13 +399,13 @@ export class ScApp {
           key="notice"
           class="sc-app__notice"
           type="error"
-          live="assertive"
+          live={this.notice ? 'assertive' : 'polite'}
           dismissible
-          hidden={!this.notice}
+          hidden={!notice}
           labels={{ error: texts.errorPrefix, dismiss: texts.dismiss }}
-          onAlertDismissed={() => (this.notice = undefined)}
+          onAlertDismissed={this.dismissNotice}
         >
-          <p>{this.notice}</p>
+          <p>{notice}</p>
         </ds-alert>
         {!project && (
           <main key="welcome" class="sc-app__welcome">
@@ -462,7 +485,7 @@ export class ScApp {
             hidden={!this.isOpen('right')}
             ref={element => (this.asides.right = element)}
           >
-            <sc-music backend={backend!} />
+            {this.displayed && <sc-music onScMusicFailed={(event: CustomEvent<string | undefined>) => this.reportMusic(event.detail)} />}
           </aside>
           {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
         </div>

@@ -2565,6 +2565,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tauri-plugin-mplay3r",
  "tempfile",
  "thiserror 2.0.21",
  "trash",
@@ -3160,6 +3161,19 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "url",
+]
+
+[[package]]
+name = "tauri-plugin-mplay3r"
+version = "0.3.0"
+source = "git+https://github.com/jezoock/mPlay3r?tag=v0.3.0#ca202e7b469c43d89a6b85a22d0b74b7398c6159"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "tauri-plugin-dialog",
 ]
 
 [[package]]

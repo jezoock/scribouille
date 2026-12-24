@@ -34,7 +34,8 @@
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "dot-stash": "https://github.com/jezoock/dot-stash/releases/download/v0.5.0/dot-stash-0.5.0.tgz",
-    "k-meleon": "https://github.com/jezoock/k-meleon/releases/download/v0.2.1/k-meleon-0.2.1.tgz"
+    "k-meleon": "https://github.com/jezoock/k-meleon/releases/download/v0.2.1/k-meleon-0.2.1.tgz",
+    "mplay3r": "https://github.com/jezoock/mPlay3r/releases/download/v0.3.0/mplay3r-0.3.0.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

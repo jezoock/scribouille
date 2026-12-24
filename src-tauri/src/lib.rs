@@ -28,7 +28,8 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 
 /// Runs the application until its window closes.
 pub fn run() {
-    let builder = tauri::Builder::default();
+    // Before any thread starts: on Linux, it changes the environment. On the builder: its protocol comes before the window.
+    let builder = tauri::Builder::default().plugin(tauri_plugin_mplay3r::init());
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(closing::menu::build)
@@ -95,13 +96,20 @@ mod tests {
     #[test]
     fn the_policy_allows_no_inline_code_and_no_remote_origin() {
         let (_, csp) = page();
+        // This computer: the IPC of Tauri, and the audio files of the player on Windows and on Linux.
+        let local = ["http://ipc.localhost", "http://mplay3r.localhost", "http://127.0.0.1:*"];
 
         assert!(!csp.contains("unsafe"), "{csp}");
         assert!(sources(&csp, "script-src").contains(&"'self'"), "{csp}");
         let remote = csp
             .split([' ', ';'])
-            .filter(|source| source.contains("://") && *source != "http://ipc.localhost")
+            .filter(|source| source.contains("://") && !local.contains(source))
             .count();
         assert_eq!(remote, 0, "{csp}");
+        assert_eq!(sources(&csp, "connect-src"), ["'self'", "ipc:", "http://ipc.localhost"]);
+        assert_eq!(
+            sources(&csp, "media-src"),
+            ["'self'", "mplay3r:", "http://mplay3r.localhost", "http://127.0.0.1:*"]
+        );
     }
 }

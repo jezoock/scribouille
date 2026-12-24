@@ -1,23 +1,34 @@
-import { Component, Host, Prop, h } from '@stencil/core';
-import type { Backend } from '../../backend/backend';
-import { fr as texts } from '../../i18n/fr';
+import { Component, Event, Host, h, type EventEmitter } from '@stencil/core';
+import { createTauriPluginBridge } from 'mplay3r';
+
+/** The native dialogs, the files and the saved state of the player. In a browser, it gives the player of a web page. */
+const platform = createTauriPluginBridge();
 
 /**
- * The right panel: the music. A placeholder until T15 puts mPlay3r in it. `sc-app` keeps one for the whole life of the
- * application, hidden but never removed when the panel folds: what plays keeps playing.
+ * The right panel: the music, played by mPlay3r. `sc-app` keeps one for the whole life of the application, hidden but never
+ * removed when the panel folds: what plays keeps playing. The line of the bar controls it too, by the id of the player.
  */
 @Component({
   tag: 'sc-music',
   styleUrl: 'sc-music.scss',
 })
 export class ScMusic {
-  @Prop() backend!: Backend;
+  /** A track cannot be played, with what the player says of it; undefined once one plays again. */
+  @Event() scMusicFailed!: EventEmitter<string | undefined>;
 
   render() {
     return (
       <Host>
-        <h2 class="sc-music__title">{texts.music}</h2>
-        <p class="sc-music__empty">{texts.musicPlaceholder}</p>
+        <mplay3r-app
+          id="sc-player"
+          palette="inherit"
+          allowPlugins={false}
+          platform={platform}
+          onMpError={event => this.scMusicFailed.emit(event.detail.message)}
+          onMpStateChange={event => {
+            if (event.detail.status === 'playing') this.scMusicFailed.emit(undefined);
+          }}
+        />
       </Host>
     );
   }

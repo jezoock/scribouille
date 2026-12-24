@@ -45,6 +45,9 @@ export const config: Config = {
     appendChildSlotFix: true,
     cloneNodeFix: true,
   },
+  // The player is in a chunk of its own, which the page loads once it is displayed (`sc-app`). Without this, Stencil puts every
+  // component of the application in one.
+  bundles: [{ components: ['sc-music', 'mplay3r-app', 'mp-equalizer', 'mp-header', 'mp-playlist', 'mp-settings', 'mp-store', 'mp-transport'] }],
   plugins: [sass()],
   devServer: {
     port: 3333,
@@ -56,7 +59,10 @@ export const config: Config = {
       type: 'www',
       // No service worker: the application is local, and Workbox would load its runtime from a third-party CDN.
       serviceWorker: null,
-      copy: [{ src: '../node_modules/dot-stash/dist/css/LICENSE-icons.txt', dest: 'build/LICENSE-icons.txt' }],
+      copy: [
+        { src: '../node_modules/dot-stash/dist/css/LICENSE-icons.txt', dest: 'build/LICENSE-icons.txt' },
+        { src: '../node_modules/mplay3r/LICENSE', dest: 'build/LICENSE-mplay3r.txt' },
+      ],
     },
   ],
 };
