@@ -1,0 +1,75 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+// Its parts are those of the zone: the proposal takes the place of the text, the line is under it.
+sc-review {
+  display: contents;
+}
+
+// The selection a request is about, while its choice has the keyboard.
+::highlight(sc-review-selection) {
+  background: var(--sc-color-accent-soft);
+  color: var(--sc-color-ink);
+}
+
+.sc-review__line {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: ds.ds-spacing(1) ds.ds-spacing(4);
+  align-items: baseline;
+  padding: ds.ds-spacing(1) ds.ds-spacing(4);
+  border-block-start: 1px solid var(--sc-color-line);
+  background: var(--sc-color-surface-alt);
+  font-size: ds.ds-token(font-size, 200);
+
+  p {
+    flex: 1 1 16rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &.--running p::before {
+    content: '';
+    display: inline-block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-end: ds.ds-spacing(2);
+    border-radius: 50%;
+    background: var(--sc-color-accent);
+    animation: sc-review-breath 2.4s ease-in-out infinite;
+  }
+
+  &.--failed {
+    border-inline-start: 3px solid var(--sc-color-warning);
+  }
+}
+
+.sc-review__progress {
+  color: var(--sc-color-ink-muted);
+}
+
+.sc-review__buttons {
+  display: flex;
+  flex: none;
+  gap: ds.ds-spacing(4);
+}
+
+@keyframes sc-review-breath {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-review__line.--running p::before {
+    animation: none;
+  }
+}
+
+// The focus mode: a line of text, and nothing around it.
+sc-editor.--focus .sc-review__line {
+  border-block-start: 0;
+  background: transparent;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}

@@ -12,6 +12,11 @@ sc-document {
     display: none;
   }
 
+  // A proposal takes the place of the text.
+  &.--covered {
+    flex: none;
+  }
+
   @media (width <= 30rem) {
     --sc-editor-gutter: #{ds.ds-spacing(3)};
   }
@@ -24,6 +29,10 @@ sc-document {
 
   // The toolbar of the editor is sticky: what takes the focus is not scrolled under it.
   scroll-padding-block-start: 3rem;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 // A column of 65 to 75 characters, centred: the measure is counted in the font of the text.
@@ -73,6 +82,10 @@ sc-document km-editor > km-toolbar {
   code {
     color: var(--sc-color-ink);
   }
+}
+
+sc-document.--covered .sc-document__message.--protection {
+  display: none;
 }
 
 .sc-document__choices {

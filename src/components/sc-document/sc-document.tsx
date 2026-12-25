@@ -1,4 +1,5 @@
 import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, forceUpdate, h } from '@stencil/core';
+import type { SelectedValue } from 'k-meleon';
 import { fr as editorLabels } from 'k-meleon/labels/fr';
 import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
@@ -7,6 +8,7 @@ import { nameOf } from '../../names';
 import type { OpenDocument } from '../sc-editor/open-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
 import { copyPaths } from '../sc-editor/tabs';
+import type { Content } from '../sc-review/review';
 import { caretOf, follow, placeCaret } from './caret';
 
 interface Choice {
@@ -34,12 +36,20 @@ export class ScDocument {
   /** Where the caret goes when the text gets the focus, after a change that came without it. */
   private caret?: number;
   private rewrite?: Awaited<ReturnType<typeof loadRewrite>>;
+  /** Until `<km-editor>` has the last text that came from elsewhere. */
+  private replacing?: Promise<void>;
+  /** What waits for the page to show the new state. */
+  private pending: (() => void)[] = [];
+  /** The text was on the screen when the page was last rendered. */
+  private wasShown = false;
 
   @Element() host!: HTMLElement;
 
   @Prop() document!: OpenDocument;
   /** Whether it is the one in front. */
   @Prop() front = false;
+  /** A proposal is in the place of the text: only the messages are shown. */
+  @Prop() covered = false;
 
   @State() mode: 'rich' | 'source' = 'rich';
   @State() protection: Protection = { kind: 'free' };
@@ -66,14 +76,16 @@ export class ScDocument {
 
   componentWillRender() {
     // Hidden, the page forgets how far it was scrolled.
-    if (!this.front && !this.host.hidden && this.scroller) this.scrollTop = this.scroller.scrollTop;
+    if (!this.isShown && this.wasShown && this.scroller) this.scrollTop = this.scroller.scrollTop;
   }
 
   componentDidRender() {
-    if (this.front && this.scrollTop && this.scroller) {
+    this.wasShown = this.isShown;
+    if (this.isShown && this.scrollTop && this.scroller) {
       this.scroller.scrollTop = this.scrollTop;
       this.scrollTop = 0;
     }
+    this.pending.splice(0).forEach(action => action());
   }
 
   /** Puts the keyboard in the text. */
@@ -81,12 +93,46 @@ export class ScDocument {
   async focusText() {
     const { editor } = this;
     if (!editor) return;
+    // The text comes back in the place of a proposal: it is there once the page is rendered.
+    if (this.isShown && this.scroller?.hidden) await new Promise<void>(resolve => this.pending.push(resolve));
     // It is loaded when first used. A test in the simulated DOM has no `componentOnReady`.
     await editor.componentOnReady?.();
     await editor.setFocus?.();
     if (this.caret === undefined) return;
     placeCaret(this.content!, this.caret);
     this.caret = undefined;
+  }
+
+  /** What the page has now, to give it to an LLM or to replace it. */
+  @Method()
+  async readContent(): Promise<Content> {
+    await this.replacing;
+    const editor = this.editor!;
+    await editor.componentOnReady?.();
+    const { anchorNode, focusNode } = getSelection() ?? {};
+    const code = (anchorNode?.nodeType === Node.ELEMENT_NODE ? (anchorNode as Element) : anchorNode?.parentElement)?.closest('pre');
+    const inCode = this.mode === 'rich' && !!code && !!this.content?.contains(code) && code.contains(focusNode ?? null);
+    const selected = await editor.getSelectedValue();
+    return { body: editor.value, type: this.type, mode: this.mode, readonly: this.isReadonly, selected, inCode };
+  }
+
+  /**
+   * Puts a text in the place of a selection that `readContent` gave, or of the whole text, as a change of the user: one undo step,
+   * saved like any other. False, changing nothing, when this text is no longer the one that was read (`expected`).
+   */
+  @Method()
+  async replaceContent(value: string, read: { selection: SelectedValue } | { expected: string }): Promise<boolean> {
+    await this.replacing;
+    const editor = this.editor!;
+    if (this.isReadonly) return false;
+    if ('selection' in read) return editor.replaceSelection(value, { selection: read.selection });
+    if (editor.value !== read.expected) return false;
+    await editor.setValue(value, { addToHistory: true, emit: true, keepSelection: true });
+    return true;
+  }
+
+  private get isShown() {
+    return this.front && !this.covered;
   }
 
   private get content() {
@@ -128,15 +174,18 @@ export class ScDocument {
     const { scrollTop } = scroller ?? { scrollTop: 0 };
     this.read();
 
+    let done = () => {};
+    this.replacing = new Promise(resolve => (done = resolve));
     const restore = async () => {
+      done();
       if (caret !== undefined && this.content) this.caret = follow(before, this.content.textContent ?? '', caret);
       if (hadFocus) await this.focusText();
-      if (this.front && scroller) scroller.scrollTop = scrollTop;
+      if (this.isShown && scroller) scroller.scrollTop = scrollTop;
       else this.scrollTop = scrollTop;
     };
     if (this.isFree && this.mode === 'rich' && type === this.type) {
       // The history of the changes starts again: undoing does not bring the old text back.
-      void this.editor?.setValue?.(this.initial).then(restore);
+      void Promise.resolve(this.editor?.setValue?.(this.initial)).then(restore);
     } else {
       // The two views each have a history, which a new editor starts again.
       if (!this.isFree) this.mode = 'source';
@@ -174,7 +223,10 @@ export class ScDocument {
       this.failed = errorText(reason);
     }
     // The button of the choice is no longer there.
-    if (this.front && (!document.activeElement || document.activeElement === document.body || this.host.contains(document.activeElement))) await this.focusText();
+    if (this.front && (!document.activeElement || document.activeElement === document.body || this.host.contains(document.activeElement))) {
+      // A proposal has the keyboard in the place of the text.
+      await (this.covered ? this.host.closest('sc-editor') : this)?.focusText();
+    }
   }
 
   private async copy() {
@@ -251,13 +303,13 @@ export class ScDocument {
     const { problem, failed, generation } = this;
     const frontMatter = this.parts && frontMatterOf(this.parts);
     return (
-      <Host hidden={!this.front} class={{ '--source': this.mode === 'source' }}>
+      <Host hidden={!this.front} class={{ '--source': this.mode === 'source', '--covered': this.covered }}>
         {/* Always there: what is put in it is read out. */}
         <div key="messages" class="sc-document__messages" role="status">
           {problem && this.renderMessage('problem', failed ? `${problem.message} ${failed}` : problem.message, problem.choices)}
           {this.renderProtection()}
         </div>
-        <div key="scroller" class="sc-document__scroller" ref={element => (this.scroller = element)}>
+        <div key="scroller" class="sc-document__scroller" hidden={this.covered} ref={element => (this.scroller = element)}>
           <div class="sc-document__page">
             {frontMatter && (
               <details key="front-matter" class="sc-document__front-matter">

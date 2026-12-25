@@ -1,7 +1,7 @@
 // What an LLM gets of a document, and what its answer becomes: see docs/review.md. No state, no page.
 import type { SelectedValue } from 'k-meleon';
 import type { Action, DocumentType } from '../../backend/generated';
-import { differences, type Block } from '../../differences';
+import { differences, type Block, type Piece } from '../../differences';
 import { merge } from '../../merge';
 import { countWords } from '../../words';
 import { withoutUnkept, type Rewrite } from '../sc-editor/protection';
@@ -96,4 +96,29 @@ export const outcomeOf = (target: Target, action: Action, answer: string, now: P
     lost: lost === undefined ? undefined : proposal.split('\n')[lost - 1].trim(),
     shortened: isShortened(action, target.text, proposal),
   };
+};
+
+/**
+ * The pieces of a change cut into the lines to show. The end of a paragraph that comes or goes alone is drawn (¶), since nothing else
+ * would say it, and two texts with nothing in common come one after the other.
+ */
+export const linesOf = ({ before, after, together: pieces }: Extract<Block, { changed: true }>): Piece[][] => {
+  if (!pieces.length) return [[{ text: '¶', change: before.length > after.length ? 'removed' : 'added' }]];
+  const isWhole = pieces.length > 1 && pieces.every(({ change }) => change);
+  const lines: Piece[][] = [[]];
+  pieces.forEach((piece, index) => {
+    if (isWhole && index > 0) lines.push([]);
+    const { change } = piece;
+    const isBreak = !!change && !piece.text.trim() && piece.text.includes('\n');
+    // Without this break, the text goes on in the same line.
+    if (isBreak && change === 'removed') return void lines[lines.length - 1].push({ text: '¶', change });
+    const [first, ...others] = piece.text.split('\n');
+    const add = (text: string) => text && lines[lines.length - 1].push({ ...piece, text });
+    add(isBreak ? `${first}¶` : first);
+    for (const text of others) {
+      lines.push([]);
+      add(text);
+    }
+  });
+  return lines;
 };
