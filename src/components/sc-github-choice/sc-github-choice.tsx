@@ -2,7 +2,7 @@ import { Component, Element, Event, EventEmitter, Host, Prop, State, h } from '@
 import type { Backend } from '../../backend/backend';
 import { errorText, toBackendError } from '../../backend/errors';
 import type { Conflict, ConflictSide, EntryPath, GitStatus, OtherVersion, Project } from '../../backend/generated';
-import { differences, type Block, type Line } from '../../differences';
+import { differences, fold, type Block, type Line } from '../../differences';
 import { fr } from '../../i18n/fr';
 import { nameOf, shortNameOf, typeOfName } from '../../names';
 import type { EntryCreatedDetail } from '../../zones';
@@ -11,9 +11,6 @@ import { Dialog, openDialog } from '../sc-github/dialog';
 import { dateText } from '../sc-github/words';
 
 const texts = fr.github.choice;
-
-/** The lines that both versions have, shown around those that differ. */
-const around = 2;
 
 type Keep = ConflictSide | 'both';
 
@@ -169,16 +166,13 @@ export class ScGithubChoice {
   }
 
   private renderSame(lines: string[], first: boolean, last: boolean) {
-    const before = first ? 0 : around;
-    const after = last ? 0 : around;
-    const hidden = lines.length - before - after;
+    const { before, left, after } = fold(lines, first, last);
     const line = (text: string) => <span class="sc-github__line">{text || '\u00a0'}</span>;
-    if (hidden < 2) return <div class="sc-github__same">{lines.map(line)}</div>;
     return (
       <div class="sc-github__same">
-        {lines.slice(0, before).map(line)}
-        <span class="sc-github__skipped">{texts.sameLines(hidden)}</span>
-        {lines.slice(lines.length - after).map(line)}
+        {before.map(line)}
+        {left.length > 0 && <span class="sc-github__skipped">{texts.sameLines(left.length)}</span>}
+        {after.map(line)}
       </div>
     );
   }

@@ -3,6 +3,7 @@ import type { Backend } from '../../backend/backend';
 import type { Entry, EntryPath, Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
+import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { isMac } from '../sc-app/shortcuts';
 import { OpenDocument } from './open-document';
@@ -269,12 +270,7 @@ export class ScEditor {
 
   private countWords() {
     const { document } = this.front ?? {};
-    // A word has a letter or a digit: neither a dash nor a mark of the syntax is one.
-    this.words =
-      document &&
-      split(document.text, document.type)
-        .body.split(/\s+/)
-        .filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+    this.words = document && countWords(split(document.text, document.type).body);
   }
 
   /** The user keeps both versions: the page goes on with its copy, and the other version has a tab before it. */
