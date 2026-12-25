@@ -352,10 +352,14 @@ describe('sc-app', () => {
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('sc-splitter')]).toEqual([false, false, false]);
       expect(width(find('.sc-app__page'))).toBe(w);
       expect(noHorizontalScroll()).toBe(true);
-      // Every button of the bar is inside the window.
-      for (const element of document.querySelectorAll('header button, header input')) {
-        const { left, right } = element.getBoundingClientRect();
-        expect([left >= 0, right <= w]).toEqual([true, true]);
+      // Every button of the bar is inside the window, also with a wider font or a longer name.
+      for (const spacing of ['normal', '1em']) {
+        find('.sc-app__project').style.letterSpacing = spacing;
+        expect(noHorizontalScroll()).toBe(true);
+        for (const element of document.querySelectorAll('header button, header input')) {
+          const { left, right } = element.getBoundingClientRect();
+          expect([left >= 0, right <= w]).toEqual([true, true]);
+        }
       }
       await shortcut('F');
       await expect.poll(() => visible('header')).toBe(false);
