@@ -68,6 +68,14 @@ const isShortened = ({ kind }: Action, before: string, after: string) => {
   return kind !== 'modify' && words >= fewWords && countWords(after) < (words * 2) / 3;
 };
 
+/** The first text from this line on. */
+const firstWords = (text: string, line: number) =>
+  text
+    .split('\n')
+    .slice(line - 1)
+    .find(words => words.trim())
+    ?.trim();
+
 /**
  * `now`: what the page says at this moment. In the rich view, all the texts are compared as `<km-editor>` writes them: it writes the
  * whole document in this form at the next edit anyway, and only real changes are then shown.
@@ -78,7 +86,8 @@ export const outcomeOf = (target: Target, action: Action, answer: string, now: P
   const proposal = withoutUnkept(answer);
   const before = written(target.selection ? target.text : now.body);
   let after = written(proposal);
-  const lost = firstRealChange(now.type, proposal, after);
+  // The end of the last line is not a line: a raw text keeps it, the rich view never has it.
+  const lost = firstRealChange(now.type, proposal.replace(/\n+$/, ''), after.replace(/\n+$/, ''));
   let kept = 0;
   if (!target.selection) {
     const base = written(target.text);
@@ -93,7 +102,7 @@ export const outcomeOf = (target: Target, action: Action, answer: string, now: P
     blocks,
     changes: blocks.filter(({ changed }) => changed).length,
     kept,
-    lost: lost === undefined ? undefined : proposal.split('\n')[lost - 1].trim(),
+    lost: lost === undefined ? undefined : firstWords(proposal, lost),
     shortened: isShortened(action, target.text, proposal),
   };
 };

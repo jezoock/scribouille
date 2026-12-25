@@ -288,18 +288,22 @@ export class ScReview {
   }
 
   private async accept(job: Job) {
+    const { outcome } = this;
     const page = this.pageOf(job.document);
     const content = await page?.readContent();
-    if (!page || !content) return;
+    if (!page || !content || !outcome) return;
     if (content.readonly) {
       this.blocked = true;
       this.notice = this.announcement = texts.noLongerWritable;
       return;
     }
     // Only what was shown is written.
-    if (!(await this.follow(job, content))) return;
+    if (!(await this.follow(job, content)) || this.outcome !== outcome) return;
     const { selection } = job.target;
-    if (await page.replaceContent(this.outcome!.after, selection ? { selection } : { expected: content.body })) {
+    const isReplaced = await page.replaceContent(outcome.after, selection ? { selection } : { expected: content.body });
+    // Answered twice, or its tab is closed.
+    if (this.job !== job) return;
+    if (isReplaced) {
       this.drop();
       this.announcement = texts.accepted(undoLabel(this.mac));
       await this.focusText();

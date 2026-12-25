@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Action } from '../../backend/generated';
+import { differences, type Piece } from '../../differences';
 import { loadRewrite } from '../sc-editor/protection';
-import { outcomeOf, targetOf, type Content } from './review';
+import { linesOf, outcomeOf, targetOf, type Content } from './review';
 
 const clean: Action = { kind: 'clean' };
 const content = (changes: Partial<Content> = {}): Content => ({
@@ -70,6 +71,7 @@ describe('what a proposal becomes', () => {
   it('says what the rich view cannot hold', () => {
     expect(outcome('Un.', 'Un.\n\n<div>\n  <p>Deux</p>\n</div>')).toMatchObject({ after: 'Un.\n\n<div>\n<p>Deux</p>\n</div>', lost: '<p>Deux</p>' });
     expect(outcome('Un.', 'Un.\n\n<div>\n  <p>Deux</p>\n</div>', { mode: 'source' }).lost).toBeUndefined();
+    expect(outcome('Un.', 'Un.\n\n<div>Deux</div>\n').lost).toBeUndefined();
     // No view keeps these characters, and nobody sees them.
     expect(outcome('Un.', 'Un\u0007.\r\n\r\nDeux.')).toMatchObject({ after: 'Un.\n\nDeux.', lost: undefined });
   });
@@ -101,5 +103,54 @@ describe('what a proposal becomes', () => {
     expect(outcome(long, words(20)).shortened).toBe(false);
     expect(outcome(long, words(5), {}, { kind: 'modify', instruction: 'Résume.' }).shortened).toBe(false);
     expect(outcome('Un tout petit texte.', 'Un texte.').shortened).toBe(false);
+  });
+});
+
+describe('the lines of a change', () => {
+  /** `-removed-`, `+added+`, one string for each line. */
+  const lines = (before: string, after: string) =>
+    differences(before, after)
+      .flatMap(block => (block.changed ? linesOf(block) : []))
+      .map(pieces => pieces.map(({ text, change }) => (change === 'removed' ? `-${text}-` : change === 'added' ? `+${text}+` : text)).join(''));
+
+  it('are those of the text, with what is removed and added in place', () => {
+    expect(lines('Il pleut fort.', 'Il pleut.')).toEqual(['Il pleut- fort-.']);
+  });
+
+  it('put a text with nothing in common under the other', () => {
+    expect(lines('Un deux trois.', 'Rien')).toEqual(['-Un deux trois.-', '+Rien+']);
+  });
+
+  it('draw the end of a paragraph that comes or goes', () => {
+    expect(lines('Il pleut sur la gare.\n\nLe train part ce soir.', 'Il pleut sur la gare. Le train part ce soir.').join('')).toContain('¶');
+    expect(lines('Un.\nDeux.', 'Un.\n\nDeux.')).toEqual(['+¶+']);
+    expect(lines('Un.\n\nDeux.', 'Un.\nDeux.')).toEqual(['-¶-']);
+  });
+
+  it('lose nothing of both texts', () => {
+    const words = ['un', 'deux', 'trois', '.', '\n', '\n\n', ' ', ' ', ' '];
+    let seed = 7;
+    const random = (count: number) => (seed = (seed * 48271) % 2147483647) % count;
+    const text = () => Array.from({ length: 12 }, () => words[random(words.length)]).join('');
+    for (let count = 0; count < 500; count++) {
+      const [before, after] = [text(), text()];
+      for (const block of differences(before, after)) {
+        if (!block.changed) continue;
+        const read = (left: 'removed' | 'added') =>
+          linesOf(block)
+            .flat()
+            .filter(({ change }) => change !== left)
+            .map(piece => piece.text)
+            .join('')
+            .replace(/[\s¶]/g, '');
+        const whole = (lines: Piece[][]) =>
+          lines
+            .flat()
+            .map(piece => piece.text)
+            .join('')
+            .replace(/\s/g, '');
+        expect([read('added'), read('removed')]).toEqual([whole(block.before), whole(block.after)]);
+      }
+    }
   });
 });

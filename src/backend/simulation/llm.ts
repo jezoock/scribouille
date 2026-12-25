@@ -43,7 +43,7 @@ export const simulateLlm = (state: State): Llm => {
 
       const script = state.nextRun;
       state.nextRun = {};
-      const text = answerTo(request);
+      const text = script.answer ?? answerTo(request);
       const pieces = piecesOf(text);
       const id = `run-${++count}`;
       let timer: ReturnType<typeof setTimeout>;
@@ -57,7 +57,9 @@ export const simulateLlm = (state: State): Llm => {
         if (index > 0 && script.endless) return;
         if (index >= pieces.length) return end({ kind: 'done', text });
         onEvent({ kind: 'output', text: pieces[index] });
-        timer = setTimeout(next, state.pace, index + 1);
+        const go = () => current?.id === id && (timer = setTimeout(next, state.pace, index + 1));
+        if (index === 0 && script.until) void script.until.then(go);
+        else go();
       };
       current = { id, end };
       timer = setTimeout(next, state.pace, 0);

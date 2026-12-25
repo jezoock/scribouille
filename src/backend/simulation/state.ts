@@ -17,6 +17,10 @@ export interface RunScript {
   error?: CommandError;
   /** Never ends by itself, after the first piece of the answer: to test the wait and `cancel`. */
   endless?: boolean;
+  /** Waits for this after the first piece of the answer. */
+  until?: Promise<void>;
+  /** The answer, when a test needs one of its own. */
+  answer?: string;
 }
 
 export const fail = (details: CommandError): never => {

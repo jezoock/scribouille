@@ -392,7 +392,12 @@ export class ScEditor {
               aria-keyshortcuts={ariaReview(this.mac)}
               // The keyboard and the selection stay in the text.
               onMouseDown={(event: MouseEvent) => event.preventDefault()}
-              onClick={() => this.review?.toggle()}
+              aria-controls={this.reviewing.choosing ? 'sc-review-actions' : undefined}
+              onClick={() => {
+                // What it opens is at the place of its tooltip, which would also take the first Escape.
+                this.reviewButton?.querySelector('ds-tooltip')?.dispatchEvent(new CustomEvent('request_tooltipHide_event'));
+                void this.review?.toggle();
+              }}
             />
           </span>
         </div>
