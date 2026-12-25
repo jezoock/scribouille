@@ -7,3 +7,5 @@ import 'dot-stash/components/ds-tooltip.js';
 import 'dot-stash/components/ds-tree.js';
 import 'dot-stash/components/ds-trigger.js';
 import 'k-meleon/components/km-editor.js';
+import 'mplay3r/components/mp-mini.js';
+import 'mplay3r/components/mplay3r-app.js';

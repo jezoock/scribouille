@@ -214,6 +214,9 @@ describe('sc-app', () => {
     await click(button(texts.documents));
     expect(panel('left').hidden).toBe(true);
     expect(button(texts.documents).getAttribute('aria-expanded')).toBe('false');
+    expect(panel('right').hidden).toBe(true);
+    await shortcut('M');
+    expect(panel('right').hidden).toBe(false);
     await shortcut('M');
     expect(panel('right').hidden).toBe(true);
     // Folded, not removed: what plays keeps playing.
@@ -228,7 +231,6 @@ describe('sc-app', () => {
 
   it('keeps only the text in the focus mode, and brings back what was open', async () => {
     const { root, panel, button, shortcut, press, find, click } = await mount();
-    await click(button(texts.music));
     await click(button(texts.focusMode));
     expect(find('header')).toBeNull();
     expect(find('sc-splitter')!.hidden).toBe(true);
@@ -276,7 +278,59 @@ describe('sc-app', () => {
     vi.stubGlobal('innerWidth', 1280);
     window.dispatchEvent(new Event('resize'));
     await click(button(texts.music));
-    expect([panel('left').hidden, panel('right').hidden]).toEqual([false, true]);
+    expect([panel('left').hidden, panel('right').hidden]).toEqual([false, false]);
+  });
+
+  it('has the line of the player in the bar, with or without a project', async () => {
+    const { find, button, click } = await mount();
+    expect(find('header mp-mini')).not.toBeNull();
+    await click(button(texts.closeProject));
+    expect(find('header mp-mini')!.getAttribute('target')).toBe(`#${find('mplay3r-app')!.id}`);
+  });
+
+  it('says what the player says only while its panel is out of sight, once', async () => {
+    const { find, notice, shortcut, settle } = await mount();
+    const say = async (detail?: string) => {
+      find('sc-music')!.dispatchEvent(new CustomEvent('scMusicFailed', { detail }));
+      await settle();
+    };
+    await say('boom');
+    expect(notice()).toBe(texts.trackFailed('boom'));
+    // Another track plays.
+    await say();
+    expect(notice()).toBeUndefined();
+
+    await say('boom');
+    await shortcut('M');
+    expect(notice()).toBeUndefined();
+    await say('boom');
+    expect(notice()).toBeUndefined();
+    await shortcut('M');
+    expect(notice()).toBeUndefined();
+
+    await shortcut('M');
+    await shortcut('F');
+    await say('boom');
+    expect(notice()).toBe(texts.trackFailed('boom'));
+    await shortcut('F');
+    expect(notice()).toBeUndefined();
+  });
+
+  it('keeps its own message in front of the one of the player', async () => {
+    const backend = createSimulation();
+    backend.controls.failNext({ code: 'diskFailed', detail: 'boom' });
+    const { find, notice, settle } = await mount(backend);
+    find('sc-music')!.dispatchEvent(new CustomEvent('scMusicFailed', { detail: 'boom' }));
+    await settle();
+    expect(notice()).toContain(texts.settingsUnread);
+    const dismiss = async () => {
+      find('ds-alert')!.dispatchEvent(new CustomEvent('alertDismissed'));
+      await settle();
+    };
+    await dismiss();
+    expect(notice()).toBe(texts.trackFailed('boom'));
+    await dismiss();
+    expect(notice()).toBeUndefined();
   });
 
   it('applies the theme of the settings, and saves the one the user takes', async () => {

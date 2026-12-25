@@ -23,9 +23,37 @@ sc-app {
   gap: ds.ds-spacing(1);
   align-items: center;
 
-  // The name of the project gives its place first.
+  // The name of the project gives its place first, and leaves half of the bar to the rest.
   &.--start {
     min-inline-size: 0;
+    max-inline-size: 50%;
+  }
+
+  // Never narrower than its buttons, those of the player included.
+  &.--end {
+    flex: 1;
+    justify-content: flex-end;
+  }
+}
+
+// As wide for every track: its buttons stay under the pointer. The size of 0 keeps the name of the track out of the minimum
+// of the group.
+.sc-app__music {
+  flex: 1;
+  inline-size: 0;
+  min-inline-size: 6rem;
+  max-inline-size: 18rem;
+}
+
+// The smallest window at 200 % of zoom: every button keeps its place.
+@media (width < 24rem) {
+  .sc-app__bar {
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .sc-app__group {
+    gap: 0;
   }
 }
 

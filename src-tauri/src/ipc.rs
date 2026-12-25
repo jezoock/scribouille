@@ -181,6 +181,20 @@ mod tests {
         for command in COMMANDS {
             assert_eq!(page.invoke(command, json!({})), Ok(json!("reached")), "{command}");
         }
+        // The player: allowed, but its plugin is not in this application.
+        for command in [
+            "get_app_info",
+            "pick_audio_files",
+            "pick_audio_folder",
+            "resolve_audio_paths",
+            "pick_playlist_file",
+            "save_playlist_file",
+            "load_persisted_state",
+            "save_persisted_state",
+        ] {
+            let answer = page.invoke(&format!("plugin:mplay3r|{command}"), json!({}));
+            assert_eq!(answer, Err(json!("plugin mplay3r not found")), "{command}");
+        }
         for command in [
             "a_command_without_permission",
             "plugin:event|emit",
@@ -192,6 +206,10 @@ mod tests {
             "plugin:dialog|open",
             "plugin:dialog|message",
             "plugin:fs|read_text_file",
+            "plugin:mplay3r|start_lan_share_server",
+            "plugin:mplay3r|stop_lan_share_server",
+            "plugin:mplay3r|get_lan_share_status",
+            "plugin:mplay3r|write_audio_tags",
         ] {
             let refusal = page.invoke(command, json!({})).expect_err(command);
             assert!(

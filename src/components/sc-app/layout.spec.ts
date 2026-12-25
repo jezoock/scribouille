@@ -11,7 +11,7 @@ beforeEach(() => {
   });
 });
 
-const initial: Panels = { left: { open: true, width: limits.left.initial }, right: { open: true, width: limits.right.initial } };
+const initial: Panels = { left: { open: true, width: limits.left.initial }, right: { open: false, width: limits.right.initial } };
 
 const panels = (left: number, right: number, open: [boolean, boolean] = [true, true]): Panels => ({
   left: { open: open[0], width: left },
@@ -19,7 +19,7 @@ const panels = (left: number, right: number, open: [boolean, boolean] = [true, t
 });
 
 describe('the side panels', () => {
-  it('start open, with their initial widths', () => {
+  it('start with their initial widths, the music closed', () => {
     expect(loadPanels()).toEqual(initial);
   });
 
@@ -37,7 +37,7 @@ describe('the side panels', () => {
   );
 
   it('keep what is right and clamp the widths', () => {
-    storage.set('sc-layout', JSON.stringify({ left: { open: false, width: 10 }, right: { width: 9999 } }));
+    storage.set('sc-layout', JSON.stringify({ left: { open: false, width: 10 }, right: { open: true, width: 9999 } }));
     expect(loadPanels()).toEqual(panels(limits.left.min, limits.right.max, [false, true]));
   });
 
@@ -71,8 +71,9 @@ describe('the side panels', () => {
 
   it('cannot be widened into the minimum of the text', () => {
     expect(maxWidth('left', initial, 1280)).toBe(limits.left.max);
-    expect(maxWidth('left', initial, 1000)).toBe(1000 - textMin - fit(initial, 1000).right);
+    const both = panels(limits.left.initial, limits.right.initial);
+    expect(maxWidth('left', both, 1000)).toBe(1000 - textMin - fit(both, 1000).right);
     expect(maxWidth('right', panels(248, 296, [false, true]), 1000)).toBe(limits.right.max);
-    expect(maxWidth('left', initial, narrowBelow)).toBeGreaterThanOrEqual(limits.left.min);
+    expect(maxWidth('left', both, narrowBelow)).toBeGreaterThanOrEqual(limits.left.min);
   });
 });

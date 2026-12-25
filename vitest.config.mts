@@ -18,6 +18,15 @@ const drag: BrowserCommand<[selector: string, distance: number]> = async ({ page
   await page.mouse.up();
 };
 
+/** Drags an element of the page with the mouse, onto another one. */
+const dragOnto: BrowserCommand<[selector: string, target: string]> = async ({ page, frame }, selector, target) => {
+  const [from, to] = await Promise.all([selector, target].map(async name => (await (await frame()).locator(name).boundingBox())!));
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+};
+
 /** Takes the mouse to the bottom of the window, over nothing that reacts: it stays where a test left it. */
 const restMouse: BrowserCommand<[]> = async ({ page }) => {
   await page.mouse.move(640, 790);
@@ -27,6 +36,7 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     emulateColorScheme: (colorScheme: 'light' | 'dark') => Promise<void>;
     drag: (selector: string, distance: number) => Promise<void>;
+    dragOnto: (selector: string, target: string) => Promise<void>;
     restMouse: () => Promise<void>;
   }
 }
@@ -74,7 +84,7 @@ export default defineVitestConfig({
             provider: playwright({ launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined }, actionTimeout: 5000 }),
             instances: [{ browser: 'chromium' }],
             viewport: { width: 1280, height: 800 },
-            commands: { emulateColorScheme, drag, restMouse },
+            commands: { emulateColorScheme, drag, dragOnto, restMouse },
             // No screenshot files in the repository: the error and the DOM say what failed.
             screenshotFailures: false,
           },

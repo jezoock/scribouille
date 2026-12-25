@@ -129,15 +129,28 @@ A field that an older version can ignore does not change `version`. Another chan
 
 ## Security
 
-The right panel will host mPlay3r, whose addons run in the page: **any script of the page can call any command**. So a command never trusts the page.
+**Any script of the page can call any command**, and the page has code of three libraries. So a command never trusts the page.
 
-- Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. A test calls every command, and some that are not listed.
+- Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. The player is the exception: see [Music](#music). A test calls every command, and some that are not listed.
 - The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
 - What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
 - A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
-- The content security policy stays as it is: no remote origin.
+- The content security policy has no remote origin: only this computer, for the IPC and for the music (`media-src`). A Rust test has the list.
 
-What remains possible for a script of the page, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. This is why third-party sources of addons are off by default (decision D7).
+What remains possible for a script of the page, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
+
+### Music
+
+The commands of mPlay3r are those of its Tauri plugin (`tauri-plugin-mplay3r`), not of `commands.rs`. The capability has `mplay3r:allow-player`, the permission of its eight commands, and not `mplay3r:default`, which a new version could widen. Sharing on the local network (`allow-lan-sharing`) and writing the tags of MP3 files (`allow-write-tags`) are not given, and a test checks that they are refused.
+
+Two of these commands go against the rule that the page never sends a path. They are accepted for what the plugin does with it:
+
+- `resolve_audio_paths` takes absolute paths, to find the playlist again at the next start. It opens a file only when it is in the list of those that the user chose in a native dialog, or that a playlist chosen there cites, and only with an audio extension (`mp3`, `flac`, `wav`, `ogg`, `oga`, `opus`, `m4a`, `aac`, `webm`). The others are left out of the answer, whether they exist or not. The page cannot write this list (`mplay3r/authorized-paths.json`).
+- `save_persisted_state` writes a text of the page in one file, `mplay3r/state.json`. It names no file. When the text has a path that the user never chose, the plugin marks it, and the next start takes no authorization from it.
+
+The others take no path. `pick_audio_files`, `pick_audio_folder` and `pick_playlist_file` open a native dialog, and `save_playlist_file` writes what the page gives where the user says: the page only proposes a name, without a folder. `get_app_info` gives the folder of the data of the player, which is a real path; `load_persisted_state` those of the tracks. This is more than the page knows elsewhere, and only about the music.
+
+A file is then played by its address, which gives nothing but the files opened since the start. On Linux, it is a server that only listens to `127.0.0.1`, with a new secret in its address at each start, which is not written on the disk.
 
 ### Paths
 

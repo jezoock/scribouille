@@ -175,7 +175,16 @@ export const fr = {
   musicWidth: 'Largeur du panneau de la musique',
   showMusic: 'Afficher la musique',
   hideMusic: 'Masquer la musique',
-  musicPlaceholder: 'La musique apparaîtra ici.',
+  /** The line of the bar. The rest of the player is in English. */
+  player: {
+    player: 'Musique',
+    previous: 'Morceau précédent',
+    play: 'Lire',
+    pause: 'Pause',
+    next: 'Morceau suivant',
+    noTrack: 'Aucun morceau',
+  },
+  trackFailed: (message: string) => `Le morceau n’a pas pu être lu. Message du lecteur\u00a0: ${message}`,
 
   focusMode: 'Mode concentration',
   leaveFocusMode: 'Quitter le mode concentration',

@@ -96,8 +96,11 @@ const noHorizontalScroll = () => [document.documentElement, find('.sc-app__page'
 
 describe('sc-app', () => {
   describe('at start', () => {
-    it('opens the last project, with both panels around a centred column of 65 to 75 characters', async () => {
+    it('opens the last project, with the documents beside a centred column of 65 to 75 characters, also with the music', async () => {
       await mount();
+      expect(visible('.sc-app__side.--right')).toBe(false);
+      await shortcut('M');
+      await expect.poll(() => visible('.sc-app__side.--right')).toBe(true);
       expect(find('h1').textContent).toBe('Le dernier train');
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, true]);
       const page = find('.sc-app__page').getBoundingClientRect();
@@ -170,6 +173,7 @@ describe('sc-app', () => {
 
     it('fold and unfold with the shortcuts, from the text, without losing the keyboard', async () => {
       await mount();
+      await shortcut('M');
       await shortcut('D');
       await shortcut('M');
       await expect.poll(() => [visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([false, false]);
@@ -193,6 +197,8 @@ describe('sc-app', () => {
       await commands.drag('sc-splitter.--left', -900);
       await expect.poll(() => width(panel('left'))).toBe(200);
 
+      await shortcut('M');
+      await expect.poll(() => visible('.sc-app__side.--right')).toBe(true);
       const right = width(panel('right'));
       await commands.drag('sc-splitter.--right', -40);
       await expect.poll(() => width(panel('right'))).toBe(right + 40);
@@ -231,14 +237,13 @@ describe('sc-app', () => {
       const left = width(panel('left'));
       await mount(backend);
       expect(width(panel('left'))).toBe(left);
-      expect(visible('.sc-app__side.--right')).toBe(false);
+      expect(visible('.sc-app__side.--right')).toBe(true);
     });
   });
 
   describe('the focus mode', () => {
     it('leaves only the text and the way out, and keeps the keyboard in the text', async () => {
       await mount();
-      await shortcut('M');
       await userEvent.click(button(texts.focusMode));
       await expect.poll(() => [visible('header'), visible('.sc-app__side.--left'), visible('km-toolbar'), visible('sc-splitter')]).toEqual([false, false, false, false]);
       expect(visible(`button[aria-label="${texts.leaveFocusMode}"]`)).toBe(true);
@@ -347,10 +352,14 @@ describe('sc-app', () => {
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('sc-splitter')]).toEqual([false, false, false]);
       expect(width(find('.sc-app__page'))).toBe(w);
       expect(noHorizontalScroll()).toBe(true);
-      // Every button of the bar is inside the window.
-      for (const element of document.querySelectorAll('header button, header input')) {
-        const { left, right } = element.getBoundingClientRect();
-        expect([left >= 0, right <= w]).toEqual([true, true]);
+      // Every button of the bar is inside the window, also with a wider font or a longer name.
+      for (const spacing of ['normal', '1em']) {
+        find('.sc-app__project').style.letterSpacing = spacing;
+        expect(noHorizontalScroll()).toBe(true);
+        for (const element of document.querySelectorAll('header button, header input')) {
+          const { left, right } = element.getBoundingClientRect();
+          expect([left >= 0, right <= w]).toEqual([true, true]);
+        }
       }
       await shortcut('F');
       await expect.poll(() => visible('header')).toBe(false);
@@ -393,7 +402,7 @@ describe('sc-app', () => {
       await page.viewport(720, 480);
       await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
       await page.viewport(1280, 800);
-      await expect.poll(() => [visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([true, false]);
+      await expect.poll(() => [visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([true, true]);
     });
 
     it('keeps the welcome screen whole', async () => {
@@ -486,7 +495,7 @@ describe('sc-app', () => {
     expect([...document.querySelectorAll('main')].filter(main => main.checkVisibility())).toHaveLength(1);
     // Every control has a name.
     const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"][tabindex]')].filter(
-      control => !control.getAttribute('aria-label') && !control.textContent?.trim(),
+      control => !control.closest('[aria-hidden="true"]') && !control.getAttribute('aria-label') && !control.textContent?.trim(),
     );
     expect(unnamed).toEqual([]);
   });

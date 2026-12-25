@@ -30,7 +30,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 
 const initialPanels = (): Panels => ({
   left: { open: true, width: limits.left.initial },
-  right: { open: true, width: limits.right.initial },
+  right: { open: false, width: limits.right.initial },
 });
 
 /** The panels as they were left. A value that is missing or wrong gets its initial one. */

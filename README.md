@@ -6,9 +6,11 @@ Trois fonctions sont prévues, pas plus : écrire dans des fichiers ordinaires, 
 
 ## État
 
-On peut ouvrir un dossier, replier les panneaux, passer en mode concentration et choisir le thème. Le code qui enregistre les documents et celui qui lance les LLM sont prêts, mais l'interface ne s'en sert pas encore : l'arborescence, les onglets et la musique sont en cours, et le texte affiché est un exemple qui n'est pas enregistré.
+On peut ouvrir un dossier, écrire dans ses documents, les ranger, leur donner des tags, les synchroniser avec GitHub, et écouter de la musique. Le code qui lance les LLM est prêt, mais l'interface ne s'en sert pas encore.
 
-L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https://stenciljs.com/), [dot-stash](https://github.com/jezoock/dot-stash) et [k-meleon](https://github.com/jezoock/k-meleon). Leur assemblage est décrit dans [docs/architecture.md](docs/architecture.md) (en anglais).
+La musique est jouée par [mPlay3r](https://github.com/jezoock/mPlay3r), à partir des fichiers de l'ordinateur. Une ligne de la barre du haut suffit pour lire, mettre en pause ou changer de morceau sans quitter le texte. Le lecteur complet (liste de lecture, volume, égaliseur) est dans le panneau de droite, fermé au premier démarrage : `Ctrl+Maj+M`, ou `Maj+Cmd+M` sur un Mac. La musique continue quand le panneau est fermé, en mode concentration, et quand on change de projet. La liste est retrouvée au démarrage suivant. Le lecteur complet est en anglais, sans addons, et on y ajoute des fichiers avec ses boutons : les y déposer depuis un autre logiciel ne marche pas encore.
+
+L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https://stenciljs.com/), [dot-stash](https://github.com/jezoock/dot-stash), [k-meleon](https://github.com/jezoock/k-meleon) et [mPlay3r](https://github.com/jezoock/mPlay3r). Leur assemblage est décrit dans [docs/architecture.md](docs/architecture.md) (en anglais).
 
 ## Prérequis
 
@@ -52,4 +54,4 @@ cargo test --features tauri/custom-protocol
 
 ## Licence
 
-[MIT](LICENSE)
+Le code de Scribouille est sous licence [MIT](LICENSE). mPlay3r, que l'application inclut, est sous licence [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) : l'application dans son ensemble est donc réservée à un usage non commercial.
