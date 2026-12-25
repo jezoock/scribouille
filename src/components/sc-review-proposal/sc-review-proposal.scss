@@ -1,0 +1,164 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-review-proposal {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.sc-review-proposal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+
+  ins,
+  del {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  ins {
+    background: var(--sc-color-accent-soft);
+    text-decoration-line: underline;
+    text-decoration-color: var(--sc-color-accent);
+  }
+
+  del {
+    color: var(--sc-color-ink-muted);
+    text-decoration-line: line-through;
+  }
+
+  del + ins {
+    margin-inline-start: 0.15em;
+  }
+}
+
+.sc-review-proposal__scroller {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+
+  &:focus {
+    outline: none;
+  }
+
+  // As the text: the keyboard is in the whole page.
+  &:focus-visible {
+    box-shadow: inset 0 1px 0 var(--sc-color-accent);
+  }
+}
+
+// The measure and the font of the text.
+.sc-review-proposal__page,
+.sc-review-proposal__answers > div {
+  box-sizing: content-box;
+  max-inline-size: 58ch;
+  margin-inline: auto;
+  padding-inline: ds.ds-spacing(5);
+  font-family: var(--sc-font-family-writing);
+  font-size: var(--sc-font-size-writing);
+
+  @media (width <= 30rem) {
+    padding-inline: ds.ds-spacing(3);
+  }
+}
+
+.sc-review-proposal__page {
+  padding-block: ds.ds-spacing(4) ds.ds-spacing(6);
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.ds-spacing(1) ds.ds-spacing(4);
+    align-items: baseline;
+    justify-content: space-between;
+    margin-block-end: ds.ds-spacing(3);
+    color: var(--sc-color-ink-muted);
+    font-family: var(--ds-font-family-default);
+    font-size: ds.ds-token(font-size, 200);
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--sc-color-ink);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 600;
+  }
+}
+
+.sc-review-proposal__legend {
+  margin: 0;
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.sc-review-proposal__notes {
+  margin-block-end: ds.ds-spacing(4);
+  padding: ds.ds-spacing(2) ds.ds-spacing(3);
+  border-inline-start: 3px solid var(--sc-color-warning);
+  background: var(--sc-color-surface-alt);
+  font-family: var(--ds-font-family-default);
+  font-size: ds.ds-token(font-size, 200);
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-block-start: ds.ds-spacing(2);
+  }
+}
+
+.sc-review-proposal__text {
+  line-height: 1.7;
+}
+
+.sc-review-proposal__line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  // Between two paragraphs, as much as in the text.
+  &.--blank {
+    line-height: 0.8;
+  }
+}
+
+// A bar in the margin says where something changes.
+.sc-review-proposal__change {
+  margin-inline-start: calc(-1 * #{ds.ds-spacing(3)});
+  padding-inline-start: calc(#{ds.ds-spacing(3)} - 2px);
+  border-inline-start: 2px solid var(--sc-color-accent);
+}
+
+.sc-review-proposal__folded {
+  margin-block: ds.ds-spacing(3);
+  color: var(--sc-color-ink-muted);
+  font-family: var(--ds-font-family-default);
+  font-size: ds.ds-token(font-size, 100);
+  text-align: center;
+}
+
+.sc-review-proposal__answers {
+  flex: none;
+  border-block-start: 1px solid var(--sc-color-line);
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.ds-spacing(2) ds.ds-spacing(4);
+    align-items: center;
+    padding-block: ds.ds-spacing(2);
+  }
+
+  .sc-document__choice {
+    font-family: var(--ds-font-family-default);
+    font-size: ds.ds-token(font-size, 200);
+  }
+
+  // The way back, apart from the answers.
+  [data-answer='back'] {
+    margin-inline-start: auto;
+  }
+}

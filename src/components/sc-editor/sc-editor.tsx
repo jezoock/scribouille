@@ -3,11 +3,14 @@ import type { Backend } from '../../backend/backend';
 import type { Entry, EntryPath, Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
+import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
+import { IconButton } from '../icon-button';
 import { isMac } from '../sc-app/shortcuts';
+import type { ReviewState } from '../sc-review/sc-review';
 import { OpenDocument } from './open-document';
 import { split } from './protection';
-import { ariaClose, closeLabel, tabCommandOf } from './shortcuts';
+import { ariaClose, ariaReview, closeLabel, editorCommandOf, reviewLabel } from './shortcuts';
 import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
 
 interface Tab {
@@ -40,6 +43,8 @@ export class ScEditor {
   /** The tab that will be in front, once its document is read. */
   private wanted?: Tab;
   private current?: EntryPath;
+  private review?: HTMLScReviewElement;
+  private reviewButton?: HTMLElement;
   private restoring?: Promise<void>;
   private stopWatching?: () => void;
   private isGone = false;
@@ -60,6 +65,8 @@ export class ScEditor {
   @State() ready = false;
   @State() words?: number;
   @State() announcement = '';
+  /** What the review of a text by an LLM shows. */
+  @State() reviewing: ReviewState = { choosing: false };
 
   /** The document that is shown changed: null when none is. */
   @Event() scCurrentDocument!: EventEmitter<EntryPath | null>;
@@ -141,13 +148,17 @@ export class ScEditor {
     // The page of a document that was just read is not there yet.
     await this.rendered();
     const page = this.front && this.pageOf(this.front);
-    if (page) {
+    if (page && this.reviewing.covered === this.front!.document) {
+      await this.review?.focusProposal?.();
+    } else if (page) {
       await page.componentOnReady?.();
       await page.focusText?.();
     } else {
       this.host.querySelector<HTMLElement>('.sc-editor__empty')?.focus();
     }
   }
+
+  private readonly focusTextNow = () => this.focusText();
 
   @Listen('blur', { target: 'window' })
   onBlur() {
@@ -156,12 +167,13 @@ export class ScEditor {
 
   @Listen('keydown', { target: 'window' })
   onKeyDown(event: KeyboardEvent) {
-    const command = tabCommandOf(event, this.mac);
+    const command = editorCommandOf(event, this.mac);
     if (!command) return;
     // Always, even without a tab: the web view would close the window or save the page.
     event.preventDefault();
     if (event.repeat || !this.front) return;
-    if (command === 'save') void this.front.document.save();
+    if (command === 'review') void this.review?.toggle();
+    else if (command === 'save') void this.front.document.save();
     else if (command === 'close') void this.close(this.front);
     else {
       const { length } = this.tabs;
@@ -179,6 +191,16 @@ export class ScEditor {
   private pageOf(tab: Tab) {
     return this.host.querySelector<HTMLScDocumentElement>(`#sc-document-${tab.id}`);
   }
+
+  private readonly pageOfDocument = (document: OpenDocument) => {
+    const tab = this.tabs.find(other => other.document === document);
+    return tab ? this.pageOf(tab) : null;
+  };
+
+  private readonly showDocument = async (document: OpenDocument) => {
+    const tab = this.tabs.find(other => other.document === document);
+    if (tab) await this.show(tab);
+  };
 
   private add(path: EntryPath, index = this.tabs.length): Tab {
     const tab: Tab = { id: ++lastId, document: new OpenDocument(this.backend.documents, this.project.id, path), isOpen: false };
@@ -269,12 +291,7 @@ export class ScEditor {
 
   private countWords() {
     const { document } = this.front ?? {};
-    // A word has a letter or a digit: neither a dash nor a mark of the syntax is one.
-    this.words =
-      document &&
-      split(document.text, document.type)
-        .body.split(/\s+/)
-        .filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+    this.words = document && countWords(split(document.text, document.type).body);
   }
 
   /** The user keeps both versions: the page goes on with its copy, and the other version has a tab before it. */
@@ -363,6 +380,26 @@ export class ScEditor {
             {tabs.map((tab, index) => this.renderTab(tab, names[index]))}
           </div>
           {this.words !== undefined && <span class="sc-editor__words">{texts.wordCount(this.words)}</span>}
+          <span class="sc-editor__review" ref={element => (this.reviewButton = element)}>
+            <IconButton
+              icon="review"
+              label={texts.review.open}
+              tooltip={`${texts.review.open} (${reviewLabel(this.mac)})`}
+              position="bottom-right"
+              disabled={!front}
+              aria-haspopup="dialog"
+              aria-expanded={String(this.reviewing.choosing)}
+              aria-keyshortcuts={ariaReview(this.mac)}
+              // The keyboard and the selection stay in the text.
+              onMouseDown={(event: MouseEvent) => event.preventDefault()}
+              aria-controls={this.reviewing.choosing ? 'sc-review-actions' : undefined}
+              onClick={() => {
+                // What it opens is at the place of its tooltip, which would also take the first Escape.
+                this.reviewButton?.querySelector('ds-tooltip')?.dispatchEvent(new CustomEvent('request_tooltipHide_event'));
+                void this.review?.toggle();
+              }}
+            />
+          </span>
         </div>
         <div key="elsewhere" role="status" class="sc-editor__elsewhere">
           {elsewhere && (
@@ -384,12 +421,26 @@ export class ScEditor {
               aria-labelledby={`sc-tab-${tab.id}`}
               document={tab.document}
               front={tab === front}
+              covered={tab.document === this.reviewing.covered}
               onScDocumentChange={() => this.changed()}
               onScDocumentClose={() => this.forget(tab)}
               onScDocumentCopy={(event: CustomEvent<EntryPath>) => this.copied(tab, event.detail)}
               onScDocumentRecreate={() => this.scEntryCreated.emit({ path: tab.document.path })}
             ></sc-document>
           ))}
+        <sc-review
+          key="review"
+          ref={element => (this.review = element)}
+          backend={this.backend}
+          document={front?.document}
+          documents={tabs.map(({ document }) => document)}
+          pageOf={this.pageOfDocument}
+          showDocument={this.showDocument}
+          focusText={this.focusTextNow}
+          mac={this.mac}
+          anchor={this.reviewButton}
+          onScReviewState={(event: CustomEvent<ReviewState>) => (this.reviewing = event.detail)}
+        ></sc-review>
         {this.ready && !tabs.length && (
           <div key="empty" class="sc-editor__empty" tabindex="-1">
             <p class="sc-editor__nothing">{texts.noDocument}</p>

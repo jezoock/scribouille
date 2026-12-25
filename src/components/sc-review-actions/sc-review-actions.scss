@@ -1,0 +1,140 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+// Under its button, at the edge of the zone: the text stays in sight beside it.
+.sc-review-actions__panel {
+  position: absolute;
+  inset-block-start: 2.75rem;
+  inset-inline-end: ds.ds-spacing(3);
+  z-index: 4;
+  box-sizing: border-box;
+  inline-size: min(22rem, 100% - 2 * #{ds.ds-spacing(3)});
+  max-block-size: calc(100% - 3.5rem);
+  overflow-y: auto;
+  padding: ds.ds-spacing(4);
+  border: 1px solid var(--sc-color-line);
+  border-radius: ds.ds-radius(md);
+  background: var(--sc-color-surface);
+  box-shadow: 0 0.25rem 1rem var(--sc-color-shadow);
+  color: var(--sc-color-ink);
+  font-size: ds.ds-token(font-size, 200);
+  outline: none;
+
+  h2 {
+    margin: 0 0 ds.ds-spacing(3);
+    font-size: ds.ds-token(font-size, 300);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  em {
+    color: var(--sc-color-ink-muted);
+    font-style: normal;
+    font-weight: normal;
+  }
+}
+
+.sc-review-actions__list,
+.sc-review-actions__programs {
+  display: grid;
+  gap: ds.ds-spacing(1);
+
+  // The names line up with the title.
+  margin: 0 calc(-1 * #{ds.ds-spacing(2)});
+  padding: 0;
+  list-style: none;
+}
+
+.sc-review-actions__action {
+  display: grid;
+  gap: 0.125rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: ds.ds-spacing(2);
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  span {
+    color: var(--sc-color-ink-muted);
+    font-size: ds.ds-token(font-size, 100);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--sc-color-surface-sunken);
+  }
+
+  // A program to choose, among those that are not there.
+  &[data-program] {
+    border: 1px solid var(--sc-color-line);
+  }
+
+  &.--missing {
+    border-color: transparent;
+    background: transparent;
+    color: var(--sc-color-ink-muted);
+    cursor: default;
+
+    strong {
+      font-weight: normal;
+    }
+  }
+}
+
+.sc-review-actions__modify {
+  display: grid;
+  gap: ds.ds-spacing(2);
+  justify-items: end;
+  margin-block: ds.ds-spacing(3);
+  padding-block: ds.ds-spacing(3);
+  border-block: 1px solid var(--sc-color-line);
+
+  label,
+  .sc-review-actions__missing {
+    justify-self: start;
+  }
+
+  label {
+    font-weight: 600;
+  }
+
+  textarea {
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: ds.ds-spacing(2);
+    border: 1px solid var(--sc-color-ink-muted);
+    border-radius: ds.ds-radius(sm);
+    background: var(--sc-color-surface);
+    color: var(--sc-color-ink);
+    font: inherit;
+    resize: vertical;
+
+    &::placeholder {
+      color: var(--sc-color-ink-muted);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--sc-color-error);
+    }
+  }
+}
+
+.sc-review-actions__missing {
+  color: var(--sc-color-error);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.sc-review-actions__panel .sc-review-actions__note {
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.sc-review-actions__note + .sc-review-actions__programs {
+  margin-block-start: ds.ds-spacing(3);
+}

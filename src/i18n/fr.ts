@@ -1,5 +1,5 @@
 import type { ErrorTexts } from '../backend/errors';
-import type { GitLimit, ProviderId } from '../backend/generated';
+import type { Action, GitLimit, ProviderId } from '../backend/generated';
 
 const providers: Record<ProviderId, string> = {
   claude: 'Claude',
@@ -8,6 +8,11 @@ const providers: Record<ProviderId, string> = {
   ollama: 'Ollama',
   custom: 'La commande personnalisée',
 };
+
+/** What a request does, as a name: the start of what is said of it. */
+const reviewActions: Record<Action['kind'], string> = { clean: 'Nettoyage', improve: 'Amélioration', modify: 'Modification' };
+
+const passages = (count: number) => `${count.toLocaleString('fr-FR')}\u00a0${count > 1 ? 'passages' : 'passage'}`;
 
 const gitLimits: Record<GitLimit, string> = {
   insideRepository: 'Ce dossier fait partie d’un dépôt plus grand. Ouvrez plutôt le dossier de ce dépôt, ou déplacez le projet.',
@@ -245,6 +250,93 @@ export const fr = {
 
   /** By code: read them with `errorText` (src/backend/errors.ts). */
   errors,
+
+  /** The text cleaned, improved or modified by an LLM: its proposal is read, then accepted or refused. */
+  review: {
+    region: 'Relecture',
+    open: 'Nettoyer, améliorer ou modifier le texte',
+
+    selection: (words: string) => `La sélection\u00a0: ${words}`,
+    document: (words: string) => `Tout le document\u00a0: ${words}`,
+    empty: 'Ce document est vide\u00a0: il n’y a encore rien à relire.',
+    readonly: 'Ce document est en lecture seule dans cette vue\u00a0: rien ne peut y être remplacé.',
+    clean: 'Nettoyer',
+    cleanHint: 'Corriger l’orthographe, la ponctuation et la typographie, sans toucher au style.',
+    improve: 'Améliorer',
+    improveHint: 'Rendre le texte plus clair et plus fluide, sans changer ce qu’il dit.',
+    modify: 'Modifier',
+    instruction: 'Ou dites ce qu’il faut changer',
+    instructionHint: 'Par exemple\u00a0: passe ce passage au présent.',
+    instructionMissing: 'Dites d’abord ce qu’il faut changer.',
+    nothingYet: 'Vous verrez les changements avant de les accepter.',
+
+    programTitle: 'Quel programme relit vos textes\u00a0?',
+    programIntro: 'Scribouille confie le texte à un programme installé sur cet ordinateur. Vous pourrez en changer ici.',
+    programGone: (name: string) => `${name} n’est plus disponible sur cet ordinateur.`,
+    noProgram: 'Aucun de ces programmes n’est installé sur cet ordinateur. Installez-en un et connectez-le à votre compte, puis revenez ici.',
+    looking: 'Recherche des programmes…',
+    programs: providers,
+    /** Where the text goes. */
+    destinations: {
+      claude: 'Le texte est envoyé à Anthropic.',
+      codex: 'Le texte est envoyé à OpenAI.',
+      gemini: 'Le texte est envoyé à Google. Gemini en garde aussi une copie 30\u00a0jours sur cet ordinateur (~/.gemini/tmp).',
+      ollama: 'Le texte reste sur cet ordinateur.',
+      custom: 'Le texte va là où votre commande l’envoie.',
+    } satisfies Record<ProviderId, string>,
+    notInstalled: 'non installé',
+    currentProgram: 'choisi',
+    with: (id: ProviderId) => (id === 'custom' ? 'Avec la commande personnalisée.' : `Avec ${providers[id]}.`),
+    changeProgram: 'Changer de programme',
+    programNotSaved: 'Le choix du programme n’a pas pu être enregistré.',
+
+    /** `name`: the document, when it is not the one that is read. */
+    title: (kind: Action['kind'], isPart: boolean, name?: string) =>
+      `${reviewActions[kind]} ${name ? `${isPart ? 'd’un passage ' : ''}de «\u00a0${name}\u00a0»` : isPart ? 'de la sélection' : 'du document'}`,
+    by: (id: ProviderId) => (id === 'custom' ? 'par la commande personnalisée' : `par ${providers[id]}`),
+    started: (title: string) => `${title} en cours. Vous pouvez continuer à écrire.`,
+    waiting: 'en attente de la réponse',
+    waitingFor: (seconds: number) => `en attente de la réponse depuis ${seconds < 60 ? `${seconds}\u00a0s` : `${Math.floor(seconds / 60)}\u00a0min`}`,
+    /** Codex. */
+    waitingWhole: 'la réponse viendra en une fois',
+    received: (words: string) => `${words} reçus`,
+    stop: 'Arrêter',
+    stopped: 'La demande est arrêtée. Le texte n’a pas changé.',
+    stopFailed: 'Le programme n’a peut-être pas pu être arrêté.',
+    ready: (title: string, count: number) => `${title}\u00a0: ${passages(count)} à relire.`,
+    same: (title: string) => `${title}\u00a0: rien à changer.`,
+    failed: (title: string, message: string) => `${title}\u00a0: ${message}`,
+    see: 'Voir les différences',
+    again: 'Recommencer',
+
+    differences: 'Différences',
+    legend: { removed: 'retiré', added: 'ajouté' },
+    /** Read before a passage. */
+    removed: 'Retiré\u00a0:',
+    added: 'Ajouté\u00a0:',
+    /** Read after it, when the text goes on. */
+    end: 'Fin.',
+    sameLines: (count: number) => `… ${passages(count)} sans changement …`,
+    shortened: (before: string, after: string) =>
+      `La proposition est bien plus courte que le texte\u00a0: ${after} au lieu de ${before}. La réponse a peut-être été coupée. Vérifiez la fin.`,
+    lost: (line: string) =>
+      `La mise en forme de ce document ne peut pas garder toute la proposition telle quelle, à partir de «\u00a0${line}\u00a0». Vous voyez le texte tel qu’il sera écrit.`,
+    kept: (count: number) =>
+      count > 1
+        ? `Vous avez changé ${passages(count)} pendant la relecture\u00a0: votre version y reste.`
+        : 'Vous avez changé un passage pendant la relecture\u00a0: votre version y reste.',
+    updated: 'Le texte vient de changer. Les différences sont à jour\u00a0: relisez-les avant d’accepter.',
+    stale: 'Le passage n’est plus tel qu’il a été relu\u00a0: il a changé, ou il est affiché dans l’autre vue. Rien n’a été remplacé.',
+    noLongerWritable: 'Ce document est maintenant en lecture seule dans cette vue. Rien n’a été remplacé.',
+    nothingLeft: 'Il ne reste rien à changer dans le texte.',
+    accept: 'Accepter',
+    refuse: 'Refuser',
+    back: 'Revenir au texte',
+    copy: 'Copier la proposition',
+    copied: 'La proposition est copiée.',
+    accepted: (shortcut: string) => `Le texte est remplacé. Pour revenir en arrière\u00a0: ${shortcut}.`,
+    refused: 'La proposition est refusée. Le texte n’a pas changé.',
+  },
 
   /** The synchronisation with GitHub. */
   github: {

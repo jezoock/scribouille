@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { tabCommandOf } from './shortcuts';
+import { editorCommandOf } from './shortcuts';
 import { copyPaths, loadTabs, saveTabs, tabNames } from './tabs';
 
 describe('the names of the tabs', () => {
@@ -80,22 +80,32 @@ describe('the shortcuts of the tabs', () => {
   const press = (key: string, ...modifiers: ('ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey')[]) =>
     ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...Object.fromEntries(modifiers.map(name => [name, true])) }) as unknown as KeyboardEvent;
 
+  it('have the one of the review, with Shift', () => {
+    expect([editorCommandOf(press('K', 'ctrlKey', 'shiftKey'), false), editorCommandOf(press('k', 'metaKey', 'shiftKey'), true)]).toEqual(['review', 'review']);
+    // The link of `<km-editor>`.
+    expect([editorCommandOf(press('k', 'ctrlKey'), false), editorCommandOf(press('K', 'altKey', 'shiftKey'), false)]).toEqual([undefined, undefined]);
+  });
+
   it('are Ctrl, or Command on a Mac, with a letter', () => {
-    expect([tabCommandOf(press('w', 'ctrlKey'), false), tabCommandOf(press('W', 'metaKey'), true)]).toEqual(['close', 'close']);
-    expect([tabCommandOf(press('s', 'ctrlKey'), false), tabCommandOf(press('s', 'metaKey'), true)]).toEqual(['save', 'save']);
-    expect([tabCommandOf(press('w', 'ctrlKey'), true), tabCommandOf(press('w', 'metaKey'), false), tabCommandOf(press('w'), false)]).toEqual([undefined, undefined, undefined]);
+    expect([editorCommandOf(press('w', 'ctrlKey'), false), editorCommandOf(press('W', 'metaKey'), true)]).toEqual(['close', 'close']);
+    expect([editorCommandOf(press('s', 'ctrlKey'), false), editorCommandOf(press('s', 'metaKey'), true)]).toEqual(['save', 'save']);
+    expect([editorCommandOf(press('w', 'ctrlKey'), true), editorCommandOf(press('w', 'metaKey'), false), editorCommandOf(press('w'), false)]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
     // Those of the window have Shift, and AltGr is Ctrl+Alt on Windows.
-    expect([tabCommandOf(press('W', 'ctrlKey', 'shiftKey'), false), tabCommandOf(press('w', 'ctrlKey', 'altKey'), false)]).toEqual([undefined, undefined]);
+    expect([editorCommandOf(press('W', 'ctrlKey', 'shiftKey'), false), editorCommandOf(press('w', 'ctrlKey', 'altKey'), false)]).toEqual([undefined, undefined]);
   });
 
   it('are Ctrl with Tab or a page key, on every system', () => {
     for (const mac of [true, false]) {
-      expect(tabCommandOf(press('Tab', 'ctrlKey'), mac)).toBe('next');
-      expect(tabCommandOf(press('Tab', 'ctrlKey', 'shiftKey'), mac)).toBe('previous');
-      expect(tabCommandOf({ ...press('Unidentified', 'ctrlKey', 'shiftKey'), code: 'Tab' }, mac)).toBe('previous');
-      expect(tabCommandOf(press('PageDown', 'ctrlKey'), mac)).toBe('next');
-      expect(tabCommandOf(press('PageUp', 'ctrlKey'), mac)).toBe('previous');
-      expect(tabCommandOf(press('Tab'), mac)).toBeUndefined();
+      expect(editorCommandOf(press('Tab', 'ctrlKey'), mac)).toBe('next');
+      expect(editorCommandOf(press('Tab', 'ctrlKey', 'shiftKey'), mac)).toBe('previous');
+      expect(editorCommandOf({ ...press('Unidentified', 'ctrlKey', 'shiftKey'), code: 'Tab' }, mac)).toBe('previous');
+      expect(editorCommandOf(press('PageDown', 'ctrlKey'), mac)).toBe('next');
+      expect(editorCommandOf(press('PageUp', 'ctrlKey'), mac)).toBe('previous');
+      expect(editorCommandOf(press('Tab'), mac)).toBeUndefined();
     }
   });
 });

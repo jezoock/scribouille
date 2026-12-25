@@ -3,13 +3,14 @@
 // else. Two texts with the same lines then differ by the harmless rewrites only:
 //
 // Markdown
-// - the mark of a list (`*`, `+`, `-`; `1)` or `1.`), the spaces after it and the indentation it gives to what it holds;
+// - the mark of a list (`*`, `+`, `-`; `1)` or `1.`), the spaces after it and the indentation it gives to what it holds, tabs
+//   included;
 // - the numbers of a list, when all the items have the first one (`1. 1. 1.`);
 // - `[X]` for `[x]`, in a task;
 // - a heading underlined with `===` or `---`, the `#` that close a heading, the spaces around its text;
 // - `_emphasis_` for `*emphasis*`, and `__strong__`, between spaces or punctuation (`__*both*__` becomes `***both***`);
 // - a line break written with two spaces, instead of a backslash;
-// - `***` or `* * *` for `---`; a fence of `~~~`, or longer than it needs;
+// - `***` or `* * *` for `---`; a fence of `~~~`, or longer than it needs, and the spaces around its info string;
 // - `>text` for `> text`, and the lines of a quote or of a list item that go on without their mark;
 // - `<https://…>` for `[https://…](https://…)`;
 // - a backslash before a punctuation mark that means nothing: `\.`, `\(`…;

@@ -47,7 +47,10 @@ export type Protection = { kind: 'free' } | { kind: 'protected'; line: number; e
 // eslint-disable-next-line no-control-regex
 const unkept = /[\0-\x08\x0b-\x1f\x7f]/;
 
-type Rewrite = (type: DocumentType, text: string) => string;
+/** A text without the characters that no view of the editor keeps. */
+export const withoutUnkept = (text: string) => text.replace(/\r\n?/g, '\n').replace(new RegExp(unkept, 'g'), '');
+
+export type Rewrite = (type: DocumentType, text: string) => string;
 
 let rewriteOnce: Promise<Rewrite> | undefined;
 

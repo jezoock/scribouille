@@ -6,9 +6,22 @@ Trois fonctions sont prévues, pas plus : écrire dans des fichiers ordinaires, 
 
 ## État
 
-On peut ouvrir un dossier, écrire dans ses documents, les ranger, leur donner des tags, les synchroniser avec GitHub, et écouter de la musique. Le code qui lance les LLM est prêt, mais l'interface ne s'en sert pas encore.
+On peut ouvrir un dossier, écrire dans ses documents, les ranger, leur donner des tags, les synchroniser avec GitHub, écouter de la musique, et faire relire ses textes par un LLM.
 
 La musique est jouée par [mPlay3r](https://github.com/jezoock/mPlay3r), à partir des fichiers de l'ordinateur. Une ligne de la barre du haut suffit pour lire, mettre en pause ou changer de morceau sans quitter le texte. Le lecteur complet (liste de lecture, volume, égaliseur) est dans le panneau de droite, fermé au premier démarrage : `Ctrl+Maj+M`, ou `Maj+Cmd+M` sur un Mac. La musique continue quand le panneau est fermé, en mode concentration, et quand on change de projet. La liste est retrouvée au démarrage suivant. Le lecteur complet est en anglais, sans addons, et on y ajoute des fichiers avec ses boutons : les y déposer depuis un autre logiciel ne marche pas encore.
+
+### La relecture par un LLM
+
+`Ctrl+Maj+K` (`Maj+Cmd+K` sur un Mac), ou le bouton à droite des onglets, propose trois actions sur la sélection, ou sur tout le document s'il n'y en a pas : **nettoyer** (orthographe, ponctuation, typographie), **améliorer** (plus clair, plus fluide) et **modifier** selon une consigne. On continue à écrire pendant ce temps. La réponse est une proposition : ses différences avec le texte sont montrées, et rien ne change avant qu'on l'accepte. `Ctrl+Z` revient en arrière.
+
+Scribouille n'a pas de LLM : il se sert d'un programme déjà installé et connecté à votre compte. Il demande lequel la première fois, et ne lance rien tout seul. Le texte à relire (sans les métadonnées du début du document) va là où ce programme l'envoie :
+
+| Programme                                                            | Où va le texte                                                                           |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [Claude Code](https://code.claude.com/docs) (`claude`)               | Chez Anthropic                                                                           |
+| [Codex](https://github.com/openai/codex) (`codex`)                   | Chez OpenAI                                                                              |
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`) | Chez Google. Gemini en garde aussi une copie 30 jours sur l'ordinateur (`~/.gemini/tmp`) |
+| [Ollama](https://ollama.com) (`ollama`)                              | Nulle part : il reste sur l'ordinateur                                                   |
 
 L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https://stenciljs.com/), [dot-stash](https://github.com/jezoock/dot-stash), [k-meleon](https://github.com/jezoock/k-meleon) et [mPlay3r](https://github.com/jezoock/mPlay3r). Leur assemblage est décrit dans [docs/architecture.md](docs/architecture.md) (en anglais).
 

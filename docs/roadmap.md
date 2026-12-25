@@ -30,7 +30,7 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T01 | scribouille | Socle Tauri 2 + Stencil, tests, CI                                                                                  | –             | terminée |
 | T02 | scribouille | Contrats entre Rust et l'interface, avec des simulations pour développer en parallèle                               | T01           | terminée |
 | T03 | dot-stash   | `ds-tree` : clavier, renommage, déplacement, badges ; release 0.5.0                                                 | –             | terminée |
-| T04 | k-meleon    | Lire et remplacer la sélection dans la syntaxe du type, en une seule annulation ; après le type HTML                | –             |          |
+| T04 | k-meleon    | Lire et remplacer la sélection dans la syntaxe du type, en une seule annulation ; après le type HTML                | –             | terminée |
 | T05 | mPlay3r     | Mode intégré facultatif, code Rust utilisable depuis une autre app, paquet npm ; après l'audit en cours             | –             | terminée |
 | T08 | scribouille | Projets, fichiers et réglages enregistrés : écriture sûre, corbeille, surveillance du disque                        | T02           | terminée |
 | T09 | scribouille | Interface à trois zones, panneaux repliables, mode focus, clair et sombre                                           | T02           | terminée |
@@ -41,7 +41,7 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T14 | scribouille | Interface GitHub : lier un dépôt, synchroniser                                                                      | T13           | terminée |
 | T15 | scribouille | mPlay3r : une ligne dans la barre du haut, le lecteur entier dans le panneau de droite, avec le thème de l'app      | T05, T09      | terminée |
 | T16 | scribouille | Lancement des CLI LLM : flux, annulation, isolation                                                                 | T02           | terminée |
-| T17 | scribouille | Nettoyer, améliorer, modifier le texte, avec l'aperçu des différences                                               | T04, T11, T16 |          |
+| T17 | scribouille | Nettoyer, améliorer, modifier le texte, avec l'aperçu des différences                                               | T04, T11, T16 | terminée |
 | T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 |          |
 | T19 | scribouille | Tests de bout en bout, accessibilité, sécurité                                                                      | T18           |          |
 | T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19           |          |
