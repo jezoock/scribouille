@@ -4,12 +4,12 @@ What Scribouille is made of, and the choices that are not visible in the code. T
 
 ## Layers
 
-| Layer         | Where                         | Role                                                                                   |
-| ------------- | ----------------------------- | -------------------------------------------------------------------------------------- |
-| Desktop shell | `src-tauri/`                  | Tauri 2: the window, the security policy, the commands: disk, Git, CLIs                |
-| Interface     | `src/`                        | Stencil components, tag prefix `sc-`, in the light DOM                                 |
-| Theme         | `scss/`                       | The palette of the application, and one stylesheet for it and its libraries            |
-| Libraries     | `dot-stash`, `k-meleon` (npm) | Generic components (`ds-*`), the text editor (`km-*`). Nothing specific to Scribouille |
+| Layer         | Where                                    | Role                                                                                                              |
+| ------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Desktop shell | `src-tauri/`                             | Tauri 2: the window, the security policy, the commands: disk, Git, CLIs                                           |
+| Interface     | `src/`                                   | Stencil components, tag prefix `sc-`, in the light DOM                                                            |
+| Theme         | `scss/`                                  | The palette of the application, and one stylesheet for it and its libraries                                       |
+| Libraries     | `dot-stash`, `k-meleon`, `mplay3r` (npm) | Generic components (`ds-*`), the text editor (`km-*`), the music player (`mp-*`). Nothing specific to Scribouille |
 
 `npm run build` writes the page in `www/`, which Tauri embeds in the binary (`frontendDist`). The page works in a browser too (`npm start`), with a simulation in the place of the shell.
 
@@ -27,12 +27,16 @@ How the application writes a document without ever damaging it, follows the link
 
 ## Libraries
 
-Both libraries are Stencil **collections**: when a source file imports one of their modules, Stencil compiles their components with those of the application. `src/libraries.ts` has these imports, one per library. The import is erased from the build; it only declares the collection.
+The libraries are Stencil **collections**: when a source file imports one of their modules, Stencil compiles their components with those of the application. `src/libraries.ts` has these imports. The import is erased from the build; it only declares the collection.
 
 - **One Stencil runtime**: the one of the application. The prebuilt loaders of the libraries would each bring their own.
-- **One definition of each tag**: `ds-*` and `km-*` are in the list of components of the application, defined once, loaded when the page first uses them.
+- **One definition of each tag**: `ds-*`, `km-*` and `mp-*` are in the list of components of the application, defined once, loaded when the page first uses them.
 - **Everything is local**: each component and each text type of the editor is a chunk in `www/build/`. Nothing to copy, no computed address, no request outside the application.
 - **The text types of k-meleon are registered**: Stencil also runs the global script of the collection, which pre-registers `markdown` and `screenplay` as lazy loaders.
+
+`stencil.config.ts` puts the player in a chunk of its own (`bundles`). Without this, Stencil makes one chunk of every component the application uses, and the page would read the player, and the editor, before it shows anything.
+
+mPlay3r is two things of the same version, to update together: the npm package, and the crate `tauri-plugin-mplay3r` (a tag of its repository, in `src-tauri/Cargo.toml`). It is under the PolyForm Noncommercial license, whose text is copied in the build.
 
 The build has a chunk for every component of dot-stash, used or not: about 150 kB on disk, never loaded by the page.
 
@@ -44,7 +48,7 @@ To update a library, install the address of its new release. The lockfile must b
 
 - The mode is the one of the system, until the class `km-theme-light` or `km-theme-dark` on the root element forces one. These are the classes of k-meleon.
 - dot-stash has no dark mode. Its grays go from the page (`white`) to the text (`black`): the order is kept in the dark mode, where `--ds-color-gray-white` is dark.
-- `scss/index.scss` compiles the skins of both libraries with the engine configured once (`_tokens.scss`). Two skins of dot-stash compute a color in Sass, so it keeps the light mode: the veil of `ds-ajax` and the buttons of `ds-slider`. Set `--ds-ajax-overlay-background` or `--ds-slider-button-background` if the application uses them.
+- `scss/index.scss` compiles the skins of the libraries with the engine configured once (`_tokens.scss`). Two skins of dot-stash compute a color in Sass, so it keeps the light mode: the veil of `ds-ajax` and the buttons of `ds-slider`. Set `--ds-ajax-overlay-background` or `--ds-slider-button-background` if the application uses them.
 - `stencil.config.ts` has its own small Sass plugin instead of `@stencil/sass`, whose legacy API mixes up files of the same relative name in two themes.
 
 A component keeps its layout in its own stylesheet (`styleUrl`), with the tokens of the engine.
@@ -60,13 +64,13 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-welcome`   | Without an open project: open, create, recent projects | While no project is open                               |
 | `sc-documents` | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
 | `sc-editor`    | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
-| `sc-music`     | Right panel: the music. Placeholder, for T15           | As long as the application, also on the welcome screen |
+| `sc-music`     | Right panel: the whole player ([Music](#music))        | As long as the application, also on the welcome screen |
 | `sc-github`    | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
 | `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
 | `sc-theme`     | System, light or dark                                  | In the bar                                             |
 
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
-- **Panels**: their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
+- **Panels**: at the first start, the documents are open and the music is closed. Their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
 - **Focus mode**: only the text and the button that leaves it. Not kept between two starts.
 - **Shortcuts** (`sc-app/shortcuts.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music. Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types.
 - **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus.
@@ -92,6 +96,7 @@ The types of the details are in `src/zones.ts`.
 | `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel               |
 | `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`  |
 | the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                       |
+| `sc-music`     | `sc-app`   | event `scMusicFailed` (what the player says, or undefined once it plays) → the message        |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
 
@@ -103,8 +108,21 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **T12** is done: the tags. Read with the tree (without them when they cannot be read), they are badges of a `tag-<color>` type, drawn as marks of the roles `--sc-color-tag-<color>`, with their names on the row that has the keyboard. A menu of a node puts them; the button of the header, there once the project has a tag, filters (any of the tags, `filterEntries` in `sc-documents/tags.ts`) and sorts (kept in `sc-sort:<id>`). While a filter is on, what the user makes or changes stays shown, and the folders opened are not those kept. For the next tasks: a `MenuItem` can be a checkbox that leaves the menu open (`checkbox`) and have a colored `mark`; `Dialog` can do without an `action`.
 - **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it. For **T18**: no text of GitHub is written outside `fr.github` and the `git…` errors.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
-- **T15** fills in `sc-music`: mPlay3r, with the theme of the application (decision D8). It is created once, at the first start, and never removed: nothing in it depends on the project. Its panel is between 240 and 480 px wide, and can be hidden at any time.
+- **T15** is done: see [Music](#music).
 - For **T19**: on Linux, the web view does not see the key that a native window (a folder, a question) took when it opened. It then gives the next press of the same key as a repeat (`event.repeat`), which `ds-trigger` ignores on purpose: after a native window opened with Enter, the first Enter on a button may do nothing.
+
+### Music
+
+`<mplay3r-app>` is in `sc-music`, and `<mp-mini>` in the bar: one line (previous, play or pause, next, the name of the track) that controls the player by its id, `sc-player`, seen or not. The line goes with the bar in the focus mode, the player stays and goes on.
+
+- **It starts after the first display** (`displayed` in `sc-app`). The player is loaded once it has read its state and looked for its files. Stencil shows a component once its children are loaded: with the player among them, a slow disk would hold the whole window back. It is then never removed.
+- **The mouse on the line leaves the keyboard in the text**, as the other buttons of the bar do. The keys of the player (Space, Z, X, the arrows…) only work when the focus is in it.
+- **Colors**: `palette="inherit"` takes the tokens of dot-stash, so those of the palette, in both modes. There is no style of the player here, only the place of the line and of the panel.
+- **No addon**: `allowPlugins={false}` removes the Store and the plugins from its settings, and the content security policy would block them.
+- **Messages**: those of the player are toasts, which do not show while its panel is hidden. Then `sc-app` shows `mpError` in its own message, never in the place of one of the application, and removes it when the panel opens or when a track plays. The player has no event for its other messages (a file that is not found at the start, a dialog that fails): they are only seen in the panel.
+- **Its state** (`mplay3r/` in the configuration folder of the application) is written 200 ms after a change, and before the process exits. A change made in the last 200 ms before the window closes is lost.
+- **Files dropped on the window** do not reach the page: Tauri takes them. The player gets them in a browser only. The tree moves its documents with the pointer events, which neither sees.
+- **Language**: the line is in French (`fr.player`), the rest of the player is in English.
 
 ### Closing the window
 
@@ -114,13 +132,13 @@ On macOS, the application has its own menu. The one of Tauri has a "Quit" that e
 
 ## Content security policy
 
-The policy is in `src-tauri/tauri.conf.json`: everything comes from the application, no inline script, no remote origin. `connect-src` has the two origins of the IPC of Tauri (`ipc:`, and `http://ipc.localhost` on Windows).
+The policy is in `src-tauri/tauri.conf.json`: everything comes from the application, no inline script, no remote origin. `media-src` has the addresses that mPlay3r gives to the files of the user, all on this computer: `mplay3r:` on macOS, `http://mplay3r.localhost` on Windows, and `http://127.0.0.1:*` on Linux, where WebKitGTK only plays files that a server gives. `connect-src` has the two origins of the IPC of Tauri (`ipc:`, and `http://ipc.localhost` on Windows).
 
 Stencil adds the styles of the components as `<style>` elements, which `style-src 'self'` blocks. They are allowed by a nonce rather than by `'unsafe-inline'`: `src/index.html` has `<meta name="csp-nonce" content="__TAURI_STYLE_NONCE__">`, Tauri replaces this token with the nonce it adds to the policy when it serves the page, and Stencil sets the nonce on its styles. The token is internal to Tauri, so a Rust test (`src-tauri/src/lib.rs`) checks the result on the embedded page. A `style="…"` attribute in markup stays blocked; `element.style` is allowed.
 
 `tauri dev` serves the page from the Stencil server, without the policy: check a change that could break it with a build (`npm run desktop:build -- --no-bundle`).
 
-`src-tauri/capabilities/default.json` gives the page the commands of the contract, one by one, and listening to the events. The permissions of the commands are written by the build in `src-tauri/permissions/autogenerated/`, which is not committed.
+`src-tauri/capabilities/default.json` gives the page the commands of the contract, one by one, listening to the events, and `mplay3r:allow-player`. The permissions of the commands are written by the build in `src-tauri/permissions/autogenerated/`, which is not committed.
 
 ## Tests
 
