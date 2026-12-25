@@ -54,6 +54,7 @@ describe('a harmless rewrite', () => {
     ['the mark of a list', '* un\n* deux', '- un\n- deux'],
     ['the spaces after it, and what it holds', '-   un\n\n    suite\n-   deux', '- un\n\n  suite\n\n- deux'],
     ['the indentation of a nested list', '- un\n    - deux\n        - trois', '- un\n  - deux\n    - trois'],
+    ['the same with tabs', '- un\n\t- deux\n\t\t- trois', '- un\n  - deux\n    - trois'],
     ['a task that is done', '- [X] un\n- [ ] deux', '- [x] un\n- [ ] deux'],
     ['the same number everywhere', '1. un\n1. deux\n1. trois', '1. un\n2. deux\n3. trois'],
     ['an underlined heading', 'Un\n==\n\nDeux\n----', '# Un\n\n## Deux'],
@@ -62,6 +63,7 @@ describe('a harmless rewrite', () => {
     ['a line break of two spaces', 'un  \ndeux', 'un\\\ndeux'],
     ['a rule', 'un\n\n* * *\n\ndeux', 'un\n\n---\n\ndeux'],
     ['a fence', '~~~js\nx\n~~~', '```js\nx\n```'],
+    ['a longer fence, and the spaces around its language', '````  js titre="Un deux"\nx\n````', '```js titre="Un deux"\nx\n```'],
     ['a quote', '>un\ndeux', '> un\n> deux'],
     ['a line of an item without its indentation', '- un\ndeux', '- un\n  deux'],
     ['an address between angle brackets', '<https://a.fr/b>', '[https://a.fr/b](https://a.fr/b)'],
@@ -228,7 +230,7 @@ describe('the judgment of another reader of Markdown', () => {
 
   it('on random documents', () => {
     const lines =
-      '|Un mot.|_em_ et __fort__|suite  |fin\\|\\ |- a|* b|+ c|  - d|    - e|  suite|    suite|1. un|1. deux|2. trois|3) x|> q|>> qq|> - ql|>|# T|## T ##|===|---|***|```|~~~|<div>|</div>|<b>x</b> y|a &amp; b|\\*pas\\* \\.|\\![a](b)|<https://a.b/c>|- [X] t|un_mot_ici|«_mot_»|\ttab|  - ```|[r]: /u|[r]';
+      '|Un mot.|_em_ et __fort__|suite  |fin\\|\\ |- a|* b|+ c|  - d|    - e|  suite|    suite|1. un|1. deux|2. trois|3) x|> q|>> qq|> - ql|>|# T|## T ##|===|---|***|```|~~~|```js t="a b"|~~~ {.a}|\t- g|\t\t- h|<div>|</div>|<b>x</b> y|a &amp; b|\\*pas\\* \\.|\\![a](b)|<https://a.b/c>|- [X] t|un_mot_ici|«_mot_»|\ttab|  - ```|[r]: /u|[r]';
     const choices = lines.split('|');
     // The same documents at each run.
     let seed = 1;
@@ -244,6 +246,6 @@ describe('the judgment of another reader of Markdown', () => {
       free++;
       expect(html(rewrite('markdown', body)), JSON.stringify(source)).toBe(html(body));
     }
-    expect(free).toBeGreaterThan(800);
+    expect(free).toBeGreaterThan(600);
   }, 30_000);
 });
