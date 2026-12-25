@@ -50,7 +50,7 @@ const highlight = (range?: Range) => {
 /**
  * The text cleaned, improved or modified by an LLM: the choice of the action (`sc-review-actions`), the line that says what runs or
  * waits, and the proposal in the place of the text (`sc-review-proposal`). There is one request at a time: it belongs to its document,
- * goes on while another one is in front, and ends with its tab or its project. See docs/review.md.
+ * goes on while another one is in front, and ends with its tab or its project. See docs/proposals.md.
  */
 @Component({
   tag: 'sc-review',

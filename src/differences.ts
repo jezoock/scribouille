@@ -21,7 +21,7 @@ export interface Piece {
  */
 export type Block = { changed: false; lines: string[] } | { changed: true; before: Line[]; after: Line[]; together: Piece[] };
 
-/** Past this many insertions and removals, the two are told as one change: the work grows with their square. */
+/** Past this many insertions and removals, the two are only compared place by place: the work grows with their square. */
 const mostChanges = 2000;
 
 /** Which elements of each list the other one does not have, along a longest common subsequence (Myers, 1986). */
@@ -64,8 +64,10 @@ const compare = (before: string[], after: string[]) => {
   }
 
   if (changes < 0) {
-    removed.fill(true, start, endBefore);
-    added.fill(true, start, endAfter);
+    // As many on each side: a long text where nearly every paragraph changed, each one in its place.
+    const isInPlace = a.length === b.length;
+    a.forEach((value, index) => (removed[start + index] = !isInPlace || value !== b[index]));
+    b.forEach((value, index) => (added[start + index] = !isInPlace || value !== a[index]));
     return { removed, added };
   }
 

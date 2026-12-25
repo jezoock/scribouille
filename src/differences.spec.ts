@@ -98,6 +98,13 @@ describe('differences', () => {
     const blocks = differences(long('a'), long('b'));
     expect(rebuilt(blocks)).toEqual([long('a'), long('b')]);
   });
+
+  it('keeps each paragraph in its place in a long text where they all changed', () => {
+    const long = (mark: string) => Array.from({ length: 1500 }, (_, index) => `Le train ${index} part de l${mark}ouest.`).join('\n\n');
+    const blocks = differences(long("'"), long('’'));
+    expect(blocks.filter(({ changed }) => changed)).toHaveLength(1500);
+    expect(rebuilt(blocks)).toEqual([long("'"), long('’')]);
+  });
 });
 
 describe('fold', () => {

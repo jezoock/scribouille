@@ -76,7 +76,7 @@
   }
 
   &.--missing {
-    border-style: dashed;
+    border-color: transparent;
     background: transparent;
     color: var(--sc-color-ink-muted);
     cursor: default;

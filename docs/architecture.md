@@ -15,7 +15,7 @@ What Scribouille is made of, and the choices that are not visible in the code. T
 
 ## Contract between the shell and the interface
 
-The rules, the security and what each task fills in are in [contracts.md](contracts.md), how the LLM programs are run in [llm.md](llm.md), and how a project is synchronised in [git.md](git.md). The choices behind them:
+The rules, the security and what each task fills in are in [contracts.md](contracts.md), how the LLM programs are run in [llm.md](llm.md), what becomes of their answers in [proposals.md](proposals.md), and how a project is synchronised in [git.md](git.md). The choices behind them:
 
 - **Rust is the source of truth**: `src-tauri/src/commands.rs` has the list of commands with their types. A macro makes from it the commands, their permissions, and the types in TypeScript. The domains are plain functions that know nothing of the IPC.
 - **The types are generated with ts-rs**, a development dependency only. tauri-specta would also generate the client, but its version for Tauri 2 is still a release candidate. The arguments of the commands and samples of every result are compared across both languages by the tests, since a generated type can be wrong about what serde writes.
@@ -64,6 +64,7 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-welcome`   | Without an open project: open, create, recent projects | While no project is open                               |
 | `sc-documents` | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
 | `sc-editor`    | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
+| `sc-review`    | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                                       |
 | `sc-music`     | Right panel: the whole player ([Music](#music))        | As long as the application, also on the welcome screen |
 | `sc-github`    | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
 | `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
@@ -72,7 +73,7 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
 - **Panels**: at the first start, the documents are open and the music is closed. Their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
 - **Focus mode**: only the text and the button that leaves it. Not kept between two starts.
-- **Shortcuts** (`sc-app/shortcuts.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music. Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types.
+- **Shortcuts** (`sc-app/shortcuts.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types.
 - **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus.
 
 ### Between the zones
@@ -109,6 +110,7 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it. For **T18**: no text of GitHub is written outside `fr.github` and the `git…` errors.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
 - **T15** is done: see [Music](#music).
+- **T17** is done: see [proposals.md](proposals.md). `sc-app` and the other zones know nothing of it. For **T18**: the program is `preferences.provider`, which the panel reads at each opening and writes when the user chooses: a change in the settings needs no event. The panel shows the custom command once it is set, and only the settings can set it; the names of the programs and the sentences on where the text goes are `fr.review.programs` and `fr.review.destinations`. For **T19**: `controls.scriptNextRun` of the simulation scripts a run (`answer`, `until`, `error`, `endless`); in the compiled application, a script named `claude` in `~/.local/bin` that writes the lines of `src-tauri/src/llm/samples/claude.jsonl` is enough. After a click in the text, the editor puts its selection back for some 20 ms: a test that types at once after a change of focus has to wait for a state first.
 - For **T19**: on Linux, the web view does not see the key that a native window (a folder, a question) took when it opened. It then gives the next press of the same key as a repeat (`event.repeat`), which `ds-trigger` ignores on purpose: after a native window opened with Enter, the first Enter on a button may do nothing.
 
 ### Music

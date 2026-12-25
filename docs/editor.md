@@ -33,6 +33,6 @@ Until the first edit, `<km-editor>` gives back the text it was given. Then it wr
 
 The list only grows with a test, and with the proof that the document means the same: `protection.spec.ts` compares the HTML that `commonmark`, another parser, gives for the examples of CommonMark and for random documents. When in doubt, protect.
 
-## For what comes next
+## The text, for the rest of the application
 
-The document in front is `front` in `sc-editor`: `front.document` has its `path`, `type` and `text` (all of it, front matter included). Its `<km-editor>` is in the `sc-document` that is not hidden, and has the body only. To replace this body in one undo step: `setValue(text, { addToHistory: true, emit: true })`; the change is then saved like any other. A protected document is in the source view, where this works too.
+`sc-document` is the only one that touches `<km-editor>`: `readContent` gives its text and its selection, `replaceContent` puts another one in their place in one undo step, saved like any other change, and only if the text is still the one that was read. See [proposals.md](proposals.md).

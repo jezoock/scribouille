@@ -1,4 +1,4 @@
-// What an LLM gets of a document, and what its answer becomes: see docs/review.md. No state, no page.
+// What an LLM gets of a document, and what its answer becomes: see docs/proposals.md. No state, no page.
 import type { SelectedValue } from 'k-meleon';
 import type { Action, DocumentType } from '../../backend/generated';
 import { differences, type Block, type Piece } from '../../differences';
