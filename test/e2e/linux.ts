@@ -21,12 +21,6 @@ const keyNames: Record<string, string> = {
   ',': 'comma',
 };
 
-/**
- * The keys of a French keyboard for the letters with an accent, by their place. By their name, or with `type`, xdotool changes the
- * keyboard for each of them, and the application may read the key after the keyboard is changed back: the letter is lost.
- */
-const accentKeys: Record<string, string> = { é: '11', è: '16', ç: '18', à: '19', ù: '48' };
-
 /** Asks a window to close, as a window manager does: there is none here, and xdotool only destroys. */
 const closeScript = `
 import ctypes as c, sys
@@ -117,12 +111,7 @@ class XWindow implements NativeWindow {
   }
 
   async type(text: string) {
-    const names = [...text].map(letter => {
-      const code = letter.codePointAt(0)!;
-      if (code > 127 && !accentKeys[letter]) throw new Error(`The keyboard of the tests has no “${letter}”`);
-      return accentKeys[letter] ?? `U${code.toString(16).padStart(4, '0')}`;
-    });
-    await this.xdotool('key', '--delay', '10', ...names);
+    await this.xdotool('type', '--delay', '10', '--', text);
   }
 
   async click(x: number, y: number) {
@@ -190,8 +179,9 @@ export const linux: System = {
 
   async prepare(computer) {
     await mkdir(join(computer.home, '.runtime'), { recursive: true, mode: 0o700 });
-    // The server chooses a display that is free, and writes its number once it is ready.
-    const server = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
+    // The server chooses a display that is free, and writes its number once it is ready. : it keeps the keyboard below when
+    // nothing uses it for a moment.
+    const server = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1280x800x24', '-nolisten', 'tcp', '-noreset'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
     const number = await new Promise<string>((resolve, reject) => {
       let text = '';
       server.on('error', reject);
@@ -202,7 +192,7 @@ export const linux: System = {
       });
     });
     computer.display = `:${number}`;
-    // A keyboard that has the letters of the texts.
+    // A keyboard that has the letters of the texts. For the others, xdotool changes it for a moment, and some are lost.
     await run('setxkbmap', ['fr'], { env: { PATH: '/usr/bin:/bin', DISPLAY: computer.display } });
     return async () => {
       const ended = new Promise(resolve => server.once('exit', resolve));
