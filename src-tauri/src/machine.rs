@@ -7,9 +7,10 @@
 
 use std::env;
 use std::ffi::OsString;
+use std::fs;
 use std::path::{Path, PathBuf};
 #[cfg(not(windows))]
-use std::{cmp::Reverse, ffi::OsStr, fs};
+use std::{cmp::Reverse, ffi::OsStr};
 
 /// The folders of the programs, in order, and the environment of the application.
 pub struct Machine {
@@ -49,6 +50,19 @@ impl Machine {
         })
     }
 
+    /// The path to keep for a program that the user chose. The panel of macOS gives the target of a link: for Homebrew, a path with
+    /// the version, that the next update removes. The link of the same name to the same file outlives it.
+    pub fn lasting_path(&self, program: PathBuf) -> PathBuf {
+        let link = || {
+            let (name, file) = (program.file_name()?, fs::canonicalize(&program).ok()?);
+            let mut links = self.folders.iter().map(|folder| folder.join(name));
+            links.find(|link| {
+                *link != program && is_program(link) && fs::canonicalize(link).is_ok_and(|path| path == file)
+            })
+        };
+        link().unwrap_or(program)
+    }
+
     /// The `PATH` of a program: many are scripts that need `node`, which is next to them or in one of the folders.
     pub fn path_for(&self, program: &Path) -> OsString {
         let own = program.parent().map(Path::to_owned);
@@ -58,15 +72,19 @@ impl Machine {
     }
 }
 
+/// Whether this is a file that the system can start by its absolute path.
 #[cfg(unix)]
 pub fn is_program(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    fs::metadata(path).is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
+    path.is_absolute() && fs::metadata(path).is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
 }
 
+/// Whether this is a file that the system can start by its absolute path. `.cmd` and `.bat` go through `cmd.exe`: the standard
+/// library then escapes the arguments, and refuses to start when it cannot.
 #[cfg(not(unix))]
 pub fn is_program(path: &Path) -> bool {
-    path.is_file()
+    let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    path.is_absolute() && ["exe", "com", "cmd", "bat"].contains(&extension.as_str()) && path.is_file()
 }
 
 fn variable(name: &str) -> Option<PathBuf> {
@@ -163,11 +181,12 @@ fn version(name: &OsStr) -> Vec<u32> {
         .collect()
 }
 
-#[cfg(all(test, not(windows)))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    #[cfg(not(windows))]
     fn llm_1_finds_the_programs_of_the_versions_of_node_the_last_one_first() {
         let home = tempfile::tempdir().expect("a folder");
         for name in ["v9.11.2", "v22.1.0", "v22.10.0"] {
@@ -182,6 +201,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(windows))]
     fn llm_1_follows_the_folder_that_the_user_gave_to_npm() {
         let home = tempfile::tempdir().expect("a folder");
         assert_eq!(npm_prefix(home.path()), None);
@@ -206,5 +226,48 @@ mod tests {
         fs::create_dir(folder.path().join("codex")).expect("a folder");
         assert_eq!(machine.find("claude"), None);
         assert_eq!(machine.find("codex"), None);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn set_2_a_program_of_homebrew_keeps_the_path_that_its_updates_do_not_change() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let folder = crate::testing::TemporaryFolder::new();
+        let at = |path: &str| folder.path().join(path);
+        for path in ["Cellar/llm/0.27/bin", "bin", "other"] {
+            fs::create_dir_all(at(path)).expect("a folder");
+        }
+        for path in ["Cellar/llm/0.27/bin/llm", "other/llm"] {
+            fs::write(at(path), "").expect("a file");
+            fs::set_permissions(at(path), fs::Permissions::from_mode(0o755)).expect("a program");
+        }
+        symlink("../Cellar/llm/0.27/bin/llm", at("bin/llm")).expect("a link");
+        let machine = Machine {
+            folders: vec![at("missing"), at("other"), at("bin")],
+            variables: Vec::new(),
+        };
+        assert_eq!(machine.lasting_path(at("Cellar/llm/0.27/bin/llm")), at("bin/llm"));
+        // Another program of the same name, one that has no link, one that is not there.
+        for path in ["other/llm", "bin/llm-2", "Cellar/llm/0.28/bin/llm"] {
+            assert_eq!(machine.lasting_path(at(path)), at(path));
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn set_2_a_program_of_windows_is_known_by_its_extension() {
+        let folder = tempfile::tempdir().expect("a folder");
+        for (name, expected) in [
+            ("a.exe", true),
+            ("a.CMD", true),
+            ("a.bat", true),
+            ("a.txt", false),
+            ("a.ps1", false),
+            ("a", false),
+        ] {
+            let path = folder.path().join(name);
+            fs::write(&path, "").expect("a file");
+            assert_eq!(is_program(&path), expected, "{name}");
+        }
     }
 }

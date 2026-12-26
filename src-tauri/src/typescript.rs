@@ -297,7 +297,6 @@ mod tests {
         let detail = || String::from("exit status: 1");
         let provider = ProviderId::Claude;
         vec![
-            Error::not_implemented("project_open"),
             Error::InvalidArgument { name: "tag".into() },
             Error::Internal { detail: detail() },
             Error::InvalidPath {
@@ -320,6 +319,7 @@ mod tests {
             Error::TagExists {
                 name: "À relire".into(),
             },
+            Error::NotAProgram,
             Error::LlmUnavailable { provider },
             Error::LlmBusy,
             Error::LlmTimedOut { provider },

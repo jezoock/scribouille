@@ -24,7 +24,6 @@ const gitLimits: Record<GitLimit, string> = {
 };
 
 const errors: ErrorTexts = {
-  notImplemented: () => 'Cette fonction n’est pas encore disponible.',
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
   internal: ({ detail }) => `Une erreur inattendue s’est produite : ${detail}`,
 
@@ -46,6 +45,7 @@ const errors: ErrorTexts = {
   tagNotFound: () => 'Ce tag n’existe plus.',
   tagExists: ({ name }) => `Le tag «\u00a0${name}\u00a0» existe déjà.`,
 
+  notAProgram: () => 'Ce fichier n’est pas un programme que Scribouille peut lancer, ou son chemin contient des caractères illisibles.',
   llmUnavailable: ({ provider }) => `${providers[provider]} n’est pas disponible sur cet ordinateur.`,
   llmBusy: () => 'Une demande est déjà en cours.',
   llmTimedOut: ({ provider }) => `${providers[provider]} n’a pas répondu à temps.`,

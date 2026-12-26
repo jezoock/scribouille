@@ -14,9 +14,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[cfg_attr(test, ts(rename = "CommandError"))]
 #[serde(tag = "code", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Error {
-    /// The task of the roadmap that does this is still to come.
-    #[error("{command} is not implemented")]
-    NotImplemented { command: String },
     #[error("the argument {name} is not valid")]
     InvalidArgument { name: String },
     /// Anything unexpected.
@@ -68,6 +65,9 @@ pub enum Error {
     #[error("a tag is already named {name}")]
     TagExists { name: String },
 
+    /// The file that the user chose for the custom command is not a program that can be started, or its path is not UTF-8.
+    #[error("the file is not a program")]
+    NotAProgram,
     /// The program is not installed, or no custom command is set.
     #[error("{provider:?} is not available")]
     LlmUnavailable { provider: ProviderId },
@@ -114,13 +114,6 @@ impl Error {
     pub fn internal(error: impl std::fmt::Display) -> Self {
         Self::Internal {
             detail: error.to_string(),
-        }
-    }
-
-    /// The error of a function that a later task of the roadmap fills in.
-    pub fn not_implemented(command: &str) -> Self {
-        Self::NotImplemented {
-            command: command.into(),
         }
     }
 }

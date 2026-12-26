@@ -88,9 +88,9 @@ describe('sc-app', () => {
 
   it('shows a usable welcome screen when no command is implemented', async () => {
     const backend = createSimulation();
-    const notImplemented = () => Promise.reject(new BackendError({ code: 'notImplemented', command: 'x' }));
-    vi.spyOn(backend.settings, 'read').mockImplementation(notImplemented);
-    vi.spyOn(backend.projects, 'recent').mockImplementation(notImplemented);
+    const fails = () => Promise.reject(new BackendError({ code: 'internal', detail: 'x' }));
+    vi.spyOn(backend.settings, 'read').mockImplementation(fails);
+    vi.spyOn(backend.projects, 'recent').mockImplementation(fails);
     const { find, notice } = await mount(backend);
     expect(find('sc-welcome ds-trigger')).not.toBeNull();
     expect(notice()).toContain('Cette fonction n’est pas encore disponible.');

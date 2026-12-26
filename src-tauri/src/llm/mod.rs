@@ -181,8 +181,7 @@ fn find<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine)
     let Some(name) = provider.program() else {
         let command = settings::read(app).ok()?.custom_command?;
         let path = PathBuf::from(command.program);
-        let is_usable = machine::is_program(&path) && path.is_absolute();
-        return is_usable.then_some(Command {
+        return machine::is_program(&path).then_some(Command {
             path,
             arguments: command.arguments,
         });

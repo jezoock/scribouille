@@ -11,7 +11,8 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::disk::{failure, read_file, Draft};
 use crate::error::{Error, Result};
 use crate::llm::ProviderId;
-use crate::projects::ProjectId;
+use crate::machine::{self, Machine};
+use crate::projects::{self, ProjectId};
 use crate::watch::lock;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +119,8 @@ pub struct SettingsStore {
     folder: PathBuf,
     /// Held from the reading to the writing of a change.
     changing: Mutex<()>,
+    /// Held while the user is asked for the custom command.
+    asking: Mutex<()>,
 }
 
 /// What the disk has for the settings.
@@ -134,6 +137,7 @@ impl SettingsStore {
         Self {
             folder,
             changing: Mutex::default(),
+            asking: Mutex::default(),
         }
     }
 
@@ -213,14 +217,119 @@ pub fn write<R: Runtime>(app: &AppHandle<R>, preferences: Preferences) -> Result
     update(app, |file| file.preferences = preferences)
 }
 
-pub fn choose_command<R: Runtime>(_app: &AppHandle<R>, _arguments: Vec<String>) -> Result<Option<CustomCommand>> {
-    Err(Error::not_implemented("settings_choose_command"))
+/// What the question about the custom command can show entirely on a small screen: this many lines of this many characters.
+const QUESTION_LINES: usize = 20;
+const QUESTION_LINE: usize = 40;
+
+/// How a question shows a text that comes from the page or from the disk: what cannot be seen, or changes the order of the rest,
+/// becomes its code.
+fn visible(text: &str) -> String {
+    let mut shown = String::new();
+    let mut last = ' ';
+    for character in text.chars() {
+        // Letters for Unicode, that are drawn as nothing.
+        let is_blank = matches!(
+            character,
+            '\u{115f}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
+        );
+        // An accent apart from its letter, as macOS writes some names.
+        let is_accent = matches!(character, '\u{300}'..='\u{34e}' | '\u{350}'..='\u{36f}');
+        // The standard library knows what has no drawing of its own.
+        let is_hidden = character.is_control() || character.escape_debug().to_string().starts_with("\\u");
+        if is_blank || (is_hidden && !is_accent) {
+            shown += &format!("[U+{:04X}]", u32::from(character));
+        } else if character == ' ' && last == ' ' {
+            // A row of spaces could look like a new line.
+            shown.push('␣');
+        } else {
+            shown.push(character);
+        }
+        last = character;
+    }
+    if shown.ends_with(' ') {
+        shown.pop();
+        shown.push('␣');
+    }
+    shown
+}
+
+/// The command as the question shows it. None when it is too long to be read there entirely.
+fn describe(program: &str, arguments: &[String]) -> Option<String> {
+    let mut lines = vec![visible(program), String::new()];
+    if arguments.is_empty() {
+        lines.push("Sans argument.".into());
+    } else {
+        lines.push("Avec ces arguments :".into());
+        lines.extend(arguments.iter().enumerate().map(|(index, argument)| {
+            let shown = if argument.is_empty() {
+                "(vide)".into()
+            } else {
+                visible(argument)
+            };
+            format!("{}. {shown}", index + 1)
+        }));
+    }
+    // A letter of another alphabet may be twice as wide.
+    let width = |line: &str| {
+        line.chars()
+            .map(|character| if character.is_ascii() { 1 } else { 2 })
+            .sum::<usize>()
+    };
+    let count: usize = lines
+        .iter()
+        .map(|line| width(line).div_ceil(QUESTION_LINE).max(1))
+        .sum();
+    (count <= QUESTION_LINES).then(|| lines.join("\n"))
+}
+
+pub fn choose_command<R: Runtime>(app: &AppHandle<R>, arguments: Vec<String>) -> Result<Option<CustomCommand>> {
+    let store = store(app)?;
+    let Ok(_asking) = store.asking.try_lock() else {
+        return Ok(None);
+    };
+    let too_long = || Error::InvalidArgument {
+        name: "arguments".into(),
+    };
+    // No system can give the first one to a program, and the others would not be one line for the user.
+    let is_line = |argument: &String| !argument.contains(['\0', '\r', '\n']);
+    if !arguments.iter().all(is_line) || describe("", &arguments).is_none() {
+        return Err(too_long());
+    }
+    let Some(path) = projects::choose_file(app, "Choisir le programme qui relira vos textes")? else {
+        return Ok(None);
+    };
+    let path = if cfg!(target_os = "macos") {
+        Machine::current().lasting_path(path)
+    } else {
+        path
+    };
+    let program = path
+        .to_str()
+        .filter(|_| machine::is_program(&path))
+        .ok_or(Error::NotAProgram)?;
+    let command = describe(program, &arguments).ok_or_else(too_long)?;
+    let question = format!(
+        "Confier vos textes à ce programme ?\n\n{command}\n\nIl recevra les textes à relire, et pourra faire sur cet ordinateur \
+         tout ce que vous pouvez y faire."
+    );
+    if !projects::confirm(app, "Commande personnalisée", &question, "Utiliser")? {
+        return Ok(None);
+    }
+    let command = CustomCommand {
+        program: program.into(),
+        arguments,
+    };
+    update(app, |file| {
+        file.custom_command = Some(command.clone());
+        file.preferences.provider = Some(ProviderId::Custom);
+    })?;
+    Ok(Some(command))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{code, Computer};
+    use crate::testing::Computer;
     use serde_json::json;
 
     #[test]
@@ -342,7 +451,181 @@ mod tests {
         let computer = Computer::new();
         fs::write(computer.config(), b"not a folder").expect("written");
         assert_eq!(read(computer.app()), Ok(Settings::default()));
-        assert_ne!(code(write(computer.app(), DARK)), "notImplemented");
+        assert!(write(computer.app(), DARK).is_err());
         assert_eq!(fs::read(computer.config()).expect("still there"), b"not a folder");
+    }
+
+    fn strings(arguments: &[&str]) -> Vec<String> {
+        arguments.iter().map(|&argument| argument.into()).collect()
+    }
+
+    /// A file that can be started. It never is.
+    fn program(computer: &Computer, name: &str) -> PathBuf {
+        let name = if cfg!(windows) {
+            format!("{name}.exe")
+        } else {
+            name.into()
+        };
+        let path = computer.folder("Programmes", &[(&name, b"")]).join(name);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("a program");
+        }
+        path
+    }
+
+    #[test]
+    fn set_2_the_command_is_kept_once_the_user_has_chosen_the_program_and_accepted_the_whole() {
+        let computer = Computer::new();
+        let app = computer.app();
+        update(app, |file| file.preferences.theme = Theme::Dark).expect("written");
+        let path = program(&computer, "mon llm");
+        let shown = path.to_str().expect("UTF-8");
+        let arguments = strings(&["--quiet", "a \"b\" $c", "", " d  e "]);
+
+        computer.choose_file(None);
+        assert_eq!(choose_command(app, arguments.clone()), Ok(None));
+        assert!(computer.questions().is_empty());
+        computer.choose_file(Some(&path));
+        computer.refuse();
+        assert_eq!(choose_command(app, arguments.clone()), Ok(None));
+        let settings = read(app).expect("the settings");
+        assert_eq!((settings.custom_command, settings.preferences.provider), (None, None));
+
+        let question = computer.questions().concat();
+        let list = "\n\nAvec ces arguments :\n1. --quiet\n2. a \"b\" $c\n3. (vide)\n4. ␣d ␣e␣\n\n";
+        assert!(question.contains(&format!("\n\n{shown}{list}")), "{question}");
+
+        computer.choose_file(Some(&path));
+        let command = CustomCommand {
+            program: shown.into(),
+            arguments,
+        };
+        assert_eq!(
+            choose_command(app, command.arguments.clone()),
+            Ok(Some(command.clone()))
+        );
+        let settings = read(app).expect("the settings");
+        assert_eq!(settings.custom_command, Some(command));
+        assert_eq!(
+            settings.preferences,
+            Preferences {
+                theme: Theme::Dark,
+                provider: Some(ProviderId::Custom)
+            }
+        );
+
+        // Another one takes its place, without any argument.
+        computer.questions();
+        computer.choose_file(Some(&path));
+        choose_command(app, vec![]).expect("accepted");
+        assert!(computer.questions().concat().contains("\n\nSans argument.\n\n"));
+        let command = read(app).expect("the settings").custom_command.expect("a command");
+        assert!(command.arguments.is_empty());
+    }
+
+    #[test]
+    fn set_2_the_question_shows_what_is_hidden_in_a_text() {
+        for (text, shown) in [
+            ("été à “Œuvres” 日本 -x=\\'\"", "été à “Œuvres” 日本 -x=\\'\""),
+            ("e\u{301}te\u{301}", "e\u{301}te\u{301}"),
+            ("a\tb\u{1b}[0m", "a[U+0009]b[U+001B][0m"),
+            ("a\u{202e}b\u{2066}c\u{200f}", "a[U+202E]b[U+2066]c[U+200F]"),
+            (
+                "a\u{200b}b\u{200d}c\u{feff}d\u{ad}",
+                "a[U+200B]b[U+200D]c[U+FEFF]d[U+00AD]",
+            ),
+            ("a\u{2028}b\u{2029}c\u{85}", "a[U+2028]b[U+2029]c[U+0085]"),
+            ("a\u{a0}b\u{3164}c\u{2800}", "a[U+00A0]b[U+3164]c[U+2800]"),
+            ("a\u{e0061}\u{fe0f}\u{34f}", "a[U+E0061][U+FE0F][U+034F]"),
+            ("a          2. b", "a ␣␣␣␣␣␣␣␣␣2. b"),
+        ] {
+            assert_eq!(visible(text), shown);
+        }
+    }
+
+    #[test]
+    fn set_2_what_cannot_be_shown_entirely_is_refused_before_any_dialog() {
+        let computer = Computer::new();
+        let refused = Err(Error::InvalidArgument {
+            name: "arguments".into(),
+        });
+        let long = "a".repeat(QUESTION_LINES * QUESTION_LINE);
+        for arguments in [
+            vec![long],
+            vec![String::new(); QUESTION_LINES],
+            strings(&["a\nb"]),
+            strings(&["a\0"]),
+        ] {
+            // The test would fail on a dialog.
+            assert_eq!(choose_command(computer.app(), arguments), refused);
+        }
+
+        // The path counts too.
+        let path = program(&computer, &"p".repeat(100));
+        computer.choose_file(Some(&path));
+        assert_eq!(
+            choose_command(computer.app(), vec!["a".into(); QUESTION_LINES - 4]),
+            refused
+        );
+        assert!(computer.questions().is_empty());
+        assert_eq!(read(computer.app()), Ok(Settings::default()));
+    }
+
+    #[test]
+    fn set_2_a_file_that_is_not_a_program_is_refused() {
+        let computer = Computer::new();
+        let folder = computer.folder("Notes", &[("a.txt", b"")]);
+        #[allow(unused_mut)]
+        let mut files = vec![
+            folder.join("a.txt"),
+            folder.join("missing"),
+            folder.clone(),
+            "relative".into(),
+        ];
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            use std::os::unix::fs::PermissionsExt;
+            let file = folder.join(std::ffi::OsString::from_vec(b"llm-\xff".into()));
+            fs::write(&file, "").expect("a file");
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).expect("a program");
+            files.push(file);
+        }
+        for file in files {
+            computer.choose_file(Some(&file));
+            assert_eq!(
+                choose_command(computer.app(), vec![]),
+                Err(Error::NotAProgram),
+                "{file:?}"
+            );
+        }
+        assert!(computer.questions().is_empty());
+    }
+
+    #[test]
+    fn set_2_a_second_call_opens_nothing_while_the_user_is_asked() {
+        let computer = Computer::new();
+        let store = store(computer.app()).expect("the settings");
+        let asking = lock(&store.asking);
+        assert_eq!(choose_command(computer.app(), vec![]), Ok(None));
+        drop(asking);
+        computer.choose_file(None);
+        assert_eq!(choose_command(computer.app(), vec![]), Ok(None));
+    }
+
+    #[test]
+    fn set_2_a_command_replaces_settings_that_cannot_be_read_and_keeps_a_copy() {
+        let computer = Computer::new();
+        fs::create_dir(computer.config()).expect("a folder");
+        fs::write(computer.config().join(FILE), "{").expect("written");
+        computer.choose_file(Some(&program(&computer, "llm")));
+        assert!(choose_command(computer.app(), vec![]).expect("accepted").is_some());
+        assert!(read(computer.app()).expect("the settings").custom_command.is_some());
+        assert_eq!(
+            fs::read(computer.config().join("settings.backup-1.json")).expect("a copy"),
+            b"{"
+        );
     }
 }
