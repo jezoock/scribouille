@@ -353,7 +353,7 @@ export class ScReview {
       if (answer === 'back') this.leave();
       else {
         this.drop();
-        this.announcement = texts.refused;
+        this.announcement = job.changes ? texts.refused : '';
       }
       await this.focusText();
     }

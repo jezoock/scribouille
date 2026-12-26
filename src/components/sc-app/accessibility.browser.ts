@@ -275,3 +275,33 @@ describe.each([1280, 720])('in a window of %i pixels', width => {
     expect(await problems('dark')).toEqual([]);
   });
 });
+
+describe('with the keyboard alone', () => {
+  // As the settings say: in a screenplay, Tab goes to the next element.
+  it.each([files[1], files[3], first])('leaves the text of %s with Escape, then Tab', async path => {
+    if (path === files[3]) await states['a protected document']();
+    else await mount(path);
+    await click(text);
+    await userEvent.keyboard('{Escape}{Tab}');
+    await expect.poll(() => document.activeElement?.tagName).toBe('SC-SPLITTER');
+  });
+
+  // A tooltip drawn in a hidden panel takes the place of its button, then loses the keyboard: a defect of dot-stash 0.6.0.
+  it.each([
+    ['left', 5],
+    ['right', 12],
+  ] as const)('goes from button to button in the %s panel, hidden at the start', async (side, stops) => {
+    await page.viewport(720, 800);
+    await mount();
+    await appears('.mp-mini__button');
+    await expect.poll(() => query('mplay3r-app .mp-app__shell')).not.toBeNull();
+    await userEvent.click(query(`[data-panel="${side}"]`)!);
+    const panel = await appears(`.sc-app__side.--${side}`);
+    await expect.poll(() => document.activeElement === panel).toBe(true);
+    for (let count = 0; count < stops; count++) {
+      await userEvent.keyboard('{Tab}');
+      expect(panel.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement!.matches('.ds-tooltip')).toBe(false);
+    }
+  });
+});

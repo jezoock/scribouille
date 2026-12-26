@@ -262,6 +262,7 @@ export const fr = {
       window: { settings: 'Ouvrir les réglages', focusMode: 'Mode concentration', documents: 'Afficher ou masquer les documents', music: 'Afficher ou masquer la musique' },
       tabs: { save: 'Enregistrer tout de suite', close: 'Fermer le document', next: 'Document suivant', previous: 'Document précédent' },
       text: { 'undo': 'Annuler', 'redo': 'Rétablir', 'select-all': 'Tout sélectionner' },
+      textNote: 'Dans une liste ou un scénario, Tab sert à écrire. Pour quitter le texte au clavier\u00a0: Échap, puis Tab. Alt et F10 mènent à la barre de mise en forme.',
       document: {
         'bold': 'Gras',
         'italic': 'Italique',
@@ -344,6 +345,7 @@ export const fr = {
   openDocuments: 'Documents ouverts',
   closeDocument: (name: string) => `Fermer «\u00a0${name}\u00a0»`,
   documentUnsaved: 'non enregistré',
+  documentSaved: (name: string) => `«\u00a0${name}\u00a0» est enregistré.`,
   documentInTrouble: 'à vérifier',
   wordCount: (count: number) => `${count.toLocaleString('fr-FR')}\u00a0${count > 1 ? 'mots' : 'mot'}`,
   noDocument: 'Aucun document ouvert.',

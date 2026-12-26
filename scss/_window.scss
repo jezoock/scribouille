@@ -44,5 +44,16 @@ ds-tooltip[mods~='sc-tooltip'] {
   --ds-tooltip-offset: 6px;
 }
 
+// A tooltip drawn in a hidden panel does not see its button, takes its place in the order of Tab, then loses the keyboard
+// (dot-stash 0.6.0). What is not visible never has the keyboard.
+.ds-tooltip[tabindex]:has(> .ds-tooltip__content :is(button, [role='button'])) {
+  visibility: hidden;
+
+  > *,
+  &::after {
+    visibility: visible;
+  }
+}
+
 // The images of the icons drawn above: those of the theme of dot-stash are already written.
 @include ds-icon-tokens;
