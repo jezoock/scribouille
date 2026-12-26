@@ -11,17 +11,17 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 
 ## Décisions
 
-| #   | Sujet          | Décision                                                                                                                                                                               |
-| --- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Stack          | Tauri 2 (Rust), Stencil 4, dot-stash, k-meleon, mPlay3r                                                                                                                                |
-| D2  | Projet         | Un dossier du disque, éventuellement lié à un dépôt GitHub ; un dépôt sans dossier est cloné là où l'utilisateur le choisit                                                            |
-| D3  | Tags           | Dans `.scribouille/project.json`, à la racine du projet : versionnés avec lui, valables pour tous les formats (k-meleon n'a pas de front matter)                                       |
-| D4  | Git            | Le `git` et les identifiants de la machine ; une synchronisation à la demande, par un bouton                                                                                           |
-| D5  | LLM            | Les CLI installés : Claude, Codex, Gemini, Ollama, et une commande personnalisée. Texte transmis par l'entrée standard, sans shell, hors du dossier du projet, sans accès aux fichiers |
-| D6  | Modification   | Une proposition d'un LLM est montrée en différences, puis acceptée ou refusée ; acceptée, elle s'annule en une fois                                                                    |
-| D7  | Addons mPlay3r | Aucun dans la première version : un addon s'exécute dans la page de l'app, et la plupart ont besoin du réseau                                                                          |
-| D8  | Thème mPlay3r  | Le thème d'intégration de mPlay3r (`palette="inherit"`) : il prend les couleurs de l'app, en clair et en sombre                                                                        |
-| D9  | Langue         | Interface en français, textes regroupés dans un dictionnaire pour en ajouter d'autres ; code et commentaires en anglais ; feuille de route en français                                 |
+| #   | Sujet          | Décision                                                                                                                                                                                    |
+| --- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Stack          | Tauri 2 (Rust), Stencil 4, dot-stash, k-meleon, mPlay3r                                                                                                                                     |
+| D2  | Projet         | Un dossier du disque, éventuellement lié à un dépôt GitHub ; un dépôt sans dossier est cloné là où l'utilisateur le choisit                                                                 |
+| D3  | Tags           | Dans `.scribouille/project.json`, à la racine du projet : versionnés avec lui, valables pour tous les formats (k-meleon n'a pas de front matter)                                            |
+| D4  | Git            | Le `git` et les identifiants de la machine ; une synchronisation à la demande, par un bouton                                                                                                |
+| D5  | LLM            | Les CLI installés : Claude, Codex, Antigravity, Ollama, et une commande personnalisée. Texte transmis par l'entrée standard, sans shell, hors du dossier du projet, sans accès aux fichiers |
+| D6  | Modification   | Une proposition d'un LLM est montrée en différences, puis acceptée ou refusée ; acceptée, elle s'annule en une fois                                                                         |
+| D7  | Addons mPlay3r | Aucun dans la première version : un addon s'exécute dans la page de l'app, et la plupart ont besoin du réseau                                                                               |
+| D8  | Thème mPlay3r  | Le thème d'intégration de mPlay3r (`palette="inherit"`) : il prend les couleurs de l'app, en clair et en sombre                                                                             |
+| D9  | Langue         | Interface en français, textes regroupés dans un dictionnaire pour en ajouter d'autres ; code et commentaires en anglais ; feuille de route en français                                      |
 
 ## Tâches
 
@@ -47,7 +47,8 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T22 | scribouille | Réglages en onglets : apparence, IA, son, données, raccourcis                                                       | T18           | terminée |
 | T19 | scribouille | Tests de bout en bout                                                                                               | T18, T22      |          |
 | T23 | scribouille | Accessibilité et sécurité                                                                                           | T18, T22      | terminée |
-| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19, T23      |          |
+| T24 | scribouille | Antigravity CLI à la place de Gemini CLI                                                                            | T16, T22      | terminée |
+| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19, T23, T24 |          |
 
 T06 (thème) et T07 (plugin Rust) de mPlay3r ont été fondues dans T15 et T05, pour n'ouvrir qu'une pull request sur mPlay3r.
 

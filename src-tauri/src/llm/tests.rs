@@ -445,7 +445,7 @@ fn llm_5_ends_with_the_line_that_says_why() {
     }
 }
 
-/// What Claude Code 2.1.358, Codex 0.180.0 and Antigravity CLI answer without an account.
+/// What Claude Code 2.1.358, Codex 0.180.0 and Antigravity CLI 1.6.4 answer without an account.
 #[test]
 fn llm_5_tells_that_a_program_is_not_signed_in() {
     for (name, provider, script) in [
@@ -463,7 +463,9 @@ exit 1"#,
         (
             "agy",
             ProviderId::Antigravity,
-            "complain Error: authentication required\nexit 1",
+            r#"say {"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"authentication failed or timed out","finished_reason":"error"}}
+complain Error: authentication required. Run 'agy' to log in, then retry.
+exit 1"#,
         ),
     ] {
         let desk = Desk::new();
@@ -475,6 +477,21 @@ exit 1"#,
         );
         desk.is_clean();
     }
+}
+
+/// Antigravity would cut the end of the text, and say nothing.
+#[test]
+fn llm_5_does_not_give_a_text_that_the_program_would_cut() {
+    let desk = Desk::new();
+    desk.install("agy", "crash");
+    let mut request = request(ProviderId::Antigravity);
+    request.text = "é".repeat(95_000);
+    let (_, end) = desk.start(request).expect("a run").end();
+    assert_eq!(
+        end,
+        failed("antigravity", "le texte est trop long. Sélectionnez-en une partie.")
+    );
+    desk.is_clean();
 }
 
 #[test]

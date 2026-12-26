@@ -57,7 +57,7 @@ pub struct Prompt {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Guard {
     None,
-    /// `@path`: Antigravity adds the file to the prompt.
+    /// `@path`: Antigravity adds the file to the prompt in its own window. Not to one from the standard input, so far.
     Paths,
     /// `$name`: Codex adds the skill of this name to the prompt.
     Skills,

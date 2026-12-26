@@ -27,7 +27,7 @@ const gitLimits: Record<GitLimit, string> = {
 const signIn: Partial<Record<ProviderId, string>> = {
   claude: 'tapez «\u00a0claude\u00a0», puis «\u00a0/login\u00a0», et connectez-vous',
   codex: 'tapez «\u00a0codex login\u00a0», et connectez-vous',
-  antigravity: 'tapez «\u00a0gemini\u00a0», et choisissez comment vous connecter (s’il ne le demande pas, tapez «\u00a0/auth\u00a0»)',
+  antigravity: 'tapez «\u00a0agy login\u00a0», et connectez-vous',
 };
 
 const errors: ErrorTexts = {
@@ -415,7 +415,7 @@ export const fr = {
     destinations: {
       claude: 'Le texte est envoyé à Anthropic.',
       codex: 'Le texte est envoyé à OpenAI.',
-      antigravity: 'Le texte est envoyé à Google. Gemini en garde aussi une copie 30\u00a0jours sur cet ordinateur (~/.gemini/tmp).',
+      antigravity: 'Le texte est envoyé à Google. Antigravity en garde aussi une copie sur cet ordinateur (~/.gemini/antigravity-cli).',
       ollama: 'Le texte reste sur cet ordinateur.',
       custom: 'Le texte va là où votre commande l’envoie.',
     } satisfies Record<ProviderId, string>,

@@ -110,7 +110,6 @@ impl ProviderId {
                 "--settings",
                 ANTIGRAVITY_SETTINGS,
                 "--disable-slash-commands",
-                "--no-server",
             ],
             Self::Ollama => &["run", "--nowordwrap", "--hidethinking"],
             Self::Custom => &[],
@@ -131,6 +130,16 @@ impl ProviderId {
             )?;
         }
         Ok(())
+    }
+
+    /// The longest prompt, in bytes.
+    pub fn input_limit(self) -> usize {
+        match self {
+            // At 192,000, it cuts the message, its own first line included, and says nothing: the answer would lose the end.
+            Self::Antigravity => 190_000,
+            // No model reads as much.
+            _ => 8_000_000,
+        }
     }
 
     /// What goes on the standard input for a prompt.
@@ -202,7 +211,7 @@ impl ProviderId {
     }
 
     /// The whole environment of a program: what it needs of the one of the application, and its constants.
-    pub fn environment(self, all: &[(OsString, OsString)], path: OsString, folder: &Path) -> Vec<(OsString, OsString)> {
+    pub fn environment(self, all: &[(OsString, OsString)], path: OsString) -> Vec<(OsString, OsString)> {
         let names = SYSTEM_VARIABLES.iter().chain(self.variables());
         let needs = |name: &OsStr| {
             name.to_str()
@@ -335,13 +344,12 @@ const ANTIGRAVITY_ACTIONS: [&str; 8] = [
 /// The settings of the run, which win over those of the user, whose account and model stay.
 fn antigravity_settings(folder: &Path) -> Value {
     json!({
-        // Otherwise the agent of this folder is not read.
+        // The agent of the folder is only for a folder that is trusted.
         "trustedWorkspaces": [folder],
         "agentMode": "",
         "toolPermission": "strict",
         "allowNonWorkspaceAccess": false,
         "permissions": { "deny": ANTIGRAVITY_ACTIONS.map(|action| format!("{action}(*)")) },
-        "sharedServer": "off",
     })
 }
 
@@ -354,7 +362,7 @@ mod tests {
             .iter()
             .map(|name| (OsString::from(name), OsString::from("value")))
             .collect();
-        let environment = provider.environment(&all, "/bin".into(), Path::new("/work"));
+        let environment = provider.environment(&all, "/bin".into());
         environment
             .iter()
             .map(|(name, _)| name.to_string_lossy().into_owned())

@@ -16,14 +16,14 @@ La musique est jouée par [mPlay3r](https://github.com/jezoock/mPlay3r), à part
 
 Scribouille n'a pas de LLM : il se sert d'un programme déjà installé et connecté à votre compte. Il demande lequel la première fois, et ne lance rien tout seul. Le texte à relire (sans les métadonnées du début du document) va là où ce programme l'envoie :
 
-| Programme                                                            | Où va le texte                                                                           |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [Claude Code](https://code.claude.com/docs) (`claude`)               | Chez Anthropic                                                                           |
-| [Codex](https://github.com/openai/codex) (`codex`)                   | Chez OpenAI                                                                              |
-| [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`) | Chez Google. Gemini en garde aussi une copie 30 jours sur l'ordinateur (`~/.gemini/tmp`) |
-| [Ollama](https://ollama.com) (`ollama`)                              | Nulle part : il reste sur l'ordinateur                                                   |
+| Programme                                                           | Où va le texte                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Claude Code](https://code.claude.com/docs) (`claude`)              | Chez Anthropic                                                                                   |
+| [Codex](https://github.com/openai/codex) (`codex`)                  | Chez OpenAI                                                                                      |
+| [Antigravity](https://antigravity.google/docs/cli/overview) (`agy`) | Chez Google. Antigravity en garde aussi une copie sur l'ordinateur (`~/.gemini/antigravity-cli`) |
+| [Ollama](https://ollama.com) (`ollama`)                             | Nulle part : il reste sur l'ordinateur                                                           |
 
-Avant la première relecture, il faut s'être connecté une fois dans un terminal (sur Windows, PowerShell) : `claude`, puis `/login` ; `codex login` ; ou `gemini`, qui demande comment se connecter (`/auth` pour changer).
+Avant la première relecture, il faut s'être connecté une fois dans un terminal (sur Windows, PowerShell) : `claude`, puis `/login` ; `codex login` ; ou `agy login`.
 
 ### Les réglages
 

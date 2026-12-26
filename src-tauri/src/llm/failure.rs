@@ -69,8 +69,10 @@ pub fn is_signed_out(provider: ProviderId, message: &str) -> bool {
         ProviderId::Codex => ["codex login", "sign in again"]
             .iter()
             .any(|text| message.contains(text)),
-        // "authentication required"
-        ProviderId::Antigravity => message.to_lowercase().contains("authentication required"),
+        // "authentication failed or timed out", or "authentication required. Run 'agy' to log in, then retry."
+        ProviderId::Antigravity => ["authentication failed", "authentication required"]
+            .iter()
+            .any(|text| message.contains(text)),
         ProviderId::Ollama | ProviderId::Custom => false,
     }
 }
