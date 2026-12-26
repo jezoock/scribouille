@@ -1,5 +1,5 @@
 import { h, render } from '@stencil/vitest';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { BackendError, errorText } from '../../backend/errors';
 import type { Theme } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
@@ -11,9 +11,8 @@ const texts = fr.settings;
 const full = new BackendError({ code: 'diskFailed', detail: 'full' });
 
 const mount = async (backend = createSimulation(), theme: Theme = 'system') => {
-  const { root, setProps, waitForChanges } = await render(<sc-settings backend={backend} theme={theme}></sc-settings>);
-  const applyTheme = vi.fn((next: Theme) => void setProps({ theme: next }));
-  await setProps({ applyTheme });
+  const applyTheme: Mock<(next: Theme) => void> = vi.fn((next: Theme) => void setProps({ theme: next }));
+  const { root, setProps, waitForChanges } = await render(<sc-settings backend={backend} theme={theme} applyTheme={applyTheme}></sc-settings>);
   const settle = async () => {
     for (let turn = 0; turn < 5; turn++) {
       await new Promise(resolve => setTimeout(resolve));

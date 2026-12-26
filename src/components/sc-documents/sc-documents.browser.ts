@@ -232,9 +232,9 @@ describe('sc-documents', () => {
       // Leaving an empty field: the keyboard stays where the user went.
       await userEvent.keyboard('{Enter}');
       await expect.poll(() => document.activeElement?.matches('.ds-tree__input')).toBe(true);
-      find('sc-theme input').focus();
+      find('[data-settings]').focus();
       await expect.poll(files).toEqual(before);
-      expect(document.activeElement).toBe(find('sc-theme input'));
+      expect(document.activeElement).toBe(find('[data-settings]'));
     });
 
     it('takes the name left in the field, and tells why a name is refused', async () => {
