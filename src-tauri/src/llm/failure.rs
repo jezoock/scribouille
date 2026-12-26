@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use serde_json::Value;
 
 use super::answer::Plain;
+use super::ProviderId;
 
 const LENGTH: usize = 300;
 
@@ -57,6 +58,21 @@ pub fn reason(errors: &str) -> Option<&str> {
         !line.starts_with("warn") && REASONS.iter().any(|reason| line.contains(reason))
     };
     lines().rfind(says_why).or_else(|| lines().next_back())
+}
+
+/// Whether a program failed because it has no account to use: the user never signed in, or has to do it again.
+pub fn is_signed_out(provider: ProviderId, status: Option<i32>, message: &str) -> bool {
+    match provider {
+        // "Not logged in · Please run /login", also after a key that is not valid.
+        ProviderId::Claude => message.contains("run /login"),
+        // "Not logged in. Run `codex login`…", "… Please log out and sign in again."
+        ProviderId::Codex => ["codex login", "sign in again"]
+            .iter()
+            .any(|text| message.contains(text)),
+        // Its own status for this, whatever the message: no account, a key that is not found, a sign-in to do again.
+        ProviderId::Gemini => status == Some(41),
+        ProviderId::Ollama | ProviderId::Custom => false,
+    }
 }
 
 /// A message of a program, on one short line, without the secrets of the environment nor the name of the user.

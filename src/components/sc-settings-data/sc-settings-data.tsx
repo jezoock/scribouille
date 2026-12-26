@@ -150,7 +150,7 @@ export class ScSettingsData {
         </section>
         <section class="sc-settings__section">
           <h3>{texts.connection}</h3>
-          {status?.kind === 'unavailable' ? <Help kind="install" /> : <Help kind="signedOut" Title="h4" />}
+          {status?.kind === 'unavailable' ? <Help kind="install" /> : <Help kind="signedOut" Title="h4" calm />}
         </section>
         {this.linking && project && this.renderLink(project)}
         <p class="ds-visually-hidden" role="status">

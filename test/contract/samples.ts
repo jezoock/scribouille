@@ -69,6 +69,7 @@ export const errors: CommandError[] = [
   {"code":"tagExists","name":"À relire"},
   {"code":"notAProgram"},
   {"code":"llmUnavailable","provider":"claude"},
+  {"code":"llmSignedOut","provider":"claude"},
   {"code":"llmBusy"},
   {"code":"llmTimedOut","provider":"claude"},
   {"code":"llmFailed","provider":"claude","detail":"exit status: 1"},

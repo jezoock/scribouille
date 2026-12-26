@@ -97,6 +97,18 @@ The program and the arguments that the user accepted, the prompt on the standard
 
 The prompt is the instruction and the text, in UTF-8. The answer is the whole text that takes the place of the one it got, in UTF-8. An exit code other than 0 is a failure, whose reason is taken from the standard error. The working folder is an empty one, so a relative path in an argument leads nowhere.
 
+## Without an account
+
+The run fails with `llmSignedOut`, and the page says what to type in a terminal. Seen with the programs themselves, without an account (2026-12-26):
+
+| Program             | What says it                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Claude Code 2.1.358 | The result is an error, "Not logged in · Please run /login". A key that is not valid ends with the same words                              |
+| Codex 0.180.0       | Status 1, and "Not logged in. Run `codex login` or set CODEX_API_KEY." on the standard error                                               |
+| Gemini CLI 0.74.1   | Status 41 (`FATAL_AUTHENTICATION_ERROR`), whatever it writes: no method chosen, a key that is not found, a sign-in with Google to do again |
+
+Our settings of the working folder do not hide the method that the user chose for Gemini (`security.auth.selectedType` in `~/.gemini/settings.json`). A key that is only in the environment of a terminal is not in the one of an application started from the desktop: Gemini then says that there is no method, and keeps the key when it is typed after `/auth`.
+
 ## Checking a new version
 
 `cargo test llm` covers all but the programs themselves. After a change of theirs: read `--help` for the options above, then run each action once on a French text that has a `"quote"`, `$name`, `@/etc/hosts` and `/a/image.png`.

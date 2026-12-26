@@ -23,6 +23,13 @@ const gitLimits: Record<GitLimit, string> = {
   notGithub: 'Ce projet est lié à un dépôt qui n’est pas sur GitHub\u00a0: Scribouille ne le synchronise pas. Vous pouvez le lier à un dépôt GitHub.',
 };
 
+/** What to do in a terminal to connect a program to an account. */
+const signIn: Partial<Record<ProviderId, string>> = {
+  claude: 'tapez «\u00a0claude\u00a0», puis «\u00a0/login\u00a0», et connectez-vous',
+  codex: 'tapez «\u00a0codex login\u00a0», et connectez-vous',
+  gemini: 'tapez «\u00a0gemini\u00a0», et choisissez comment vous connecter (s’il ne le demande pas, tapez «\u00a0/auth\u00a0»)',
+};
+
 const errors: ErrorTexts = {
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
   internal: ({ detail }) => `Une erreur inattendue s’est produite : ${detail}`,
@@ -47,6 +54,8 @@ const errors: ErrorTexts = {
 
   notAProgram: () => 'Ce fichier n’est pas un programme que Scribouille peut lancer, ou son chemin contient des caractères illisibles.',
   llmUnavailable: ({ provider }) => `${providers[provider]} n’est pas disponible sur cet ordinateur.`,
+  llmSignedOut: ({ provider }) =>
+    `${providers[provider]} n’est pas connecté à votre compte. Ouvrez un terminal (sur Windows, PowerShell), ${signIn[provider] ?? 'et connectez-y ce programme'}. Revenez ensuite ici, et recommencez.`,
   llmBusy: () => 'Une demande est déjà en cours.',
   llmTimedOut: ({ provider }) => `${providers[provider]} n’a pas répondu à temps.`,
   llmFailed: ({ provider, detail }) => `${providers[provider]} a échoué\u00a0: ${detail}`,
@@ -531,8 +540,8 @@ export const fr = {
         'Installez GitHub CLI depuis cli.github.com.',
         'Ouvrez un terminal (sur Windows, PowerShell) et tapez\u00a0: gh auth login',
         'Choisissez «\u00a0GitHub.com\u00a0», puis «\u00a0HTTPS\u00a0», répondez «\u00a0Yes\u00a0», et connectez-vous avec le navigateur.',
-        'Revenez ici, et recommencez.',
       ],
+      again: 'Revenez ici, et recommencez.',
       windowsTitle: 'Sur Windows, sans rien taper',
       windowsText:
         'Git pour Windows contient Git Credential Manager\u00a0: une fenêtre de connexion à GitHub s’ouvre à la synchronisation. Si elle ne s’ouvre pas, réinstallez Git depuis git-scm.com.',

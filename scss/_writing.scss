@@ -31,6 +31,14 @@
   --sc-font-family-writing: var(--sc-font-family-typewriter);
 }
 
+// The column of the text: 65 to 75 characters. A length, so that it is counted in the font of the page where it is given, and is the
+// same for the source, which has another font.
+@property --sc-writing-measure {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0;
+}
+
 km-editor {
   --km-editor-font-family: var(--sc-font-family-writing);
   --km-editor-font-size: var(--sc-font-size-writing);

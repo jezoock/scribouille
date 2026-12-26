@@ -321,6 +321,7 @@ mod tests {
             },
             Error::NotAProgram,
             Error::LlmUnavailable { provider },
+            Error::LlmSignedOut { provider },
             Error::LlmBusy,
             Error::LlmTimedOut { provider },
             Error::LlmFailed {

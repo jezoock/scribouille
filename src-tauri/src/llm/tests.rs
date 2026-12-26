@@ -417,8 +417,8 @@ fn llm_4_one_run_at_a_time() {
 fn llm_5_ends_with_the_line_that_says_why() {
     for (script, detail) in [
         (
-            "read\ncomplain Warning: old version\ncomplain Not logged in. Key: a-secret-key\ncomplain     at main.js:1\nexit 1",
-            "Not logged in. Key: …",
+            "read\ncomplain Warning: old version\ncomplain Not allowed: error. Key: a-secret-key\ncomplain     at main.js:1\nexit 1",
+            "Not allowed: error. Key: …",
         ),
         ("read\nexit 0", events::INCOMPLETE),
         ("read\nsay {\"type\":\"turn.completed\"}\nexit 0", events::INCOMPLETE),
@@ -431,6 +431,38 @@ fn llm_5_ends_with_the_line_that_says_why() {
         } else {
             assert_eq!(end, failed("codex", detail));
         }
+        desk.is_clean();
+    }
+}
+
+/// What Claude Code 2.1.358, Codex 0.180.0 and Gemini CLI 0.74.1 answer without an account.
+#[test]
+fn llm_5_tells_that_a_program_is_not_signed_in() {
+    for (name, provider, script) in [
+        (
+            "claude",
+            ProviderId::Claude,
+            r#"say {"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}
+exit 1"#,
+        ),
+        (
+            "codex",
+            ProviderId::Codex,
+            "complain Warning: old option\ncomplain Error: Not logged in. Run `codex login` or set CODEX_API_KEY.\nexit 1",
+        ),
+        (
+            "gemini",
+            ProviderId::Gemini,
+            "complain Please set an Auth method in your ~/.gemini/settings.json or specify one of these: GEMINI_API_KEY\nexit 41",
+        ),
+    ] {
+        let desk = Desk::new();
+        desk.install(name, &format!("read\n{script}"));
+        let (_, end) = desk.start(request(provider)).expect("a run").end();
+        assert_eq!(
+            end,
+            json!({ "kind": "failed", "error": { "code": "llmSignedOut", "provider": name } })
+        );
         desk.is_clean();
     }
 }

@@ -57,6 +57,8 @@ enum Failure {
     TimedOut,
     /// The program is no longer there.
     Missing,
+    /// The program has no account to use.
+    SignedOut,
     Failed(String),
 }
 
@@ -76,6 +78,7 @@ impl Job {
             Ok(Err(Failure::Stopped)) => return RunEvent::Cancelled,
             Ok(Err(Failure::TimedOut)) => Error::LlmTimedOut { provider },
             Ok(Err(Failure::Missing)) => Error::LlmUnavailable { provider },
+            Ok(Err(Failure::SignedOut)) => Error::LlmSignedOut { provider },
             Ok(Err(Failure::Failed(message))) => Error::LlmFailed {
                 provider,
                 detail: failure::tidy(&message, &self.machine.variables),
@@ -118,6 +121,10 @@ impl Job {
         let answer = reader.end(is_success, &mut send);
         let answer = answer.map_err(|message| {
             let message = message.or_else(|| failure::reason(&errors).map(str::to_owned));
+            let status = end.and_then(|status| status.code());
+            if failure::is_signed_out(provider, status, message.as_deref().unwrap_or_default()) {
+                return Failure::SignedOut;
+            }
             Failure::Failed(message.unwrap_or_else(|| match end {
                 Some(status) if !status.success() => format!("le programme s’est arrêté ({status})."),
                 _ => INCOMPLETE.into(),

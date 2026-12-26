@@ -109,8 +109,11 @@ describe('sc-app', () => {
       expect(find('h1').textContent).toBe('Le dernier train');
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, true]);
       const page = find('.sc-app__page').getBoundingClientRect();
-      const column = find('.sc-document__page').getBoundingClientRect();
+      const column = content().querySelector('p')!.getBoundingClientRect();
+      expect(column.left - page.left).toBeGreaterThan(8);
       expect(Math.abs(column.left - page.left - (page.right - column.right))).toBeLessThanOrEqual(1);
+      const toolbar = find('km-toolbar').getBoundingClientRect();
+      expect([toolbar.left, toolbar.right]).toEqual([page.left, page.right]);
       // The application takes the window, and only the zones scroll.
       expect(find('sc-app').getBoundingClientRect().height).toBe(window.innerHeight);
       await commands.drag('sc-splitter.--right', 800);
@@ -375,7 +378,7 @@ describe('sc-app', () => {
       await expect.poll(() => visible('header')).toBe(false);
       expect(noHorizontalScroll()).toBe(true);
       const exit = button(texts.leaveFocusMode).getBoundingClientRect();
-      expect(find('.sc-document__page .km-editor__content').getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
+      expect(content().querySelector('p')!.getBoundingClientRect().right).toBeLessThanOrEqual(exit.left);
     });
 
     it('opens one panel at a time over the text, and gives the keyboard back', async () => {

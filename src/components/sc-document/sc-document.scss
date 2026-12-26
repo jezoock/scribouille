@@ -35,21 +35,39 @@ sc-document {
   }
 }
 
-// A column of 65 to 75 characters, centred: the measure is counted in the font of the text.
+// The toolbar takes the whole width, and the text a column in the middle.
 .sc-document__page {
-  max-inline-size: calc(58ch + 2 * var(--sc-editor-gutter));
-  margin-inline: auto;
+  --sc-writing-measure: 58ch;
+
   font-family: var(--sc-font-family-writing);
   font-size: var(--sc-font-size-writing);
 }
 
+// Its letters all have the width of a figure, which is what a `ch` is.
+:root[data-text-font='typewriter'] .sc-document__page {
+  --sc-writing-measure: 65ch;
+}
+
 // The page is the whole zone, not a box in it: no border, and the caret is the focus of the text.
 sc-document km-editor {
-  --km-editor-border-color: transparent;
-  --km-editor-padding: #{ds.ds-spacing(4)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+  --km-editor-padding: #{ds.ds-spacing(4)} 0 #{ds.ds-spacing(8)};
   --km-editor-focus-color: transparent;
   --km-editor-readonly-background: transparent;
   --km-editor-source-background: transparent;
+
+  border: 0;
+}
+
+// The space beside the column belongs to the text: a click there goes to its line.
+sc-document .km-editor__content {
+  padding-inline: max(var(--sc-editor-gutter), (100% - var(--sc-writing-measure)) / 2);
+}
+
+// The page of a screenplay has its own width, in its own font.
+sc-document .km-editor--screenplay:not(.km-editor--source) .km-editor__content {
+  max-inline-size: none;
+  margin-inline: 0;
+  padding-inline: max(var(--sc-editor-gutter), (100% - 60ch) / 2);
 }
 
 sc-document km-editor > km-toolbar {
@@ -110,7 +128,8 @@ sc-document.--covered .sc-document__message.--protection {
 }
 
 .sc-document__front-matter {
-  margin: ds.ds-spacing(3) var(--sc-editor-gutter) 0;
+  // Above the toolbar, it starts as it does.
+  margin: ds.ds-spacing(2) ds.ds-spacing(4) 0;
   font-family: ds.ds-token(font-family, default);
   font-size: ds.ds-token(font-size, 100);
   color: var(--sc-color-ink-muted);
@@ -137,7 +156,7 @@ sc-editor.--focus {
   }
 
   km-editor {
-    --km-editor-padding: #{ds.ds-spacing(7)} var(--sc-editor-gutter) #{ds.ds-spacing(8)};
+    --km-editor-padding: #{ds.ds-spacing(7)} 0 #{ds.ds-spacing(8)};
   }
 
   .sc-document__front-matter,

@@ -23,6 +23,8 @@ Scribouille n'a pas de LLM : il se sert d'un programme déjà installé et conne
 | [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`) | Chez Google. Gemini en garde aussi une copie 30 jours sur l'ordinateur (`~/.gemini/tmp`) |
 | [Ollama](https://ollama.com) (`ollama`)                              | Nulle part : il reste sur l'ordinateur                                                   |
 
+Avant la première relecture, il faut s'être connecté une fois dans un terminal (sur Windows, PowerShell) : `claude`, puis `/login` ; `codex login` ; ou `gemini`, qui demande comment se connecter (`/auth` pour changer).
+
 ### Les réglages
 
 Le bouton en forme d'engrenage, ou `Ctrl+,` (`Cmd+,` sur un Mac), ouvre les réglages. Chaque choix est appliqué et enregistré tout de suite. Ils sont en cinq onglets :

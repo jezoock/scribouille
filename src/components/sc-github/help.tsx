@@ -12,8 +12,15 @@ const Steps: FunctionalComponent<{ steps: string[] }> = ({ steps }) => (
   </ol>
 );
 
+interface Props {
+  kind: HelpKind;
+  Title?: 'h3' | 'h4';
+  /** Nothing failed: there is nothing to do again. */
+  calm?: boolean;
+}
+
 /** How to get out of a failure, step by step. The application cannot open a browser: the addresses are typed. */
-export const Help: FunctionalComponent<{ kind: HelpKind; Title?: 'h3' | 'h4' }> = ({ kind, Title = 'h3' }) =>
+export const Help: FunctionalComponent<Props> = ({ kind, Title = 'h3', calm }) =>
   kind === 'install' ? (
     <div class="sc-github__help">
       <p>{texts.installIntro}</p>
@@ -28,7 +35,7 @@ export const Help: FunctionalComponent<{ kind: HelpKind; Title?: 'h3' | 'h4' }> 
     <div class="sc-github__help">
       <p>{texts.signedOutIntro}</p>
       <Title>{texts.cliTitle}</Title>
-      <Steps steps={texts.cliSteps} />
+      <Steps steps={calm ? texts.cliSteps : [...texts.cliSteps, texts.again]} />
       <Title>{texts.windowsTitle}</Title>
       <p>{texts.windowsText}</p>
     </div>
