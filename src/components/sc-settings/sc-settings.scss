@@ -98,18 +98,16 @@ sc-settings > .sc-dialog {
   }
 
   .sc-settings__tabs {
-    flex-direction: row;
+    flex-flow: row wrap;
     grid-column: 1 / -1;
     gap: 0;
-    padding: 0 ds.ds-spacing(2) ds.ds-spacing(1);
+    padding: 0 ds.ds-spacing(1) ds.ds-spacing(1);
     border-block-end: 1px solid var(--sc-color-line);
     font-size: ds.ds-token(font-size, 100);
 
-    // All five fit in the narrowest window.
-    overflow-x: auto;
-
+    // All five fit in the narrowest window, on a second line with a font that is too wide.
     button {
-      padding: ds.ds-spacing(1) 0.3rem;
+      padding: ds.ds-spacing(1);
       white-space: nowrap;
 
       &:focus-visible {
