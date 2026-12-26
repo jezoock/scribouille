@@ -201,4 +201,4 @@ To add a scenario, write what the user does and wait for what the user sees (`se
 - What is to happen before an autosave (1 s) is done while `type` is still under way: see `another-program.e2e.ts`.
 - The question of a native window is asked again when it is accepted in less than a second: `answer` takes this time.
 - On Linux, the web view does not see the end of a key that opened a native window, and gives the next press of the same key as a repeat, which `ds-trigger` ignores. After a native window, click.
-- `xdotool type` changes the keyboard for the letters with an accent, and loses some: `type` presses the keys of a French keyboard, which has no capital letter with an accent and no typographic apostrophe.
+- `type` presses the keys of a French keyboard, which has no capital letter with an accent and no typographic apostrophe. `accentKeys` in `linux.ts` says why it is not `xdotool type`.

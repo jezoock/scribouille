@@ -21,6 +21,12 @@ const keyNames: Record<string, string> = {
   ',': 'comma',
 };
 
+/**
+ * The keys of a French keyboard for the letters with an accent, by their place. By their name, or with `type`, xdotool changes the
+ * keyboard for each of them, and the application may read the key after the keyboard is changed back: the letter is lost.
+ */
+const accentKeys: Record<string, string> = { é: '11', è: '16', ç: '18', à: '19', ù: '48' };
+
 /** Asks a window to close, as a window manager does: there is none here, and xdotool only destroys. */
 const closeScript = `
 import ctypes as c, sys
@@ -111,8 +117,11 @@ class XWindow implements NativeWindow {
   }
 
   async type(text: string) {
-    // Not `xdotool type`: it changes the keyboard of the display for each letter with an accent, and loses some of them.
-    const names = [...text].map(letter => `U${letter.codePointAt(0)!.toString(16).padStart(4, '0')}`);
+    const names = [...text].map(letter => {
+      const code = letter.codePointAt(0)!;
+      if (code > 127 && !accentKeys[letter]) throw new Error(`The keyboard of the tests has no “${letter}”`);
+      return accentKeys[letter] ?? `U${code.toString(16).padStart(4, '0')}`;
+    });
     await this.xdotool('key', '--delay', '10', ...names);
   }
 
