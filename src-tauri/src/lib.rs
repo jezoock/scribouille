@@ -29,7 +29,9 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 /// Runs the application until its window closes.
 pub fn run() {
     // Before any thread starts: on Linux, it changes the environment. On the builder: its protocol comes before the window.
-    let builder = tauri::Builder::default().plugin(tauri_plugin_mplay3r::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_mplay3r::init())
+        .plugin(page::guard());
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(closing::menu::build)
