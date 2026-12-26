@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::disk::{failure, read_file, retry, Root};
+use crate::disk::{failure, read_file, retry, Root, LARGEST_FILE};
 use crate::documents::{self, DocumentType};
 use crate::error::{Error, Result};
 use crate::machine::Machine;
@@ -29,7 +29,7 @@ use crate::watch::lock;
 use merge::{Choice, Merged};
 use program::{network_failure, Git, IsStopped};
 use repository::{Item, Repo, Tree};
-use sync::{Exchange, Pending, LARGEST_FILE};
+use sync::{Exchange, Pending};
 use write::Step;
 
 /// A repository of GitHub: `owner/name`. Never an address, since git can run a program for some of them (`ext::…`).

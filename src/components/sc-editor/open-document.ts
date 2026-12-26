@@ -262,7 +262,7 @@ export class OpenDocument {
       this.refusals = 0;
     } catch (reason) {
       this.toWrite = true;
-      const isChange = ['conflict', 'notFound', 'notUtf8', 'notEditable'].includes(codeOf(reason));
+      const isChange = ['conflict', 'notFound', 'notUtf8', 'notEditable', 'tooLarge'].includes(codeOf(reason));
       // Refused again and again when nothing changed on the disk: the next try waits, as for any failure.
       if (!isChange || this.refusals === 2) throw reason;
       this.refusals++;
@@ -295,7 +295,7 @@ export class OpenDocument {
       }
     } else if (codeOf(reason) === 'notFound') {
       this.current = { kind: 'gone', reason };
-    } else if (['notUtf8', 'notEditable', 'outsideProject'].includes(codeOf(reason))) {
+    } else if (['notUtf8', 'notEditable', 'tooLarge', 'outsideProject'].includes(codeOf(reason))) {
       // Another application made it something that is never written.
       this.current = { kind: 'conflict', reason };
     } else {

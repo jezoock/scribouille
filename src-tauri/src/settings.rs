@@ -198,6 +198,10 @@ impl SettingsStore {
         }
         let text = serde_json::to_string_pretty(&file)? + "\n";
         fs::create_dir_all(&self.folder)?;
+        // An argument of the custom command can be a secret, and the others are the folders of the user. The files of the player
+        // are there too.
+        #[cfg(unix)]
+        let _ = fs::set_permissions(&self.folder, std::os::unix::fs::PermissionsExt::from_mode(0o700));
         if path.exists() {
             Draft::of(&path, text.as_bytes())?.replace(&path)
         } else {
@@ -474,6 +478,19 @@ mod tests {
             (DARK, Some(project.id()))
         );
         assert!(settings.custom_command.is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn nobody_else_reads_the_settings() {
+        use std::os::unix::fs::PermissionsExt;
+        let computer = Computer::new();
+        // As the player makes it, before the first setting.
+        fs::create_dir(computer.config()).expect("a folder");
+        fs::set_permissions(computer.config(), fs::Permissions::from_mode(0o755)).expect("for all");
+        write(computer.app(), DARK).expect("written");
+        let mode = fs::metadata(computer.config()).expect("a folder").permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
     }
 
     #[test]

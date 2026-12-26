@@ -18,13 +18,11 @@ use super::program::{network_failure, reason};
 use super::repository::{disk_failure, is_id, ChangeKind, Changes, Head, Item, Repo, Tree};
 use super::write::{self, Step};
 use super::SyncStep;
-use crate::disk::Draft;
+use crate::disk::{read_file, Draft, LARGEST_FILE};
 use crate::error::{Error, Result};
 use crate::project_file::PROJECT_FILE;
 use crate::watch::{Change, Folder};
 
-/// What GitHub refuses, in bytes.
-pub const LARGEST_FILE: u64 = 100 << 20;
 /// How many times to start again when someone else sends something at the same time.
 const ATTEMPTS: usize = 5;
 /// In `.git`: what is known of a merge that waits for the user.
@@ -48,7 +46,7 @@ impl Pending {
 
     /// None when no merge waits, or when the user has ended it with git.
     pub fn load(repo: &Repo) -> Result<Option<Self>> {
-        let content = match fs::read(Self::path(repo)) {
+        let content = match read_file(&Self::path(repo)) {
             Ok(content) => content,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(disk_failure(error)),

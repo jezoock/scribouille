@@ -38,6 +38,9 @@ pub enum Error {
     NotEditable { path: String },
     #[error("{path} is not UTF-8")]
     NotUtf8 { path: String },
+    /// More than `LARGEST_FILE`. It is left as it is.
+    #[error("{path} is too large")]
+    TooLarge { path: String },
     /// The system refuses the access, or the file is read-only.
     #[error("access to {path} is denied")]
     AccessDenied { path: String },

@@ -53,6 +53,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 - **DOC-8** A creation never replaces anything, and its folder must exist. A new document has `\n`, no byte order mark, and a final newline unless it is empty.
 - **DOC-9** A move never replaces anything, except to change the case of the same name. It takes a folder with all it holds, and not into itself (`invalidPath`).
 - **DOC-10** `entry_trash` uses the trash of the system. Without one, it fails (`trashUnavailable`) and deletes nothing.
+- **DOC-11** A file of more than 100 MiB is not read (`tooLarge`), nor written: a document, or `project.json`. The application could not show it, and one from elsewhere could take all the memory.
 
 ### Tags
 

@@ -41,6 +41,7 @@ const errors: ErrorTexts = {
   conflict: ({ path }) => `«\u00a0${path}\u00a0» a été modifié par une autre application.`,
   notEditable: ({ path }) => `«\u00a0${path}\u00a0» n’est pas un document que Scribouille peut modifier.`,
   notUtf8: ({ path }) => `«\u00a0${path}\u00a0» n’est pas en UTF-8. Il est laissé tel quel, pour ne pas l’abîmer.`,
+  tooLarge: ({ path }) => `«\u00a0${path}\u00a0» dépasse 100\u00a0Mo. C’est trop pour Scribouille, qui le laisse tel quel.`,
   accessDenied: ({ path }) => `L’accès à «\u00a0${path}\u00a0» est refusé.`,
   trashUnavailable: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas aller à la corbeille. Il n’a pas été supprimé.`,
   diskFailed: ({ detail }) => `Le disque a renvoyé une erreur\u00a0: ${detail}`,
