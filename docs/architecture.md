@@ -142,7 +142,7 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **The writes wait for each other** (`SavedPreferences`). Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
 - **No event for the others**: the panel of the review reads the settings and the programs again each time it opens, and so does the dialog.
 - **Shared with others**: the list of the programs with the panel of the review (`programs.tsx`, `choices.scss`), the frame with the dialogs of GitHub (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.
-- **The arguments** of the custom command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [contracts.md](security.md#the-custom-command).
+- **The arguments** of the custom command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [security.md](security.md#the-custom-command).
 
 ### Closing the window
 
