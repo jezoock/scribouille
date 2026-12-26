@@ -70,6 +70,18 @@ export default defineVitestConfig({
         },
       },
       {
+        // End to end: the compiled application on a home folder of its own, driven from outside. See test/e2e/.
+        test: {
+          name: 'e2e',
+          include: ['test/e2e/**/*.e2e.ts'],
+          environment: 'node',
+          // One application at a time: on Windows, they share their settings.
+          fileParallelism: false,
+          testTimeout: 120_000,
+          expect: { poll: { timeout: 20_000, interval: 50 } },
+        },
+      },
+      {
         // Browser tests: the production build (npm run build) in Chromium, driven by Playwright. CHROMIUM_PATH: a Chromium of the
         // machine, instead of the one `npx playwright install chromium` downloads for the version of Playwright of the project.
         test: {
