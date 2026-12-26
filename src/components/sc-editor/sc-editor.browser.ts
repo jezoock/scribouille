@@ -590,6 +590,20 @@ describe('sc-editor', () => {
     await expect.poll(message).toContain(texts.isGone('Un.md'));
   });
 
+  it('takes a click beside the column for one in the text', async () => {
+    await start({ 'Un.md': one });
+    await open('Un.md');
+    const zone = find('sc-document');
+    const line = content().querySelector('p')!.getBoundingClientRect();
+    const { left, top } = zone.getBoundingClientRect();
+    expect(line.left - left).toBeGreaterThan(40);
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.click(zone, { position: { x: 10, y: line.top - top + line.height / 2 } });
+    await hasFocus(content);
+    await type('X');
+    await expect.poll(() => content().querySelector('p')!.textContent).toMatch(/^X/);
+  });
+
   it('is quiet in a small window', async () => {
     await page.viewport(360, 240);
     await start({ 'Un document au nom vraiment très long.md': one });
