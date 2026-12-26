@@ -1,5 +1,6 @@
 // The keyboard shortcuts of the window: Ctrl (Command on a Mac) and Shift with a letter, and Ctrl with a comma for the settings, as
-// in most applications. They are read from the character, so that they are the same on every keyboard layout. None of them is one of `<km-editor>`, of the system or of the web view.
+// in most applications. They are read from the character, so that they are the same on every keyboard layout. None of them is one of
+// `<km-editor>`, of the system or of the web view.
 import { fr as texts } from '../../i18n/fr';
 
 export type Command = 'focusMode' | 'documents' | 'music' | 'settings';

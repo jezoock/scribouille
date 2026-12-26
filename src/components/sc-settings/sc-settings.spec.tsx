@@ -96,6 +96,25 @@ describe('sc-settings', () => {
     expect(root.querySelector('textarea')).toBeNull();
   });
 
+  it('can be closed while the programs are looked for again, and loses no choice made meanwhile', async () => {
+    const { backend, root, find, click, settle, chooseTheme, shown } = await mount();
+    const close = vi.fn();
+    root.addEventListener('scSettingsClose', close);
+    await click('[data-action="command"]');
+    const known = await backend.llm.providers();
+    let answer!: () => void;
+    vi.spyOn(backend.llm, 'providers').mockReturnValue(new Promise(resolve => (answer = () => resolve(known))));
+    await click('[data-action="program"]');
+    chooseTheme('dark');
+    await settle();
+    find('dialog').dispatchEvent(new Event('cancel'));
+    expect(close).toHaveBeenCalledOnce();
+    answer();
+    await settle();
+    expect(shown().theme).toBe('dark');
+    expect(await preferences(backend)).toEqual({ theme: 'dark', provider: 'custom' });
+  });
+
   it('changes nothing when the user gives up, and says why a command is refused', async () => {
     const { backend, root, click, type, failures, shown } = await mount();
     await click('[data-action="command"]');

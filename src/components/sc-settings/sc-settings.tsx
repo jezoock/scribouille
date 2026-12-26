@@ -132,7 +132,8 @@ export class ScSettings {
         this.draft = undefined;
         this.toFocus = '[data-action="command"]';
         this.announcement = texts.programChosen('custom');
-        await this.read();
+        // Not waited for: the native dialogs are closed, and Escape has to close this one.
+        this.saving = this.saving.then(() => this.read());
       }
     } catch (reason) {
       const isTooLong = toBackendError(reason).details.code === 'invalidArgument';
