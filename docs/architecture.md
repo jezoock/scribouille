@@ -198,6 +198,7 @@ npm run test:e2e
 To add a scenario, write what the user does and wait for what the user sees (`sees`, `until`) or for what is on the disk (`expect.poll`), never for a time. Good to know:
 
 - After a change of focus, the editor puts its selection back for some 20 ms: `canWrite` waits for it. Do not type before.
+- WebKit keeps the keys while the page is busy, but not a click nor the end of the window, which may come before the last letters: `type` waits for its text to be in the page. After `press`, wait for what it does.
 - What is to happen before an autosave (1 s) is done while `type` is still under way: see `another-program.e2e.ts`.
 - The question of a native window is asked again when it is accepted in less than a second: `answer` takes this time.
 - On Linux, the web view does not see the end of a key that opened a native window, and gives the next press of the same key as a repeat, which `ds-trigger` ignores. After a native window, click.

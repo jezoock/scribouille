@@ -204,8 +204,20 @@ export class Application {
     return this.window.press(keys);
   }
 
-  type(text: string) {
-    return this.window.type(text);
+  /**
+   * Types a text, and waits for the page to have it. The web view keeps the keys while the page is busy, but not a click nor the end
+   * of the window: these would come before the last letters.
+   */
+  async type(text: string) {
+    await this.window.type(text);
+    await this.until(
+      `“${text}” where the keyboard is`,
+      typed => {
+        const field = document.activeElement;
+        return (field instanceof HTMLInputElement ? field.value : (field?.textContent ?? '')).replaceAll('\u00a0', ' ').includes(typed);
+      },
+      text,
+    );
   }
 
   /** Opens a document from the tree, by its name there, and waits for the keyboard to be in its text. */
@@ -256,7 +268,7 @@ export class Application {
     await this.closeAtOnce();
   }
 
-  /** The same, right after the last key: nothing comes between them. */
+  /** The same, without a look at the page: right after `type`, the text is not saved yet. */
   async closeAtOnce() {
     await this.window.requestClose();
     await this.areOver();
