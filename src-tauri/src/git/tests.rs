@@ -1638,3 +1638,60 @@ fn git_6_no_version_of_a_document_is_ever_lost() {
         world.git(&mine.folder, &["fsck", "--strict"]);
     }
 }
+
+/// Git writes through the links of `.git`: its journal is added to the file that the link names.
+#[cfg(unix)]
+#[test]
+fn git_3_a_link_inside_the_repository_is_refused() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman", &[("a.md", b"a")]);
+    project.link();
+    project.sync_all();
+    let outside = world.path("outside");
+    let at = |path: &str| project.folder.join(".git").join(path);
+    for name in ["logs/HEAD", "logs/refs/heads/main", "index", "config", "refs/heads/main"] {
+        fs::write(&outside, fs::read(at(name)).expect(name)).expect("a file");
+        let before = fs::read(&outside).expect("a file");
+        fs::rename(at(name), at("kept")).expect("moved");
+        make_link(&outside, &at(name));
+        project.write_file("a.md", name.as_bytes());
+
+        let refused = Err(GitLimit::Elsewhere.into());
+        assert_eq!(status(project.app(), project.id()), refused, "{name}");
+        assert_eq!(project.try_sync(), refused, "{name}");
+        assert_eq!(fs::read(&outside).expect("a file"), before, "{name}");
+        fs::remove_file(at(name)).expect("removed");
+        fs::rename(at("kept"), at(name)).expect("moved back");
+    }
+    project.sync_all();
+}
+
+/// `git log` would write in the file that `--output` names.
+#[test]
+fn git_3_a_merge_that_the_folder_made_up_is_ignored() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman", &[("a.md", b"a")]);
+    project.link();
+    project.sync_all();
+    let outside = world.path("outside");
+    fs::write(&outside, "mine").expect("a file");
+    let id = world.git(&project.folder, &["rev-parse", "HEAD:a.md"]);
+    let head = world.git(&project.folder, &["rev-parse", "HEAD"]);
+    let output = format!("--output={}", outside.display());
+    let item = |mode: &str, id: &str| json!({ "mode": mode, "id": id });
+    for (commit, theirs) in [
+        (output.as_str(), item("100644", &id)),
+        ("main", item("100644", &id)),
+        (&head, item("100644", "--batch-all-objects")),
+        (&head, item(&format!("100644 {id}\tb.md\0100644"), &id)),
+    ] {
+        let pending = json!({ "theirs": commit, "choices": [{ "path": "a.md", "mine": null, "theirs": theirs }] });
+        project.write_file(".git/scribouille.json", pending.to_string().as_bytes());
+        let other = other_version(project.app(), project.id(), path("a.md"));
+        assert_eq!(fs::read(&outside).expect("a file"), b"mine");
+        assert_eq!(code(other), "notFound", "{commit}");
+        assert_eq!(project.status()["conflicts"], json!([]));
+    }
+}

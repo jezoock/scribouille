@@ -15,7 +15,7 @@ use tempfile::TempDir;
 
 use super::merge::{self, Choice, Merged, Refused};
 use super::program::{network_failure, reason};
-use super::repository::{disk_failure, ChangeKind, Changes, Head, Repo, Tree};
+use super::repository::{disk_failure, is_id, ChangeKind, Changes, Head, Item, Repo, Tree};
 use super::write::{self, Step};
 use super::SyncStep;
 use crate::disk::Draft;
@@ -54,12 +54,19 @@ impl Pending {
             Err(error) => return Err(disk_failure(error)),
         };
         // The next synchronisation finds again what a file that is not valid said.
-        let Ok(pending) = serde_json::from_slice::<Self>(&content) else {
+        let pending = serde_json::from_slice::<Self>(&content).ok();
+        let Some(pending) = pending.filter(Self::is_valid) else {
             return Ok(None);
         };
         let is_known = |commit: &str| Ok::<_, Error>(repo.commit(commit)?.is_some());
         let is_merged = is_known(&pending.theirs)? && is_known("HEAD")? && repo.is_ancestor(&pending.theirs, "HEAD")?;
         Ok((!is_merged).then_some(pending))
+    }
+
+    /// The file may come with a project from elsewhere, and what it says becomes arguments of git.
+    fn is_valid(&self) -> bool {
+        let mut items = self.choices.iter().filter_map(|choice| choice.theirs.as_ref());
+        is_id(&self.theirs) && items.all(Item::is_valid)
     }
 
     pub fn save(&self, repo: &Repo) -> Result<()> {
