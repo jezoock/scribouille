@@ -25,6 +25,7 @@ use crate::page;
 use crate::path::EntryPath;
 use crate::process::Stop;
 use crate::projects::{choose_folder, confirm, open_folder, opened, Project, ProjectId};
+use crate::settings::visible;
 use crate::watch::lock;
 use merge::{Choice, Merged};
 use program::{network_failure, Git, IsStopped};
@@ -363,13 +364,14 @@ pub fn link<R: Runtime>(app: &AppHandle<R>, project: ProjectId, repository: Repo
     if before.is_some_and(is_linked) {
         return Ok(true);
     }
-    let name = &opened.project.name;
+    // Both come with the folder.
+    let name = visible(&opened.project.name);
     let mut question = format!(
         "Lier le projet « {name} » à ce dépôt ?\n\n{address}\n\nChaque synchronisation y enverra tous les documents du projet. \
          Dans un dépôt public, tout le monde peut les lire."
     );
     if let Some(before) = before {
-        question += &format!("\n\nIl ne sera plus lié à {}.", safety::shown(before));
+        question += &format!("\n\nIl ne sera plus lié à {}.", visible(&safety::shown(before)));
     }
     if !confirm(app, "Lier à un dépôt GitHub", &question, "Lier")? {
         return Ok(false);

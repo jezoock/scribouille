@@ -415,6 +415,25 @@ fn git_1_links_a_project_after_a_question_with_the_whole_address() {
     assert_eq!(world.show("moi/essai", "a.md"), "a");
 }
 
+/// The name of a folder and its address come with a project from elsewhere: lines of theirs could pass for those of the question.
+#[cfg(unix)]
+#[test]
+fn git_1_the_question_shows_what_is_hidden_in_a_name() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman\n\u{202e}", &[("a.md", b"a")]);
+    world.git(&project.folder, &["init", "--quiet", "--initial-branch=main"]);
+    world.git(
+        &project.folder,
+        &["remote", "add", "origin", "https://example.org/a\nb"],
+    );
+    computer.refuse();
+    assert_eq!(link(project.app(), project.id(), repository(REPOSITORY)), Ok(false));
+    let question = computer.questions().concat();
+    assert!(question.contains("« Roman[U+000A][U+202E] »"), "{question}");
+    assert!(question.ends_with("example.org/a[U+000A]b."), "{question}");
+}
+
 #[test]
 fn git_1_a_project_inside_a_repository_is_not_linked() {
     let world = World::new();
@@ -1671,6 +1690,29 @@ fn git_3_a_link_inside_the_repository_is_refused() {
         fs::rename(at("kept"), at(name)).expect("moved back");
     }
     project.sync_all();
+}
+
+/// It is not one for git, which would make it, through the links that are there.
+#[cfg(unix)]
+#[test]
+fn git_3_a_link_in_what_is_not_yet_a_repository_is_refused() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman", &[("a.md", b"a")]);
+    let outside = world.path("outside");
+    let dot_git = project.folder.join(".git");
+    fs::create_dir(&dot_git).expect("a folder");
+    for name in ["HEAD", "config"] {
+        make_link(&outside, &dot_git.join(name));
+        let refused = Err(GitLimit::Elsewhere.into());
+        assert_eq!(
+            link(project.app(), project.id(), repository(REPOSITORY)),
+            refused,
+            "{name}"
+        );
+        assert!(!outside.exists(), "{name}");
+        fs::remove_file(dot_git.join(name)).expect("removed");
+    }
 }
 
 /// `git log` would write in the file that `--output` names.

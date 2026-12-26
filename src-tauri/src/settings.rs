@@ -256,7 +256,7 @@ const QUESTION_LINE: usize = 60;
 
 /// How a question shows a text that comes from the page or from the disk: what cannot be seen, or changes the order of the rest,
 /// becomes its code.
-fn visible(text: &str) -> String {
+pub fn visible(text: &str) -> String {
     let mut shown = String::new();
     let mut last = ' ';
     for character in text.chars() {

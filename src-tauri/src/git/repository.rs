@@ -102,11 +102,13 @@ impl Repo {
             Err(error) => return Err(disk_failure(error)),
             // A file: the repository of a worktree or of a submodule is elsewhere.
             Ok(metadata) if !metadata.is_dir() => return Err(GitLimit::Elsewhere.into()),
-            Ok(_) if !at.join("HEAD").exists() => return Ok(None),
             Ok(_) => (),
         }
         if at.join("commondir").exists() || at.join("objects/info/alternates").exists() || has_link(&at) {
             return Err(GitLimit::Elsewhere.into());
+        }
+        if !at.join("HEAD").exists() {
+            return Ok(None);
         }
         let config = read_config(&git, &folder)?;
         if let Some((key, _)) = config.iter().find(|(key, _)| !safety::is_harmless(key)) {
