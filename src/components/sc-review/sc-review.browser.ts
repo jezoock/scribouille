@@ -162,7 +162,7 @@ describe('the choice of an action', () => {
     await start({ 'Un.md': one }, null);
     await open('Un.md');
     await shortcut();
-    await expect.poll(() => panel()?.textContent).toContain(texts.noProgram);
+    await expect.poll(() => panel()?.textContent).toContain(`${texts.noProgram} ${texts.orSettings}`);
     expect(all('[data-program]').map(element => element.dataset.program)).toEqual(['claude', 'codex', 'gemini', 'ollama']);
     expect(all('.sc-review-actions__panel button')).toEqual([]);
     await type('{Escape}');

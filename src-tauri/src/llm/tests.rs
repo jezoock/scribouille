@@ -445,6 +445,43 @@ fn llm_5_a_crash_is_a_failure() {
 }
 
 #[test]
+fn llm_1_the_custom_command_is_available_while_its_program_is_there() {
+    let desk = Desk::new();
+    let app = desk.app.handle();
+    app.manage(settings::SettingsStore::new(desk.path("config")));
+    let is_available = || {
+        let providers = providers(app).expect("the programs");
+        providers.last()
+            == Some(&Provider {
+                id: ProviderId::Custom,
+                available: true,
+            })
+    };
+    assert!(!is_available());
+
+    let program = desk.install("mine", "read\nprint text");
+    settings::update(app, |file| {
+        file.custom_command = Some(settings::CustomCommand {
+            program: program.to_str().expect("UTF-8").into(),
+            arguments: vec!["--quiet".into()],
+        });
+    })
+    .expect("written");
+    assert!(is_available());
+    let run = desk.start(request(ProviderId::Custom)).expect("a run");
+    assert_eq!(run.end().1, json!({ "kind": "done", "text": DONE }));
+    assert_eq!(desk.read("arguments"), "--quiet");
+
+    fs::remove_file(program).expect("removed");
+    assert!(!is_available());
+    let provider = ProviderId::Custom;
+    assert_eq!(
+        desk.start(request(provider)).err(),
+        Some(Error::LlmUnavailable { provider })
+    );
+}
+
+#[test]
 fn llm_5_a_program_that_disappears_is_no_longer_available() {
     let desk = Desk::new();
     let (_, end) = desk.run_custom(desk.path("gone"), &[], request(ProviderId::Custom));
@@ -558,4 +595,26 @@ fn llm_2_a_command_file_gets_the_same_arguments() {
         "done"
     );
     assert_eq!(desk.read("arguments"), ProviderId::Claude.arguments().join("\n"));
+}
+
+/// An argument of the custom command stays one for `cmd.exe` too.
+#[cfg(windows)]
+#[test]
+fn llm_2_an_argument_is_never_a_command_for_a_command_file() {
+    let desk = Desk::new();
+    desk.install("program", "read\nprint text");
+    let arguments = [
+        "a\" & echo x> \"%~dp0made\" & \"",
+        "& echo x> made",
+        "%PATH%",
+        "^& | < >",
+        "a b",
+    ];
+    for name in ["mine.cmd", "mine.BAT"] {
+        fs::write(desk.path(name), "@ECHO off\r\n\"%~dp0program.exe\" %*\r\n").expect("a file");
+        let (_, end) = desk.run_custom(desk.path(name), &arguments, request(ProviderId::Custom));
+        assert_eq!(end, RunEvent::Done { text: DONE.into() });
+        assert_eq!(desk.read("arguments"), arguments.join("\n"));
+        assert!(!desk.path("made").exists());
+    }
 }

@@ -41,6 +41,7 @@ impl Drop for TemporaryFolder {
 #[derive(Clone, Default)]
 struct Person {
     folders: Arc<Mutex<VecDeque<Option<PathBuf>>>>,
+    files: Arc<Mutex<VecDeque<Option<PathBuf>>>>,
     has_no_trash: Arc<AtomicBool>,
     refuses: Arc<AtomicBool>,
     questions: Arc<Mutex<Vec<String>>>,
@@ -49,6 +50,10 @@ struct Person {
 impl Native for Person {
     fn choose_folder(&self, _title: &str) -> Option<PathBuf> {
         lock(&self.folders).pop_front().expect("the test chooses a folder")
+    }
+
+    fn choose_file(&self, _title: &str) -> Option<PathBuf> {
+        lock(&self.files).pop_front().expect("the test chooses a file")
     }
 
     fn confirm(&self, _title: &str, question: &str, _action: &str) -> bool {
@@ -110,6 +115,11 @@ impl Computer {
     /// The user chooses this folder in the next dialog, or gives up.
     pub fn choose(&self, folder: Option<&Path>) {
         lock(&self.person.folders).push_back(folder.map(Path::to_path_buf));
+    }
+
+    /// The user chooses this file in the next dialog, or gives up.
+    pub fn choose_file(&self, file: Option<&Path>) {
+        lock(&self.person.files).push_back(file.map(Path::to_path_buf));
     }
 
     /// The user gives up at the next question.

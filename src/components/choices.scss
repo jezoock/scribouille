@@ -1,0 +1,63 @@
+// Choices one under the other, each with what it does: the actions of a review, and the programs (programs.tsx).
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.sc-choices {
+  display: grid;
+  gap: ds.ds-spacing(1);
+
+  // The names line up with the title.
+  margin: 0 calc(-1 * #{ds.ds-spacing(2)});
+  padding: 0;
+  list-style: none;
+}
+
+.sc-choice {
+  display: grid;
+  gap: 0.125rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: ds.ds-spacing(2);
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  span {
+    color: var(--sc-color-ink-muted);
+    font-size: ds.ds-token(font-size, 100);
+  }
+
+  em {
+    color: var(--sc-color-ink-muted);
+    font-style: normal;
+    font-weight: normal;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--sc-color-surface-sunken);
+  }
+
+  // A program to choose, among those that are not there.
+  &[data-program] {
+    border: 1px solid var(--sc-color-line);
+  }
+
+  &[aria-current='true'] {
+    border-color: var(--sc-color-accent);
+  }
+
+  &.--missing {
+    border-color: transparent;
+    background: transparent;
+    color: var(--sc-color-ink-muted);
+    cursor: default;
+
+    strong {
+      font-weight: normal;
+    }
+  }
+}

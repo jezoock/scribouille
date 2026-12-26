@@ -23,6 +23,14 @@ Scribouille n'a pas de LLM : il se sert d'un programme déjà installé et conne
 | [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`) | Chez Google. Gemini en garde aussi une copie 30 jours sur l'ordinateur (`~/.gemini/tmp`) |
 | [Ollama](https://ollama.com) (`ollama`)                              | Nulle part : il reste sur l'ordinateur                                                   |
 
+### Les réglages
+
+Le bouton en forme d'engrenage, ou `Ctrl+,` (`Cmd+,` sur un Mac), ouvre les réglages : le thème, le programme qui relit les textes, et la commande personnalisée. Chaque choix est appliqué et enregistré tout de suite.
+
+La **commande personnalisée** sert à utiliser un autre LLM que ceux du tableau. On tape ses arguments, un par ligne et sans guillemets, puis on choisit le programme. Scribouille montre la commande entière et demande un accord avant de l'enregistrer. À chaque relecture, le programme reçoit la consigne et le texte sur son entrée standard, et doit écrire le texte corrigé, et rien d'autre, sur sa sortie standard. Les arguments sont enregistrés en clair : il ne faut pas y mettre de mot de passe.
+
+Par exemple, avec [LLM](https://llm.datasette.io) (`llm`), les trois arguments sont `--no-log` (ne pas garder une copie du texte), `--model`, puis le nom d'un modèle que donne la commande `llm models`.
+
 L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https://stenciljs.com/), [dot-stash](https://github.com/jezoock/dot-stash), [k-meleon](https://github.com/jezoock/k-meleon) et [mPlay3r](https://github.com/jezoock/mPlay3r). Leur assemblage est décrit dans [docs/architecture.md](docs/architecture.md) (en anglais).
 
 ## Prérequis

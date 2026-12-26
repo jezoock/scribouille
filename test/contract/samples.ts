@@ -49,7 +49,6 @@ export const events: { [Name in keyof Events]: Events[Name][] } = {
 
 /** An error of each code. */
 export const errors: CommandError[] = [
-  {"code":"notImplemented","command":"project_open"},
   {"code":"invalidArgument","name":"tag"},
   {"code":"internal","detail":"exit status: 1"},
   {"code":"invalidPath","path":"../notes.md"},
@@ -68,6 +67,7 @@ export const errors: CommandError[] = [
   {"code":"projectFileTooRecent"},
   {"code":"tagNotFound"},
   {"code":"tagExists","name":"À relire"},
+  {"code":"notAProgram"},
   {"code":"llmUnavailable","provider":"claude"},
   {"code":"llmBusy"},
   {"code":"llmTimedOut","provider":"claude"},

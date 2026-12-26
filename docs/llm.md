@@ -93,7 +93,9 @@ Cannot be turned off: the conversation, **text included**, is kept in `~/.gemini
 
 ### The custom command
 
-The program and the arguments that the user accepted, the prompt on the standard input, and the answer, without anything else, on the standard output. It is available when the file is there.
+The program and the arguments that the user accepted, the prompt on the standard input, and the answer, without anything else, on the standard output. It is available when the file is there and can be started. The user sets it in the settings: see [contracts.md](contracts.md#the-custom-command).
+
+The prompt is the instruction and the text, in UTF-8. The answer is the whole text that takes the place of the one it got, in UTF-8. An exit code other than 0 is a failure, whose reason is taken from the standard error. The working folder is an empty one, so a relative path in an argument leads nowhere.
 
 ## Checking a new version
 

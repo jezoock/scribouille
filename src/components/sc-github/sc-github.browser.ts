@@ -33,6 +33,8 @@ const start = async () => {
   document.body.replaceChildren(app);
   await customElements.whenDefined('sc-app');
   await expect.poll(() => node('Chapitres')).not.toBeNull();
+  // The window gives the keyboard to its text once it is there: a key pressed before would be lost.
+  await hasFocus('.sc-editor__empty');
   const backend = app.backend as Simulation;
   const [{ id }] = await backend.projects.recent();
   const onDisk = (path: string) => {

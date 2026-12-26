@@ -624,12 +624,13 @@ export const describeSettings = (create: () => Harness) => {
       const { backend, cancelNextDialog } = create();
       cancelNextDialog();
       expect(await backend.settings.chooseCommand(['--quiet'])).toBeNull();
-      expect((await backend.settings.read()).customCommand).toBeNull();
+      expect(await backend.settings.read()).toMatchObject({ customCommand: null, preferences: { provider: null } });
 
       const command = await backend.settings.chooseCommand(['--quiet']);
       expect(command?.arguments).toEqual(['--quiet']);
-      expect((await backend.settings.read()).customCommand).toEqual(command);
+      expect(await backend.settings.read()).toMatchObject({ customCommand: command, preferences: { provider: 'custom' } });
       expect((await backend.llm.providers()).at(-1)).toEqual({ id: 'custom', available: true });
+      expect(await refusal(backend.settings.chooseCommand(['a'.repeat(5000)]))).toBe('invalidArgument');
     });
   });
 };

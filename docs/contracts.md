@@ -89,7 +89,7 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 ### Settings
 
 - **SET-1** `settings_write` changes the `preferences` only.
-- **SET-2** The custom command changes only through `settings_choose_command`: see [the custom command](#the-custom-command).
+- **SET-2** The custom command changes only through `settings_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews (`preferences.provider`), in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](#the-custom-command).
 
 ### Window
 
@@ -133,7 +133,7 @@ A field that an older version can ignore does not change `version`. Another chan
 
 - Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. The player is the exception: see [Music](#music). A test calls every command, and some that are not listed.
 - The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
-- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
+- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
 - A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
 - The content security policy has no remote origin: only this computer, for the IPC and for the music (`media-src`). A Rust test has the list.
 
@@ -165,12 +165,25 @@ A path that is allowed can still go through a link. The rules for the disk, whic
 
 ### The custom command
 
-For T18:
-
 1. The page calls `settings_choose_command` with the arguments the user typed. It never names a program.
 2. Rust opens a native dialog where the user chooses the program.
-3. Rust shows, in a native dialog, the whole path of the program and each argument on its own line, with control and direction characters made visible. The default button is _Cancel_. Arguments too long to be shown entirely are refused (`invalidArgument`).
+3. Rust shows, in a native question, the whole path of the program and each argument, with its number, on its own line.
 4. Accepted, the command is saved in `settings.json`. A run starts this program with these arguments, without a shell, and the text on its standard input.
+
+What the question shows is what runs:
+
+- Control and direction characters, and those that are drawn as nothing, become their code (`[U+202E]`). The spaces that could be missed become `␣`. An empty argument is `(vide)`.
+- A line of more than 60 characters is folded, and what follows starts with `↳`: a system may let a long word leave the screen.
+- What does not hold in 20 lines, path included, is refused (`invalidArgument`), and so is an argument with a null character or an end of line. This is checked before the first dialog, then again with the path.
+- The default button is the one that accepts: the native dialogs give no choice. What protects from an Enter meant for something else is the second question of `projects::confirm`.
+
+Also:
+
+- `notAProgram`: what the user chose cannot be started, or its path is not UTF-8 and could not be written in the settings. A program is an absolute path to a file, executable on macOS and Linux, and `.exe`, `.com`, `.cmd` or `.bat` on Windows. For the last two, the standard library of Rust escapes the arguments for `cmd.exe`, and refuses to start when it cannot.
+- A second call while the user is asked gives null, and opens nothing.
+- On macOS, the dialog gives the target of a link. When a known folder of programs ([llm.md](llm.md#finding-them)) has a link of the same name to the same file, this link is what is shown and saved: the target of a Homebrew program has its version in its path, and goes away with the next update. A link of another name is not looked for.
+- When the program is gone, `llm_providers` says that `custom` is not available. The command stays in the settings: it works again when the program comes back.
+- The file itself can change after the question: only its path is accepted, as for any program.
 
 ## For the next tasks
 

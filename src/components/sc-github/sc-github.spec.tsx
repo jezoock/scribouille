@@ -151,7 +151,7 @@ describe('sc-github', () => {
     await app.type('moi/roman');
     app.backend.controls.failNext({ code: 'gitUnsupported', reason: 'insideRepository' });
     await app.click('dialog [data-answer="confirm"]');
-    expect(app.find('.sc-github__error')!.textContent).toBe(errorText({ code: 'gitUnsupported', reason: 'insideRepository' }));
+    expect(app.find('.sc-dialog__error')!.textContent).toBe(errorText({ code: 'gitUnsupported', reason: 'insideRepository' }));
     await app.click('dialog [data-answer="confirm"]');
     await app.click('dialog [data-answer="confirm"]');
     expect(app.find('dialog')).toBeNull();
@@ -363,12 +363,12 @@ describe('sc-github', () => {
     const resolve = vi.spyOn(app.backend.git, 'resolve');
     await app.click('dialog [data-choice="both"]');
     expect(resolve).not.toHaveBeenCalled();
-    expect(app.find('.sc-github__error')!.textContent).toContain('full');
+    expect(app.find('.sc-dialog__error')!.textContent).toContain('full');
 
     resolve.mockRejectedValueOnce(new BackendError({ code: 'gitBusy' }));
     await app.click('dialog [data-choice="both"]');
     const name = '01 - Le départ (autre version)';
-    expect(app.find('.sc-github__error')!.textContent).toContain(texts.choice.copyKept(name));
+    expect(app.find('.sc-dialog__error')!.textContent).toContain(texts.choice.copyKept(name));
     expect(app.root.querySelector('.sc-github__choice')).not.toBeNull();
     create.mockClear();
     await app.click('dialog [data-choice="both"]');
@@ -423,7 +423,7 @@ describe('sc-github', () => {
     save.mockResolvedValue(false);
     const resolve = vi.spyOn(app.backend.git, 'resolve');
     await choose(app, chapter);
-    expect(app.find('.sc-github__error')!.textContent).toBe(texts.choice.notSaved);
+    expect(app.find('.sc-dialog__error')!.textContent).toBe(texts.choice.notSaved);
     expect(app.root.querySelector('dialog [data-choice]')).toBeNull();
     await app.click('dialog [data-answer="cancel"]');
     expect(app.find('dialog')).toBeNull();

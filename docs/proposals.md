@@ -22,7 +22,7 @@
 - In the source view, the source; in the rich view, what `<km-editor>` gives in the syntax of the type.
 - Nothing from an empty document, nor from one that is read-only in its view: the panel says why.
 
-The program is asked the first time, and never chosen silently: the text may leave the computer. The panel says where it goes each time. The programs are looked for each time the panel opens.
+The program is asked the first time, and never chosen silently: the text may leave the computer. The panel says where it goes each time. The programs are looked for each time the panel opens. The same list is in the settings, where the user can also set a command of their own.
 
 ## What is shown is what is written
 

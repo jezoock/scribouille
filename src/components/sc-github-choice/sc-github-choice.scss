@@ -1,6 +1,6 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
-.sc-github__dialog .sc-github__path {
+.sc-dialog .sc-github__path {
   color: var(--sc-color-ink-muted);
   font-size: ds.ds-token(font-size, 100);
 }
@@ -94,13 +94,13 @@
   text-align: center;
 }
 
-.sc-github__dialog .sc-github__note {
+.sc-dialog .sc-github__note {
   margin-block: ds.ds-spacing(3) 0;
   color: var(--sc-color-ink-muted);
   font-size: ds.ds-token(font-size, 100);
 }
 
-.sc-github__dialog .sc-github__question {
+.sc-dialog .sc-github__question {
   margin-block: ds.ds-spacing(3) 0;
 }
 

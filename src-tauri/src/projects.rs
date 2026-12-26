@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, MessageDialogButtons};
 
 use crate::disk::{failure, Root};
 use crate::error::{Error, Result};
@@ -52,6 +52,8 @@ const READING_TIME: Duration = Duration::from_secs(1);
 pub trait Native: Send + Sync + 'static {
     /// Asks for a folder. None when the user gives up.
     fn choose_folder(&self, title: &str) -> Option<PathBuf>;
+    /// Asks for a file. None when the user gives up.
+    fn choose_file(&self, title: &str) -> Option<PathBuf>;
     /// Asks a question, whose answer is the name of an action or "Annuler". False when the user gives up.
     fn confirm(&self, title: &str, question: &str, action: &str) -> bool;
     /// Sends an entry to the trash of the system. False when it cannot: the entry is then still there.
@@ -60,13 +62,23 @@ pub trait Native: Send + Sync + 'static {
 
 struct System<R: Runtime>(AppHandle<R>);
 
+impl<R: Runtime> System<R> {
+    fn file_dialog(&self, title: &str) -> FileDialogBuilder<R> {
+        let dialog = self.0.dialog().file().set_title(title);
+        match self.0.get_webview_window("main") {
+            Some(window) => dialog.set_parent(&window),
+            None => dialog,
+        }
+    }
+}
+
 impl<R: Runtime> Native for System<R> {
     fn choose_folder(&self, title: &str) -> Option<PathBuf> {
-        let mut dialog = self.0.dialog().file().set_title(title);
-        if let Some(window) = self.0.get_webview_window("main") {
-            dialog = dialog.set_parent(&window);
-        }
-        dialog.blocking_pick_folder()?.into_path().ok()
+        self.file_dialog(title).blocking_pick_folder()?.into_path().ok()
+    }
+
+    fn choose_file(&self, title: &str) -> Option<PathBuf> {
+        self.file_dialog(title).blocking_pick_file()?.into_path().ok()
     }
 
     fn confirm(&self, title: &str, question: &str, action: &str) -> bool {
@@ -149,6 +161,11 @@ pub fn opened<R: Runtime>(app: &AppHandle<R>, project: &ProjectId) -> Result<Arc
 /// Asks the user for a folder. None when the user gives up.
 pub fn choose_folder<R: Runtime>(app: &AppHandle<R>, title: &str) -> Result<Option<PathBuf>> {
     Ok(state(app)?.native.choose_folder(title))
+}
+
+/// Asks the user for a file. None when the user gives up.
+pub fn choose_file<R: Runtime>(app: &AppHandle<R>, title: &str) -> Result<Option<PathBuf>> {
+    Ok(state(app)?.native.choose_file(title))
 }
 
 /// Asks the user to accept an action. False when the user gives up.

@@ -3,7 +3,7 @@ import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
 import type { Project } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
-import { Dialog, openDialog } from '../sc-github/dialog';
+import { Dialog, openDialog } from '../dialog';
 import { RepositoryField, readField } from '../sc-github/repository-field';
 
 const texts = fr.github;
@@ -11,7 +11,7 @@ const texts = fr.github;
 /** The dialog that links the project to a repository, then offers the first synchronisation, which it does not start itself. */
 @Component({
   tag: 'sc-github-link',
-  styleUrls: ['../sc-github/dialog.scss'],
+  styleUrls: ['../dialog.scss', '../sc-github/dialog.scss'],
 })
 export class ScGithubLink {
   @Element() host!: HTMLElement;
@@ -82,10 +82,10 @@ export class ScGithubLink {
             ))}
           </ol>
         </details>
-        <p class="sc-github__error" role="status">
+        <p class="sc-dialog__error" role="status">
           {this.error}
         </p>
-        <div class="sc-github__buttons">
+        <div class="sc-dialog__buttons">
           <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={this.close}>
             {fr.cancel}
           </ds-trigger>
@@ -102,7 +102,7 @@ export class ScGithubLink {
       <div>
         <p role="status">{texts.linked(repository)}</p>
         <p>{texts.firstSync}</p>
-        <div class="sc-github__buttons">
+        <div class="sc-dialog__buttons">
           <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={this.close}>
             {texts.later}
           </ds-trigger>

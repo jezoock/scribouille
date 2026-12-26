@@ -42,7 +42,7 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T15 | scribouille | mPlay3r : une ligne dans la barre du haut, le lecteur entier dans le panneau de droite, avec le thème de l'app      | T05, T09      | terminée |
 | T16 | scribouille | Lancement des CLI LLM : flux, annulation, isolation                                                                 | T02           | terminée |
 | T17 | scribouille | Nettoyer, améliorer, modifier le texte, avec l'aperçu des différences                                               | T04, T11, T16 | terminée |
-| T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 |          |
+| T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 | terminée |
 | T19 | scribouille | Tests de bout en bout, accessibilité, sécurité                                                                      | T18           |          |
 | T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19           |          |
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { Backend } from '../../backend/backend';
+import type { Theme } from '../../backend/generated';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 
@@ -74,7 +75,11 @@ const dark = {
   toolbar: 'rgb(29, 27, 24)',
 };
 
-const radio = (name: string) => find<HTMLInputElement>(`sc-theme input[aria-label="${name}"]`);
+const radio = (value: Theme) => find<HTMLInputElement>(`sc-theme input[value="${value}"]`);
+const openSettings = async () => {
+  await userEvent.click(button(texts.settings.title));
+  await hasFocus(() => find('sc-theme input:checked'));
+};
 
 /** The longest line of the longest paragraph of the text, in characters. */
 const measure = () => {
@@ -312,31 +317,36 @@ describe('sc-app', () => {
   describe('the theme', () => {
     it('follows the system, unless the user chose light or dark', async () => {
       await mount();
-      expect(radio(texts.themeSystem).checked).toBe(true);
+      await openSettings();
+      expect(radio('system').checked).toBe(true);
       expect(colors()).toEqual(light);
       await commands.emulateColorScheme('dark');
       await expect.poll(colors).toEqual(dark);
 
-      await userEvent.click(radio(texts.themeLight));
+      await userEvent.click(radio('light'));
       await expect.poll(colors).toEqual(light);
-      await userEvent.click(radio(texts.themeDark));
+      await userEvent.click(radio('dark'));
       await commands.emulateColorScheme('light');
       await expect.poll(colors).toEqual(dark);
 
       // With the keyboard: the arrows of a group of radios.
-      radio(texts.themeDark).focus();
+      radio('dark').focus();
       await userEvent.keyboard('{ArrowRight}');
-      await expect.poll(() => radio(texts.themeSystem).checked).toBe(true);
+      await expect.poll(() => radio('system').checked).toBe(true);
       await expect.poll(colors).toEqual(light);
     });
 
     it('is kept, and applies to the welcome screen too', async () => {
       const { backend } = await mount();
-      await userEvent.click(radio(texts.themeDark));
+      await openSettings();
+      await userEvent.click(radio('dark'));
+      await expect.poll(async () => (await backend!.settings.read()).preferences.theme).toBe('dark');
+      await userEvent.keyboard('{Escape}');
       await userEvent.click(button(texts.closeProject));
       await append(backend);
       await expect.poll(() => visible('sc-welcome ds-trigger')).toBe(true);
-      expect(radio(texts.themeDark).checked).toBe(true);
+      await openSettings();
+      expect(radio('dark').checked).toBe(true);
       expect(style('body', 'backgroundColor')).toBe(dark.page);
     });
   });
@@ -356,7 +366,7 @@ describe('sc-app', () => {
       for (const spacing of ['normal', '1em']) {
         find('.sc-app__project').style.letterSpacing = spacing;
         expect(noHorizontalScroll()).toBe(true);
-        for (const element of document.querySelectorAll('header button, header input')) {
+        for (const element of document.querySelectorAll('header button')) {
           const { left, right } = element.getBoundingClientRect();
           expect([left >= 0, right <= w]).toEqual([true, true]);
         }
@@ -477,9 +487,8 @@ describe('sc-app', () => {
   });
 
   it('keeps a message clear of the way out of the focus mode', async () => {
-    const { backend } = await mount();
-    backend!.settings.write = () => Promise.reject({ code: 'diskFailed', detail: 'plus de place' });
-    await userEvent.click(radio(texts.themeDark));
+    await mount();
+    find('sc-editor').dispatchEvent(new CustomEvent('scError', { detail: { reason: { code: 'diskFailed', detail: 'plus de place' } } }));
     await expect.poll(() => visible('ds-alert')).toBe(true);
     await shortcut('F');
     await expect.poll(() => visible('header')).toBe(false);

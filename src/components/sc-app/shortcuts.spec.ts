@@ -24,7 +24,17 @@ describe('the shortcuts of the window', () => {
     expect(commandOf(press({ ctrlKey: true, altKey: true }), false)).toBeUndefined();
   });
 
+  it('take the comma without Shift for the settings', () => {
+    const comma = { key: ',', shiftKey: false };
+    expect(commandOf(press({ ...comma, ctrlKey: true }), false)).toBe('settings');
+    expect(commandOf(press({ ...comma, metaKey: true }), true)).toBe('settings');
+    expect(commandOf(press({ ...comma, ctrlKey: true, shiftKey: true }), false)).toBeUndefined();
+    expect(commandOf(press(comma), false)).toBeUndefined();
+  });
+
   it('are shown as the system does', () => {
+    expect([shortcutLabel('settings', false), shortcutLabel('settings', true)]).toEqual(['Ctrl+,', '⌘,']);
+    expect(ariaShortcut('settings', false)).toBe('Control+,');
     expect(shortcutLabel('focusMode', false)).toBe('Ctrl+Maj+F');
     expect(shortcutLabel('music', true)).toBe('⇧⌘M');
     expect(ariaShortcut('documents', false)).toBe('Control+Shift+D');

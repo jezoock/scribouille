@@ -70,7 +70,7 @@ commands! {
     /// Replaces the settings the page may change.
     settings::write as settings_write(preferences: Preferences) -> ();
     /// Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
-    /// command. Null when the user gives up.
+    /// command and the LLM to use. Null when the user gives up, or when another call is asking.
     settings::choose_command as settings_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
 
     /// Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing

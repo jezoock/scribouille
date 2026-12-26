@@ -9,7 +9,7 @@ describe('sc-theme', () => {
     const { root } = await render(<sc-theme value="dark" onScThemeChange={(event: CustomEvent) => change(event.detail)}></sc-theme>);
     expect(root.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe(texts.theme);
     const radios = Array.from(root.querySelectorAll('input'));
-    expect(radios.map(radio => radio.getAttribute('aria-label'))).toEqual([texts.themeSystem, texts.themeLight, texts.themeDark]);
+    expect(radios.map(radio => radio.closest('label')!.textContent!.trim())).toEqual([texts.themeSystem, texts.themeLight, texts.themeDark]);
     expect(radios.map(radio => radio.checked)).toEqual([false, false, true]);
     radios[1].dispatchEvent(new Event('change'));
     expect(change).toHaveBeenCalledExactlyOnceWith('light');

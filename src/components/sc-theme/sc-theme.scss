@@ -6,7 +6,7 @@ sc-theme {
 
 .sc-theme__options {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   padding: 2px;
   border-radius: ds.ds-radius(md);
   background: var(--sc-color-surface-sunken);
@@ -14,11 +14,11 @@ sc-theme {
 
 // The radio covers its label: it takes the clicks, and the label draws its state.
 .sc-theme__option {
-  display: grid;
-  place-items: center;
+  display: flex;
+  gap: ds.ds-spacing(1);
+  align-items: center;
   position: relative;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  padding: ds.ds-spacing(1) ds.ds-spacing(3);
   border-radius: ds.ds-radius(sm);
   color: var(--sc-color-ink-muted);
   cursor: pointer;
