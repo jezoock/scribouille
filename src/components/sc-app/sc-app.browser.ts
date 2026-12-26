@@ -75,10 +75,10 @@ const dark = {
   toolbar: 'rgb(29, 27, 24)',
 };
 
-const radio = (value: Theme) => find<HTMLInputElement>(`sc-theme input[value="${value}"]`);
+const radio = (value: Theme) => find<HTMLInputElement>(`[name="sc-settings-theme"][value="${value}"]`);
 const openSettings = async () => {
   await userEvent.click(button(texts.settings.title));
-  await hasFocus(() => find('sc-theme input:checked'));
+  await hasFocus(() => find('sc-settings [role="tab"][aria-selected="true"]'));
 };
 
 /** The longest line of the longest paragraph of the text, in characters. */

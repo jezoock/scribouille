@@ -1,13 +1,16 @@
 import { Component, Element, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
-import type { EntryPath, Project, ProjectId, Theme } from '../../backend/generated';
+import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/generated';
 import { loadBackend } from '../../backend/load';
 import { fr as texts } from '../../i18n/fr';
+import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
+import { isMac } from '../keys';
+import type { SettingsTab } from '../sc-settings/tabs';
 import { fit, limits, loadPanels, maxWidth, narrowBelow, savePanels, sides, type Panels, type Side } from './layout';
-import { ariaShortcut, commandOf, isMac, shortcutLabel } from './shortcuts';
+import { ariaShortcut, commandOf, shortcutLabel } from './shortcuts';
 
 /** Where Escape already means something: it does not leave the focus mode from there. */
 const escapeOwners = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"], [role="listbox"], km-editor';
@@ -22,7 +25,7 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 /**
  * The window of the application: the welcome screen, or the documents, the text and the music side by side. It owns the project,
- * the theme, the panels and the focus mode, and passes what a zone says to another one.
+ * the look, the panels and the focus mode, and passes what a zone says to another one.
  */
 @Component({
   tag: 'sc-app',
@@ -54,13 +57,15 @@ export class ScApp {
   @Prop({ mutable: true }) backend?: Backend;
 
   @State() project?: Project;
-  @State() theme: Theme = 'system';
+  @State() preferences: Preferences = defaultPreferences;
   @State() panels!: Panels;
   @State() viewport = window.innerWidth;
   /** In a narrow window, the panel that is open over the text. */
   @State() overlay?: Side;
   @State() focusMode = false;
   @State() settingsOpen = false;
+  /** The one seen last. */
+  @State() settingsTab: SettingsTab = 'appearance';
   @State() current?: EntryPath;
   @State() notice?: string;
   /** What the player says while its panel, where its own messages are, is out of sight. */
@@ -78,7 +83,7 @@ export class ScApp {
     let last: ProjectId | null = null;
     try {
       const { preferences, lastProject } = await this.backend.settings.read();
-      this.applyTheme(preferences.theme);
+      this.applyPreferences(preferences);
       last = lastProject;
     } catch (reason) {
       this.report({ reason, context: texts.settingsUnread });
@@ -137,16 +142,14 @@ export class ScApp {
     else this.musicNotice = undefined;
   };
 
-  private readonly applyTheme = (theme: Theme) => {
-    this.theme = theme;
-    const { classList } = document.documentElement;
-    // The classes of k-meleon, so that the editor and the application agree. Without one, the mode of the system applies.
-    classList.remove('km-theme-light', 'km-theme-dark');
-    if (theme !== 'system') classList.add(`km-theme-${theme}`);
+  private readonly applyPreferences = (preferences: Preferences) => {
+    this.preferences = preferences;
+    applyPreferences(preferences);
   };
 
-  private openSettings() {
+  private openSettings(tab = this.settingsTab) {
     if (this.settingsOpen) return;
+    this.settingsTab = tab;
     this.settingsFrom = document.activeElement;
     this.settingsOpen = true;
   }
@@ -512,11 +515,25 @@ export class ScApp {
             hidden={!this.isOpen('right')}
             ref={element => (this.asides.right = element)}
           >
-            {this.displayed && <sc-music onScMusicFailed={(event: CustomEvent<string | undefined>) => this.reportMusic(event.detail)} />}
+            {this.displayed && (
+              <sc-music onScMusicFailed={(event: CustomEvent<string | undefined>) => this.reportMusic(event.detail)} onScMusicSettings={() => this.openSettings('sound')} />
+            )}
           </aside>
           {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
         </div>
-        {this.settingsOpen && <sc-settings key="settings" backend={backend!} theme={this.theme} applyTheme={this.applyTheme} onScSettingsClose={() => this.closeSettings()} />}
+        {this.settingsOpen && (
+          <sc-settings
+            key="settings"
+            backend={backend!}
+            project={project}
+            preferences={this.preferences}
+            apply={this.applyPreferences}
+            tab={this.settingsTab}
+            onScSettingsTab={(event: CustomEvent<SettingsTab>) => (this.settingsTab = event.detail)}
+            onScSettingsClose={() => this.closeSettings()}
+            onScProjectLinked={() => this.github?.linked?.()}
+          />
+        )}
         <p key="status" class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

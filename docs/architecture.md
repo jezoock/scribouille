@@ -57,24 +57,24 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 ## The window
 
-`sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project, the theme, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
+`sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project, the look, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
 
-| Component      | What                                                   | Lives                                                  |
-| -------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| `sc-welcome`   | Without an open project: open, create, recent projects | While no project is open                               |
-| `sc-documents` | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
-| `sc-editor`    | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
-| `sc-review`    | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                                       |
-| `sc-music`     | Right panel: the whole player ([Music](#music))        | As long as the application, also on the welcome screen |
-| `sc-github`    | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
-| `sc-splitter`  | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
-| `sc-settings`  | The settings, in a dialog ([Settings](#settings))      | While it is open                                       |
-| `sc-theme`     | System, light or dark                                  | In the settings                                        |
+| Component       | What                                                   | Lives                                                  |
+| --------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| `sc-welcome`    | Without an open project: open, create, recent projects | While no project is open                               |
+| `sc-documents`  | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
+| `sc-editor`     | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
+| `sc-review`     | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                                       |
+| `sc-music`      | Right panel: the whole player ([Music](#music))        | As long as the application, also on the welcome screen |
+| `sc-github`     | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
+| `sc-splitter`   | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
+| `sc-settings`   | The settings, in a dialog ([Settings](#settings))      | While it is open                                       |
+| `sc-settings-*` | A section of the settings: appearance, AI, sound, data | From the first time its tab is shown                   |
 
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
 - **Panels**: at the first start, the documents are open and the music is closed. Their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
 - **Focus mode**: only the text and the button that leaves it. Not kept between two starts.
-- **Shortcuts** (`sc-app/shortcuts.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music; Ctrl+comma the settings, also without a project and in the focus mode; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types.
+- **Shortcuts** (`sc-app/shortcuts.ts`, read and named by `keys.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music; Ctrl+comma the settings, also without a project and in the focus mode; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types, and added to the list of the settings (`sc-settings/shortcut-list.ts`).
 - **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus.
 
 ### Between the zones
@@ -104,7 +104,7 @@ The types of the details are in `src/zones.ts`.
 
 ### For the next tasks
 
-A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` and the components of the libraries it renders to `src/libraries.ts`. It does not change `sc-app`, `sc-splitter`, `sc-welcome`, `sc-theme`, `layout.ts`, the other zones, nor the names and details of the properties, methods and events above.
+A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` and the components of the libraries it renders to `src/libraries.ts`. It does not change `sc-app`, `sc-splitter`, `sc-welcome`, `layout.ts`, the other zones, nor the names and details of the properties, methods and events above.
 
 - **T10** is done: `sc-documents` is the tree (`ds-tree`, one node selected at a time) with its menu, the question before the trash and the choice of a folder. It reads `backend.documents.tree` again after each of its changes and on `project-changed`, never shows what the disk does not have, and keeps the open folders of each project in `localStorage` (`sc-expanded:<id>`). The sibling order is the one of the names (folders first, `10` after `2`). The tree is made by the pure function `toNodes` (`sc-documents/nodes.ts`, keys are the paths); the `sc-*` badges are only read aloud. `sc-menu` follows the WAI-ARIA menu pattern and knows nothing of documents.
 - **T12** is done: the tags. Read with the tree (without them when they cannot be read), they are badges of a `tag-<color>` type, drawn as marks of the roles `--sc-color-tag-<color>`, with their names on the row that has the keyboard. A menu of a node puts them; the button of the header, there once the project has a tag, filters (any of the tags, `filterEntries` in `sc-documents/tags.ts`) and sorts (kept in `sc-sort:<id>`). While a filter is on, what the user makes or changes stays shown, and the folders opened are not those kept. For the next tasks: a `MenuItem` can be a checkbox that leaves the menu open (`checkbox`) and have a colored `mark`; `Dialog` can do without an `action`.
@@ -122,7 +122,8 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **It starts after the first display** (`displayed` in `sc-app`). The player is loaded once it has read its state and looked for its files. Stencil shows a component once its children are loaded: with the player among them, a slow disk would hold the whole window back. It is then never removed.
 - **The mouse on the line leaves the keyboard in the text**, as the other buttons of the bar do. The keys of the player (Space, Z, X, the arrows…) only work when the focus is in it.
 - **Colors**: `palette="inherit"` takes the tokens of dot-stash, so those of the palette, in both modes. There is no style of the player here, only the place of the line and of the panel.
-- **No addon**: `allowPlugins={false}` removes the Store and the plugins from its settings, and the content security policy would block them.
+- **No addon**: `allowPlugins={false}` removes the Store and the plugins, and the content security policy would block them.
+- **Its settings** are in those of the application: `sc-music` takes the click of the gear of the player on its way down, before the player has it, and says `scMusicSettings`.
 - **Messages**: those of the player are toasts, which do not show while its panel is hidden. Then `sc-app` shows `mpError` in its own message, never in the place of one of the application, and removes it when the panel opens or when a track plays. The player has no event for its other messages (a file that is not found at the start, a dialog that fails): they are only seen in the panel.
 - **Its state** (`mplay3r/` in the configuration folder of the application) is written 200 ms after a change, and before the process exits. A change made in the last 200 ms before the window closes is lost.
 - **Files dropped on the window** do not reach the page: Tauri takes them. The player gets them in a browser only. The tree moves its documents with the pointer events, which neither sees.
@@ -130,10 +131,15 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 
 ### Settings
 
-`sc-settings` is one dialog: the theme, the program that reviews the texts, the custom command. Nothing is validated: each choice is applied, then saved.
+`sc-settings` is one dialog with five tabs (WAI-ARIA tabs): the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
 
-- **`sc-app` opens it and applies the theme** (`applyTheme`). It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
-- **The writes wait for each other.** Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
+- **`sc-app` opens it, keeps the tab seen last, and applies the preferences** (`applyPreferences`, `src/preferences.ts`): the class of the theme, and `data-text-size` and `data-text-font` on the root element, from which `scss/_writing.scss` gives `--sc-font-size-writing` and `--sc-font-family-writing`. It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
+- **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A screenplay keeps the font of k-meleon, which is the one of the trade; only its source takes the font of the settings.
+- **AI** (`sc-settings-ai`): the program that reviews the texts, and the custom command.
+- **Sound** (`sc-settings-sound`): what the player `sc-player` has, through its public methods and `mpStateChange`, with its own `<mp-equalizer>`. The player saves it: nothing of it is in `settings.json`. `toggleTimeDisplay` is the only change that the player does not tell.
+- **Data** (`sc-settings-data`): the repository of the open project, linked with the same form as the strip under the tree (`sc-github-link`, here without its offer to synchronise). Then `sc-app` tells the strip (`linked()` of `sc-github`). `git.status` is read each time the tab is shown.
+- **Shortcuts** (`shortcuts.tsx`, `shortcut-list.ts`): those of the application come from where they are used. Those of `<km-editor>` and of mPlay3r are written there: a test compares the first with the library, and a browser test presses them. A new version of these libraries may ask for a change there.
+- **The writes wait for each other** (`SavedPreferences`). Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
 - **No event for the others**: the panel of the review reads the settings and the programs again each time it opens, and so does the dialog.
 - **Shared with others**: the list of the programs with the panel of the review (`programs.tsx`, `choices.scss`), the frame with the dialogs of GitHub (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.
 - **The arguments** of the custom command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [contracts.md](contracts.md#the-custom-command).

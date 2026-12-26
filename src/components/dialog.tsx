@@ -10,8 +10,8 @@ interface Props {
   wide?: boolean;
 }
 
-/** The button of the mouse was pressed beside the dialog: a selection that starts in a field and ends there is not a click. */
-let isPressedBeside = false;
+/** Where the button of the mouse was pressed: a selection that starts in a field and ends beside the dialog is not a click there. */
+let pressed: EventTarget | null = null;
 
 /**
  * The frame of the dialogs of GitHub and of the settings: a native modal dialog, which keeps the keyboard and the pointer in it. The component opens it
@@ -35,8 +35,12 @@ export const Dialog: FunctionalComponent<Props> = ({ id, title, onClose, busy, w
         if (event.key === 'Escape') close(event);
       }}
       onCancel={close}
-      onMouseDown={(event: MouseEvent) => (isPressedBeside = event.target === event.currentTarget)}
-      onClick={(event: MouseEvent) => isPressedBeside && event.target === event.currentTarget && close(event)}
+      onMouseDown={(event: MouseEvent) => {
+        // The one on top, when a dialog is in another one.
+        event.stopPropagation();
+        pressed = event.target;
+      }}
+      onClick={(event: MouseEvent) => pressed === event.currentTarget && event.target === event.currentTarget && close(event)}
     >
       <div class="sc-dialog__body">
         <h2 id={id}>{title}</h2>

@@ -44,7 +44,7 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T17 | scribouille | Nettoyer, améliorer, modifier le texte, avec l'aperçu des différences                                               | T04, T11, T16 | terminée |
 | T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 | terminée |
 | T21 | scribouille | Barre de l'éditeur sur toute la largeur, message clair quand un LLM n'est pas connecté                              | T17           | terminée |
-| T22 | scribouille | Réglages en onglets : apparence, IA, son, données, raccourcis                                                       | T18           |          |
+| T22 | scribouille | Réglages en onglets : apparence, IA, son, données, raccourcis                                                       | T18           | terminée |
 | T19 | scribouille | Tests de bout en bout, accessibilité, sécurité                                                                      | T18, T22      |          |
 | T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19           |          |
 

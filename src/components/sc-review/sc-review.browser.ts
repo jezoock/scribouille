@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { toBackendError } from '../../backend/errors';
-import type { EntryPath, Preferences, Project, ProviderId } from '../../backend/generated';
+import type { EntryPath, Project, ProviderId } from '../../backend/generated';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
 import { fr } from '../../i18n/fr';
+import { defaultPreferences } from '../../preferences';
 
 const texts = fr.review;
 // The pause before a save is over: a second, and some time to write.
@@ -57,7 +58,7 @@ const shown = () =>
     .filter(value => value.trim());
 
 const start = async (files: Record<string, string>, provider: ProviderId | null = 'claude') => {
-  await backend.settings.write({ theme: 'system', provider } as Preferences);
+  await backend.settings.write({ ...defaultPreferences, provider });
   backend.controls.chooseFolder('Roman', files);
   project = (await backend.projects.open())!;
   editor = document.createElement('sc-editor');

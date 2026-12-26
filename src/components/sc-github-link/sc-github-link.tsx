@@ -22,6 +22,8 @@ export class ScGithubLink {
   @Prop() current = '';
   /** It is linked to a repository that is not on GitHub. */
   @Prop() foreign = false;
+  /** Asks, once linked, whether to synchronise now. Without it, the dialog is then over. */
+  @Prop() offerSync = true;
   /** Documents wait for a choice, which another repository would not ask. */
   @Prop() waiting = false;
 
@@ -55,7 +57,10 @@ export class ScGithubLink {
     this.busy = true;
     try {
       // False: the user gave up in the question of the system.
-      if (await this.backend.git.link(this.project.id, repository)) this.linked = repository;
+      if (await this.backend.git.link(this.project.id, repository)) {
+        if (this.offerSync) this.linked = repository;
+        else this.scClose.emit(false);
+      }
     } catch (reason) {
       this.error = errorText(reason);
     }

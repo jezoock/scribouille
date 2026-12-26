@@ -88,7 +88,7 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 
 ### Settings
 
-- **SET-1** `settings_write` changes the `preferences` only.
+- **SET-1** `settings_write` changes the `preferences` only: the theme, the size and the font of the text, and the program of the reviews. A size or a font that is not in the file is the default one.
 - **SET-2** The custom command changes only through `settings_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews (`preferences.provider`), in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](#the-custom-command).
 
 ### Window
@@ -199,7 +199,7 @@ Done: [disk.md](disk.md) says how, and what the other domains use of it.
 
 - **Use** the property `backend` of `sc-app`, and give it to the components that need it, as a property. Never import `tauri.ts` or the simulation in a component.
 - A test gives `createSimulation()`, whose `controls` play the user, the disk and the failures. `npm start` has the same one, with the sample project.
-- `settings.write` saves the theme and `errorText` says an error.
+- `settings.write` saves the preferences and `errorText` says an error.
 - **Do not change** `src/backend/`. The colors of the tags (`TagColor`) are roles to add to the palette with T12.
 
 ### T16: the LLMs

@@ -1,65 +1,155 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
+// The same size for every tab, and only the panel scrolls.
+sc-settings > .sc-dialog {
+  inline-size: min(46rem, 100vw - 2rem);
+  block-size: min(39rem, 100vh - 2rem);
+  overflow: hidden;
+
+  > .sc-dialog__body {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / 10.5rem minmax(0, 1fr);
+    box-sizing: border-box;
+    block-size: 100%;
+    padding: 0;
+
+    > h2 {
+      align-self: center;
+      margin: 0;
+      padding: ds.ds-spacing(3) ds.ds-spacing(5);
+    }
+  }
+}
+
+.sc-settings__close {
+  place-self: center end;
+  margin-inline-end: ds.ds-spacing(3);
+}
+
+.sc-settings__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: ds.ds-spacing(1) ds.ds-spacing(2) ds.ds-spacing(4) ds.ds-spacing(3);
+
+  button {
+    padding: ds.ds-spacing(2);
+    border: 0;
+    border-radius: ds.ds-radius(sm);
+    background: transparent;
+    color: var(--sc-color-ink-muted);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--sc-color-ink);
+    }
+
+    &[aria-selected='true'] {
+      background: var(--sc-color-surface-sunken);
+      color: var(--sc-color-ink-strong);
+      font-weight: 600;
+    }
+
+    @media (forced-colors: active) {
+      &[aria-selected='true'] {
+        outline: 2px solid Highlight;
+      }
+    }
+  }
+}
+
+.sc-settings__panel {
+  // What is hidden but read stays in it: it would make the dialog scroll.
+  position: relative;
+  overflow-y: auto;
+  padding: ds.ds-spacing(2) ds.ds-spacing(6) ds.ds-spacing(5) ds.ds-spacing(4);
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
 .sc-dialog .sc-settings__note {
   color: var(--sc-color-ink-muted);
   font-size: ds.ds-token(font-size, 100);
 }
 
 .sc-dialog .sc-settings__section {
-  margin-block-start: ds.ds-spacing(5);
+  margin-block-end: ds.ds-spacing(5);
 
   h3 {
     margin-block: 0 ds.ds-spacing(2);
   }
 }
 
-.sc-settings__command {
-  display: grid;
-  gap: 0.125rem;
-  margin: 0 0 ds.ds-spacing(3);
+@media (width < 640px) {
+  sc-settings > .sc-dialog > .sc-dialog__body {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) auto;
 
-  dt {
-    color: var(--sc-color-ink-muted);
+    > h2 {
+      padding: ds.ds-spacing(2) ds.ds-spacing(4);
+    }
+  }
+
+  .sc-settings__tabs {
+    flex-flow: row wrap;
+    grid-column: 1 / -1;
+    gap: 0;
+    padding: 0 ds.ds-spacing(1) ds.ds-spacing(1);
+    border-block-end: 1px solid var(--sc-color-line);
     font-size: ds.ds-token(font-size, 100);
+
+    // All five fit in the narrowest window, on a second line with a font that is too wide.
+    button {
+      padding: ds.ds-spacing(1);
+      white-space: nowrap;
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
   }
 
-  dd {
-    margin: 0;
-  }
-
-  dd + dt {
-    margin-block-start: ds.ds-spacing(1);
-  }
-
-  // As they are: every space, and in their own direction.
-  code {
-    unicode-bidi: isolate;
-    white-space: pre-wrap;
+  .sc-settings__panel {
+    grid-column: 1 / -1;
+    padding: ds.ds-spacing(4);
   }
 }
 
-.sc-settings__form {
-  display: grid;
-  gap: ds.ds-spacing(1);
-  justify-items: start;
+// One line each: what it does, then its keys at the end of the line.
+.sc-settings__shortcuts {
+  margin: 0;
 
-  label {
-    font-weight: 600;
+  > div {
+    display: flex;
+    gap: ds.ds-spacing(3);
+    align-items: baseline;
+    justify-content: space-between;
+    padding-block: ds.ds-spacing(1);
+    border-block-end: 1px solid var(--sc-color-line);
   }
 
-  // A line is an argument, however long.
-  textarea {
-    box-sizing: border-box;
-    inline-size: 100%;
-    overflow-x: auto;
-    padding: ds.ds-spacing(2);
-    border: 1px solid var(--sc-color-ink-muted);
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: ds.ds-spacing(1);
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  kbd {
+    padding: 0 ds.ds-spacing(1);
     border-radius: ds.ds-radius(sm);
-    background: var(--sc-color-surface);
+    background: var(--sc-color-surface-sunken);
     color: var(--sc-color-ink);
-    font-family: monospace;
+    font-family: inherit;
     font-size: ds.ds-token(font-size, 100);
-    white-space: pre;
-    resize: vertical;
+    white-space: nowrap;
   }
 }

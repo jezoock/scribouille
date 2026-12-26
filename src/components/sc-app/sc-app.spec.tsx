@@ -8,8 +8,8 @@ import '../sc-editor/sc-editor';
 import '../sc-github/sc-github';
 import '../sc-music/sc-music';
 import '../sc-settings/sc-settings';
+import '../sc-settings-appearance/sc-settings-appearance';
 import '../sc-splitter/sc-splitter';
-import '../sc-theme/sc-theme';
 import '../sc-welcome/sc-welcome';
 import './sc-app';
 
@@ -334,18 +334,20 @@ describe('sc-app', () => {
     expect(notice()).toBeUndefined();
   });
 
-  it('applies the theme of the settings, and the one that the settings choose', async () => {
+  it('applies the look of the settings, and the one that the settings choose', async () => {
     const backend = createSimulation();
-    await backend.settings.write({ theme: 'dark', provider: 'ollama' });
+    await backend.settings.write({ theme: 'dark', textSize: 'large', textFont: 'serif', provider: 'ollama' });
     const { find, click, settle } = await mount(backend);
-    expect(themeClasses()).toEqual(['km-theme-dark']);
+    const text = () => ({ ...document.documentElement.dataset });
+    expect([themeClasses(), text()]).toEqual([['km-theme-dark'], { textSize: 'large', textFont: 'serif' }]);
     await click(find('[data-settings]')!);
     const settings = find<HTMLScSettingsElement>('sc-settings')!;
-    expect(settings.theme).toBe('dark');
-    settings.applyTheme('light');
+    const { preferences } = settings;
+    expect(preferences.theme).toBe('dark');
+    settings.apply({ ...preferences, theme: 'light', textFont: 'typewriter' });
     await settle();
-    expect([themeClasses(), settings.theme]).toEqual([['km-theme-light'], 'light']);
-    settings.applyTheme('system');
+    expect([themeClasses(), settings.preferences.theme, text().textFont]).toEqual([['km-theme-light'], 'light', 'typewriter']);
+    settings.apply({ ...preferences, theme: 'system' });
     expect(themeClasses()).toEqual([]);
     settings.dispatchEvent(new CustomEvent('scSettingsClose'));
     await settle();

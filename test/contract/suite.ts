@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Backend } from '../../src/backend/backend';
 import { BackendError, type ErrorCode } from '../../src/backend/errors';
-import type { CommandError, Entry, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
+import type { CommandError, Entry, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
 import paths from './paths.json';
 
 /**
@@ -615,9 +615,10 @@ export const describeSettings = (create: () => Harness) => {
   describe('settings', () => {
     it('SET-1: gives back the preferences the page wrote', async () => {
       const { settings } = create().backend;
-      expect((await settings.read()).preferences).toEqual({ theme: 'system', provider: null });
-      await settings.write({ theme: 'dark', provider: 'ollama' });
-      expect((await settings.read()).preferences).toEqual({ theme: 'dark', provider: 'ollama' });
+      expect((await settings.read()).preferences).toEqual({ theme: 'system', textSize: 'normal', textFont: 'serif', provider: null });
+      const chosen: Preferences = { theme: 'dark', textSize: 'large', textFont: 'typewriter', provider: 'ollama' };
+      await settings.write(chosen);
+      expect((await settings.read()).preferences).toEqual(chosen);
     });
 
     it('SET-2: changes the custom command only when the user accepts it', async () => {

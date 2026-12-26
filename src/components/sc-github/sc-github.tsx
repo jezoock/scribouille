@@ -209,10 +209,17 @@ export class ScGithub {
     } else this.show({ kind: 'link' });
   };
 
+  /** The project may have another repository, given here or in the settings: what was said of the one before is over. */
+  @Method()
+  async linked() {
+    this.failure = undefined;
+    this.synced = false;
+    await this.read();
+  }
+
   private closeLink(sync: boolean) {
     this.close('.sc-github__main');
-    this.failure = undefined;
-    void this.read();
+    void this.linked();
     if (sync) void this.sync();
   }
 

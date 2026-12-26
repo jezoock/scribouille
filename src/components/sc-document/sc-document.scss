@@ -43,6 +43,11 @@ sc-document {
   font-size: var(--sc-font-size-writing);
 }
 
+// Its letters all have the width of a figure, which is what a `ch` is.
+:root[data-text-font='typewriter'] .sc-document__page {
+  --sc-writing-measure: 65ch;
+}
+
 // The page is the whole zone, not a box in it: no border, and the caret is the focus of the text.
 sc-document km-editor {
   --km-editor-padding: #{ds.ds-spacing(4)} 0 #{ds.ds-spacing(8)};

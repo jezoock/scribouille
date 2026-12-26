@@ -3,8 +3,18 @@
 @use './icons';
 @use './palette';
 
-// Fonts of the system: no file to load. The text is set in a book face, the interface in the font of the system.
-$font-family-writing: 'Iowan Old Style', 'Palatino Linotype', palatino, 'Book Antiqua', charter, georgia, 'Noto Serif', 'DejaVu Serif', serif;
+// Fonts of the system: no file to load. The interface is in the font of the system, and the text in one of these: a book face, unless the
+// settings say otherwise.
+$font-family-serif: 'Iowan Old Style', 'Palatino Linotype', palatino, 'Book Antiqua', charter, georgia, 'Noto Serif', 'DejaVu Serif', serif;
+$font-family-sans-serif:
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  roboto,
+  'Noto Sans',
+  'DejaVu Sans',
+  sans-serif;
+$font-family-typewriter: 'Courier Prime', 'Courier New', 'Nimbus Mono PS', 'Liberation Mono', courier, monospace;
 
 @forward 'pkg:dot-stash/scss/engine' with (
   $colors: palette.dot-stash-colors(),

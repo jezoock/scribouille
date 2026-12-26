@@ -6,7 +6,7 @@ import { fr as texts } from '../../i18n/fr';
 import { nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
-import { isMac } from '../sc-app/shortcuts';
+import { isMac } from '../keys';
 import type { MenuGroup, MenuItem } from '../sc-menu/sc-menu';
 import { Dialog } from './dialog';
 import { loadExpanded, loadSortByTag, saveExpanded, saveSortByTag } from './expanded';

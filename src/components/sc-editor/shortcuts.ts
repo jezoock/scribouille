@@ -1,34 +1,31 @@
 // The keyboard shortcuts of the tabs, and the one of the review. They reach the page in the web view of each system, and neither the window
 // (sc-app/shortcuts.ts) nor `<km-editor>` uses them. In a browser (`npm start`), Ctrl+W and Ctrl+Tab are the browser's.
-import { fr as texts } from '../../i18n/fr';
-import { isMac } from '../sc-app/shortcuts';
+import { ariaKeys, isMac, isPressed, keyLabel } from '../keys';
 
 export type EditorCommand = 'close' | 'save' | 'next' | 'previous' | 'review';
 
-export const editorCommandOf = (event: KeyboardEvent, mac = isMac()): EditorCommand | undefined => {
-  if (event.altKey) return undefined;
+export const editorKeys: Record<EditorCommand, string[]> = {
+  close: ['Mod-w'],
+  save: ['Mod-s'],
   // Ctrl on every system, as everywhere for the tabs: Command+Tab is the system's.
-  if (event.ctrlKey && !event.metaKey) {
-    // WebKitGTK gives no name to Shift+Tab, but the code of the key.
-    if (event.key === 'Tab' || event.code === 'Tab') return event.shiftKey ? 'previous' : 'next';
-    if (event.key === 'PageDown' && !event.shiftKey) return 'next';
-    if (event.key === 'PageUp' && !event.shiftKey) return 'previous';
-  }
-  const [modifier, other] = mac ? [event.metaKey, event.ctrlKey] : [event.ctrlKey, event.metaKey];
-  if (!modifier || other) return undefined;
+  next: ['Ctrl-Tab', 'Ctrl-PageDown'],
+  previous: ['Ctrl-Shift-Tab', 'Ctrl-PageUp'],
   // Neither L, which searches the selection with Google on a Mac, nor a letter that a web view or GTK takes (C, E, I, J, P, R, U).
-  if (event.shiftKey) return event.key.toLowerCase() === 'k' ? 'review' : undefined;
-  return ({ w: 'close', s: 'save' } as const)[event.key.toLowerCase()];
+  review: ['Mod-Shift-k'],
 };
 
+export const editorCommandOf = (event: KeyboardEvent, mac = isMac()): EditorCommand | undefined =>
+  (Object.keys(editorKeys) as EditorCommand[]).find(command => editorKeys[command].some(chord => isPressed(event, chord, mac)));
+
 /** The shortcut that closes a document, as a tooltip shows it. */
-export const closeLabel = (mac = isMac()) => (mac ? '⌘W' : `${texts.keys.control}+W`);
+export const closeLabel = (mac = isMac()) => keyLabel(editorKeys.close[0], mac);
 
 /** The same, as `aria-keyshortcuts` takes it. */
-export const ariaClose = (mac = isMac()) => `${mac ? 'Meta' : 'Control'}+W`;
+export const ariaClose = (mac = isMac()) => ariaKeys(editorKeys.close[0], mac);
 
-export const reviewLabel = (mac = isMac()) => (mac ? '⇧⌘K' : `${texts.keys.control}+${texts.keys.shift}+K`);
+export const reviewLabel = (mac = isMac()) => keyLabel(editorKeys.review[0], mac);
 
-export const ariaReview = (mac = isMac()) => `${mac ? 'Meta' : 'Control'}+Shift+K`;
+export const ariaReview = (mac = isMac()) => ariaKeys(editorKeys.review[0], mac);
 
-export const undoLabel = (mac = isMac()) => (mac ? '⌘Z' : `${texts.keys.control}+Z`);
+/** The one of `<km-editor>`. */
+export const undoLabel = (mac = isMac()) => keyLabel('Mod-z', mac);
