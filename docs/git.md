@@ -29,6 +29,8 @@ How `src-tauri/src/git/` keeps the rules GIT of [contracts.md](contracts.md), wi
 
 A remote whose name is an address is refused: git would take its `pushurl` for the address it is given, and send the texts there. Only `https` and `ssh` are allowed (`GIT_ALLOW_PROTOCOL`). An `origin` out of GitHub is refused too, since the user has not accepted it in the application, and neither are the names that `~/.ssh/config` gives to GitHub. `url.….insteadOf` in the configuration of the user is the way out for both.
 
+Git writes in the files of `.git` that are links, in `~/.bashrc` for example when `logs/HEAD` is one: a repository with a link at its top (`hooks` excepted, since no hook runs), in `refs` or in `logs` is refused, even without a `HEAD`. In `.git/scribouille.json`, what is not the id of a commit or of a file is not a merge that waits: git would take it for an option.
+
 ## A synchronisation
 
 1. **Commit** what differs from the last commit and is shown, with an index of its own in `.git/scribouille-…/`. What the user prepared with git for hidden files stays prepared. On a disk that ignores the case of the names, git does not see that one has changed: the names are compared by the application, and a folder takes the new case when it is written on the other computer.

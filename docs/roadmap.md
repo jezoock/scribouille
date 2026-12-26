@@ -45,8 +45,9 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T18 | scribouille | Réglages                                                                                                            | T14, T15, T17 | terminée |
 | T21 | scribouille | Barre de l'éditeur sur toute la largeur, message clair quand un LLM n'est pas connecté                              | T17           | terminée |
 | T22 | scribouille | Réglages en onglets : apparence, IA, son, données, raccourcis                                                       | T18           | terminée |
-| T19 | scribouille | Tests de bout en bout, accessibilité, sécurité                                                                      | T18, T22      |          |
-| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19           |          |
+| T19 | scribouille | Tests de bout en bout                                                                                               | T18, T22      | terminée |
+| T23 | scribouille | Accessibilité et sécurité                                                                                           | T18, T22      | terminée |
+| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19, T23      |          |
 
 T06 (thème) et T07 (plugin Rust) de mPlay3r ont été fondues dans T15 et T05, pour n'ouvrir qu'une pull request sur mPlay3r.
 

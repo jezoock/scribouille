@@ -308,6 +308,7 @@ mod tests {
             Error::Conflict { path: path() },
             Error::NotEditable { path: path() },
             Error::NotUtf8 { path: path() },
+            Error::TooLarge { path: path() },
             Error::AccessDenied { path: path() },
             Error::TrashUnavailable { path: path() },
             Error::DiskFailed { detail: detail() },

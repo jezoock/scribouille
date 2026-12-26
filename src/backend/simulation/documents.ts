@@ -21,7 +21,11 @@ export const typeOf = (path: string): DocumentType | null => {
   return (extension && documentTypes[extension.toLowerCase()]) || null;
 };
 
+/** In bytes. */
+const largestFile = 100 * 2 ** 20;
+
 export const decode = (path: string, bytes: Uint8Array): { text: string; format: Format } => {
+  if (bytes.length > largestFile) fail({ code: 'tooLarge', path });
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);

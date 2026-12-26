@@ -1,4 +1,6 @@
 use super::*;
+use crate::disk::LARGEST_FILE;
+use crate::project_file::PROJECT_FILE;
 use crate::testing::{code, link, path, Computer, Opened};
 use std::thread;
 
@@ -296,6 +298,26 @@ fn doc_6_the_same_bytes_have_the_same_revision() {
 
     project.rename("notes.md", "idées.md").expect("moved");
     project.write("idées.md", "c\n", &base).expect("the revision follows");
+}
+
+/// A project from elsewhere may have one that takes no place on its disk, and would take all the memory.
+#[test]
+fn doc_11_a_file_that_is_too_large_is_not_read() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("a.md", b"a"), (PROJECT_FILE, br#"{ "version": 1 }"#)]);
+    let revision = project.read("a.md").expect("a document").revision;
+    for path in ["a.md", PROJECT_FILE] {
+        let file = fs::OpenOptions::new().write(true).open(project.folder.join(path));
+        file.and_then(|file| file.set_len(LARGEST_FILE + 1))
+            .expect("a large file");
+    }
+    assert_eq!(code(project.read("a.md")), "tooLarge");
+    assert_eq!(code(project.write("a.md", "b", &revision)), "tooLarge");
+    assert_eq!(code(crate::tags::list(project.app(), project.id())), "tooLarge");
+    assert_eq!(
+        fs::metadata(project.folder.join("a.md")).expect("a file").len(),
+        LARGEST_FILE + 1
+    );
 }
 
 #[test]

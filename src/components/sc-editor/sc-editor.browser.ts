@@ -121,6 +121,7 @@ describe('sc-editor', () => {
     await expect.poll(() => onDisk('Un.md'), { timeout: 500 }).toBe('# AUn\n\nIl pleut.\n');
     await type('B{Control>}s{/Control}');
     await expect.poll(() => onDisk('Un.md'), { timeout: 500 }).toBe('# ABUn\n\nIl pleut.\n');
+    await expect.poll(() => find('sc-editor > p[role="status"]').textContent).toBe(texts.documentSaved('Un.md'));
     await type('C');
     await open('Deux.md');
     await type('D');

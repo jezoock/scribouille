@@ -80,7 +80,7 @@ export class ScGithubChoice {
               ({ text }) => text,
               (reason: unknown) => {
                 // A picture, or another file that the application does not show.
-                if (['notEditable', 'notUtf8'].includes(toBackendError(reason).details.code)) return null;
+                if (['notEditable', 'notUtf8', 'tooLarge'].includes(toBackendError(reason).details.code)) return null;
                 throw reason;
               },
             );

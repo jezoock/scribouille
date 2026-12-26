@@ -58,6 +58,7 @@ export const errors: CommandError[] = [
   {"code":"conflict","path":"Chapitres/01.md"},
   {"code":"notEditable","path":"Chapitres/01.md"},
   {"code":"notUtf8","path":"Chapitres/01.md"},
+  {"code":"tooLarge","path":"Chapitres/01.md"},
   {"code":"accessDenied","path":"Chapitres/01.md"},
   {"code":"trashUnavailable","path":"Chapitres/01.md"},
   {"code":"diskFailed","detail":"exit status: 1"},

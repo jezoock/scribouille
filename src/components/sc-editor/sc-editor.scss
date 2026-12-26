@@ -56,6 +56,13 @@ sc-editor {
     border-block-end-color: var(--sc-color-accent);
     color: var(--sc-color-ink);
   }
+
+  // These colors show a transparent border as any other.
+  @media (forced-colors: active) {
+    &:not(.--front) {
+      border-color: Canvas;
+    }
+  }
 }
 
 .sc-tab__name {

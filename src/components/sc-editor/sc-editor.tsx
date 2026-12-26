@@ -168,6 +168,12 @@ export class ScEditor {
     this.tabs.forEach(({ document }) => document.flush());
   }
 
+  /** The mark that goes away from the tab says it to those who see it. */
+  private async saveFront({ document }: Tab) {
+    this.announcement = '';
+    if (await document.save()) this.announcement = texts.documentSaved(nameOf(document.path));
+  }
+
   @Listen('keydown', { target: 'window' })
   onKeyDown(event: KeyboardEvent) {
     const command = editorCommandOf(event, this.mac);
@@ -176,7 +182,7 @@ export class ScEditor {
     event.preventDefault();
     if (event.repeat || !this.front) return;
     if (command === 'review') void this.review?.toggle();
-    else if (command === 'save') void this.front.document.save();
+    else if (command === 'save') void this.saveFront(this.front);
     else if (command === 'close') void this.close(this.front);
     else {
       const { length } = this.tabs;

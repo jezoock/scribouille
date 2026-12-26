@@ -15,16 +15,14 @@ use tempfile::TempDir;
 
 use super::merge::{self, Choice, Merged, Refused};
 use super::program::{network_failure, reason};
-use super::repository::{disk_failure, ChangeKind, Changes, Head, Repo, Tree};
+use super::repository::{disk_failure, is_id, ChangeKind, Changes, Head, Item, Repo, Tree};
 use super::write::{self, Step};
 use super::SyncStep;
-use crate::disk::Draft;
+use crate::disk::{read_file, Draft, LARGEST_FILE};
 use crate::error::{Error, Result};
 use crate::project_file::PROJECT_FILE;
 use crate::watch::{Change, Folder};
 
-/// What GitHub refuses, in bytes.
-pub const LARGEST_FILE: u64 = 100 << 20;
 /// How many times to start again when someone else sends something at the same time.
 const ATTEMPTS: usize = 5;
 /// In `.git`: what is known of a merge that waits for the user.
@@ -48,18 +46,25 @@ impl Pending {
 
     /// None when no merge waits, or when the user has ended it with git.
     pub fn load(repo: &Repo) -> Result<Option<Self>> {
-        let content = match fs::read(Self::path(repo)) {
+        let content = match read_file(&Self::path(repo)) {
             Ok(content) => content,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(disk_failure(error)),
         };
         // The next synchronisation finds again what a file that is not valid said.
-        let Ok(pending) = serde_json::from_slice::<Self>(&content) else {
+        let pending = serde_json::from_slice::<Self>(&content).ok();
+        let Some(pending) = pending.filter(Self::is_valid) else {
             return Ok(None);
         };
         let is_known = |commit: &str| Ok::<_, Error>(repo.commit(commit)?.is_some());
         let is_merged = is_known(&pending.theirs)? && is_known("HEAD")? && repo.is_ancestor(&pending.theirs, "HEAD")?;
         Ok((!is_merged).then_some(pending))
+    }
+
+    /// The file may come with a project from elsewhere, and what it says becomes arguments of git.
+    fn is_valid(&self) -> bool {
+        let mut items = self.choices.iter().filter_map(|choice| choice.theirs.as_ref());
+        is_id(&self.theirs) && items.all(Item::is_valid)
     }
 
     pub fn save(&self, repo: &Repo) -> Result<()> {
