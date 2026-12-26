@@ -219,7 +219,7 @@ pub fn write<R: Runtime>(app: &AppHandle<R>, preferences: Preferences) -> Result
 
 /// What the question about the custom command can show entirely on a small screen: this many lines of this many characters.
 const QUESTION_LINES: usize = 20;
-const QUESTION_LINE: usize = 40;
+const QUESTION_LINE: usize = 60;
 
 /// How a question shows a text that comes from the page or from the disk: what cannot be seen, or changes the order of the rest,
 /// becomes its code.
@@ -269,17 +269,26 @@ fn describe(program: &str, arguments: &[String]) -> Option<String> {
             format!("{}. {shown}", index + 1)
         }));
     }
-    // A letter of another alphabet may be twice as wide.
-    let width = |line: &str| {
-        line.chars()
-            .map(|character| if character.is_ascii() { 1 } else { 2 })
-            .sum::<usize>()
-    };
-    let count: usize = lines
-        .iter()
-        .map(|line| width(line).div_ceil(QUESTION_LINE).max(1))
-        .sum();
-    (count <= QUESTION_LINES).then(|| lines.join("\n"))
+    let lines: Vec<_> = lines.iter().flat_map(|line| folded(line)).collect();
+    (lines.len() <= QUESTION_LINES).then(|| lines.join("\n"))
+}
+
+/// A long line in pieces, each one that goes on with the line before starting with an arrow. A system may leave a long word whole, and
+/// its end out of the screen.
+fn folded(line: &str) -> Vec<String> {
+    let mut pieces = vec![String::new()];
+    let mut width = 0;
+    for character in line.chars() {
+        // A letter of another alphabet may be twice as wide.
+        let size = if character.is_ascii() { 1 } else { 2 };
+        if width + size > QUESTION_LINE {
+            pieces.push("↳ ".into());
+            width = 3;
+        }
+        pieces.last_mut().expect("a piece").push(character);
+        width += size;
+    }
+    pieces
 }
 
 pub fn choose_command<R: Runtime>(app: &AppHandle<R>, arguments: Vec<String>) -> Result<Option<CustomCommand>> {
@@ -495,7 +504,8 @@ mod tests {
 
         let question = computer.questions().concat();
         let list = "\n\nAvec ces arguments :\n1. --quiet\n2. a \"b\" $c\n3. (vide)\n4. ␣d ␣e␣\n\n";
-        assert!(question.contains(&format!("\n\n{shown}{list}")), "{question}");
+        let shown_folded = folded(shown).join("\n");
+        assert!(question.contains(&format!("\n\n{shown_folded}{list}")), "{question}");
 
         computer.choose_file(Some(&path));
         let command = CustomCommand {
@@ -542,6 +552,20 @@ mod tests {
             ("a          2. b", "a ␣␣␣␣␣␣␣␣␣2. b"),
         ] {
             assert_eq!(visible(text), shown);
+        }
+    }
+
+    #[test]
+    fn set_2_the_question_folds_the_long_lines() {
+        let long = format!("{}{}", "a".repeat(QUESTION_LINE), "b".repeat(QUESTION_LINE));
+        let shown = describe("/p", &[long]).expect("not too long");
+        let (a, b) = ("a".repeat(QUESTION_LINE - 3), "b".repeat(QUESTION_LINE - 6));
+        assert_eq!(shown, format!("/p\n\nAvec ces arguments :\n1. {a}\n↳ aaa{b}\n↳ bbbbbb"));
+        for line in describe(&"é".repeat(100), &strings(&["日本 W".repeat(20).as_str()]))
+            .expect("shown")
+            .lines()
+        {
+            assert!(line.chars().count() <= QUESTION_LINE, "{line}");
         }
     }
 
