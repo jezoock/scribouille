@@ -25,7 +25,13 @@ Scribouille n'a pas de LLM : il se sert d'un programme déjà installé et conne
 
 ### Les réglages
 
-Le bouton en forme d'engrenage, ou `Ctrl+,` (`Cmd+,` sur un Mac), ouvre les réglages : le thème, le programme qui relit les textes, et la commande personnalisée. Chaque choix est appliqué et enregistré tout de suite.
+Le bouton en forme d'engrenage, ou `Ctrl+,` (`Cmd+,` sur un Mac), ouvre les réglages. Chaque choix est appliqué et enregistré tout de suite. Ils sont en cinq onglets :
+
+- **Apparence** : le thème, la taille et la police du texte. Les scénarios gardent la police du métier.
+- **IA** : le programme qui relit les textes, et la commande personnalisée.
+- **Son** : le volume, la vitesse, la durée affichée et l'égaliseur du lecteur de musique.
+- **Données** : le dépôt GitHub du projet ouvert, et comment connecter l'ordinateur à GitHub.
+- **Raccourcis** : tous les raccourcis clavier de la fenêtre, du texte, de la musique et de l'IA.
 
 La **commande personnalisée** sert à utiliser un autre LLM que ceux du tableau. On tape ses arguments, un par ligne et sans guillemets, puis on choisit le programme. Scribouille montre la commande entière et demande un accord avant de l'enregistrer. À chaque relecture, le programme reçoit la consigne et le texte sur son entrée standard, et doit écrire le texte corrigé, et rien d'autre, sur sa sortie standard. Les arguments sont enregistrés en clair : il ne faut pas y mettre de mot de passe.
 

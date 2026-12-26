@@ -298,7 +298,7 @@ export const fr = {
         seek: 'Reculer ou avancer de 5\u00a0secondes',
         volume: 'Baisser ou monter le volume',
       },
-      musicNote: 'Ces touches agissent quand le clavier est dans le panneau de la musique.',
+      musicNote: 'Ces touches agissent quand le clavier est dans le panneau de la musique. Les touches multimédias, partout où le système les transmet.',
       ai: { review: 'Relire la sélection ou le document' },
     },
 
