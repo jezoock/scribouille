@@ -71,6 +71,9 @@ pub enum Error {
     /// The program is not installed, or no custom command is set.
     #[error("{provider:?} is not available")]
     LlmUnavailable { provider: ProviderId },
+    /// The program waits for the user to sign in to an account, in a terminal.
+    #[error("{provider:?} is not signed in")]
+    LlmSignedOut { provider: ProviderId },
     #[error("another run is in progress")]
     LlmBusy,
     #[error("{provider:?} gave no answer in time")]
