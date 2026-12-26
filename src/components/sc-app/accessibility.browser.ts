@@ -276,6 +276,14 @@ describe.each([1280, 720])('in a window of %i pixels', width => {
   });
 });
 
+it('tells the tab in front from the others with the colors of the system', async () => {
+  await mount();
+  await commands.forceColors('active');
+  const lines = [...document.querySelectorAll('.sc-tab')].map(tab => getComputedStyle(tab).borderBlockEndColor);
+  const { backgroundColor } = getComputedStyle(document.body);
+  expect(lines.map(color => color !== backgroundColor)).toEqual([true, false, false]);
+});
+
 describe('with the keyboard alone', () => {
   // As the settings say: in a screenplay, Tab goes to the next element.
   it.each([files[1], files[3], first])('leaves the text of %s with Escape, then Tab', async path => {
