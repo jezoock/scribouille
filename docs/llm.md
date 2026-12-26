@@ -67,6 +67,10 @@ Cannot be turned off: the policy and the hooks of an organization. `--bare` woul
 - The model and the provider of `config.toml` are ignored too, and so is an account kept in the keyring by `cli_auth_credentials_store`: set `CODEX_API_KEY`, or use the custom command.
 - The answer comes whole: there is no piece before the end.
 - `--disable name` stops a version that does not know the name; `-c features.name=false` does not.
+- `-c web_search=disabled` is said to be deprecated for `--web-search disabled`, on the standard error. It does the same in 0.180.0: the tool is not declared to the model. 0.141.0 does not know the new option, and would not start.
+- From 0.160, the tools of the agents are declared in spite of `features.multi_agent=false`. An agent has the same tools without effect: it can only cost more. `-c agents.enabled=false` removes them, but 0.141.0 does not start with it.
+
+Checked with a server on this computer in the place of the model (`-c openai_base_url=…`), which answers by calling the tools: `apply_patch` writes nothing, in the working folder or elsewhere, and a script reads nothing.
 
 ### Gemini CLI 0.74.1
 
@@ -93,7 +97,7 @@ Cannot be turned off: the conversation, **text included**, is kept in `~/.gemini
 
 ### The custom command
 
-The program and the arguments that the user accepted, the prompt on the standard input, and the answer, without anything else, on the standard output. It is available when the file is there and can be started. The user sets it in the settings: see [contracts.md](contracts.md#the-custom-command).
+The program and the arguments that the user accepted, the prompt on the standard input, and the answer, without anything else, on the standard output. It is available when the file is there and can be started. The user sets it in the settings: see [contracts.md](security.md#the-custom-command).
 
 The prompt is the instruction and the text, in UTF-8. The answer is the whole text that takes the place of the one it got, in UTF-8. An exit code other than 0 is a failure, whose reason is taken from the standard error. The working folder is an empty one, so a relative path in an argument leads nowhere.
 
