@@ -1,6 +1,7 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Action, Provider, ProviderId } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
+import { Programs, currentProgram, knownPrograms } from '../programs';
 import type { Target } from '../sc-review/review';
 
 const texts = fr.review;
@@ -12,7 +13,7 @@ const texts = fr.review;
  */
 @Component({
   tag: 'sc-review-actions',
-  styleUrl: 'sc-review-actions.scss',
+  styleUrls: ['../choices.scss', 'sc-review-actions.scss'],
 })
 export class ScReviewActions {
   /** The choices are other ones: the first one gets the keyboard. */
@@ -80,13 +81,8 @@ export class ScReviewActions {
     if (relatedTarget && !this.host.contains(relatedTarget as Node) && !this.anchor?.contains(relatedTarget as Node)) this.scReviewClose.emit({ back: false });
   };
 
-  /** The programs to show: the custom command only when it is set. */
-  private get known() {
-    return (this.providers ?? []).filter(({ id, available }) => available || id !== 'custom');
-  }
-
   private get current() {
-    return this.known.find(({ id, available }) => available && id === this.provider)?.id;
+    return currentProgram(this.providers, this.provider);
   }
 
   private choose(id: ProviderId) {
@@ -105,7 +101,7 @@ export class ScReviewActions {
 
   private renderAction(kind: 'clean' | 'improve', label: string, hint: string) {
     return (
-      <button type="button" class="sc-review-actions__action" data-first={kind === 'clean' || undefined} data-action={kind} onClick={() => this.scReviewAsk.emit({ kind })}>
+      <button type="button" class="sc-choice" data-first={kind === 'clean' || undefined} data-action={kind} onClick={() => this.scReviewAsk.emit({ kind })}>
         <strong>{label}</strong>
         <span>{hint}</span>
       </button>
@@ -114,7 +110,7 @@ export class ScReviewActions {
 
   private renderActions(current: ProviderId) {
     return [
-      <div key="actions" class="sc-review-actions__list">
+      <div key="actions" class="sc-choices">
         {this.renderAction('clean', texts.clean, texts.cleanHint)}
         {this.renderAction('improve', texts.improve, texts.improveHint)}
       </div>,
@@ -163,8 +159,8 @@ export class ScReviewActions {
   }
 
   private renderPrograms() {
-    const { known, provider } = this;
-    const first = known.find(({ available }) => available);
+    const { provider } = this;
+    const known = knownPrograms(this.providers);
     const isGone = provider && !this.current;
     return [
       <h2 key="title" id="sc-review-title">
@@ -172,36 +168,9 @@ export class ScReviewActions {
       </h2>,
       isGone && <p key="gone">{texts.programGone(texts.programs[provider])}</p>,
       <p key="intro" class="sc-review-actions__note">
-        {first ? texts.programIntro : texts.noProgram}
+        {known.some(({ available }) => available) ? texts.programIntro : `${texts.noProgram} ${texts.orSettings}`}
       </p>,
-      <ul key="programs" class="sc-review-actions__programs">
-        {known.map(({ id, available }) => (
-          <li key={id}>
-            {available ? (
-              <button
-                type="button"
-                class="sc-review-actions__action"
-                data-program={id}
-                data-first={id === (this.current ?? first?.id) || undefined}
-                aria-current={id === this.current ? 'true' : undefined}
-                onClick={() => this.choose(id)}
-              >
-                <strong>
-                  {texts.programs[id]}
-                  {id === this.current && <em> ({texts.currentProgram})</em>}
-                </strong>
-                <span>{texts.destinations[id]}</span>
-              </button>
-            ) : (
-              <div class="sc-review-actions__action --missing" data-program={id}>
-                <strong>
-                  {texts.programs[id]} <em>({texts.notInstalled})</em>
-                </strong>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>,
+      <Programs providers={known} chosen={provider} onChoose={id => this.choose(id)} />,
     ];
   }
 

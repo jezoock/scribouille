@@ -8,7 +8,7 @@ const options: { value: Theme; icon: string; label: string }[] = [
   { value: 'dark', icon: 'moon', label: texts.themeDark },
 ];
 
-/** The choice of the theme: three radio buttons drawn as small icons. */
+/** The choice of the theme: three radio buttons, each with its icon. */
 @Component({
   tag: 'sc-theme',
   styleUrl: 'sc-theme.scss',
@@ -23,13 +23,11 @@ export class ScTheme {
       <Host>
         <div class="sc-theme__options" role="radiogroup" aria-label={texts.theme}>
           {options.map(({ value, icon, label }) => (
-            <ds-tooltip position={'bottom' as HTMLDsTooltipElement['position']} mods="sc-tooltip">
-              <label class="sc-theme__option">
-                <input type="radio" name="sc-theme" value={value} aria-label={label} checked={this.value === value} onChange={() => this.scThemeChange.emit(value)} />
-                <ds-icon type={icon}></ds-icon>
-              </label>
-              <span slot="message">{label}</span>
-            </ds-tooltip>
+            <label class="sc-theme__option">
+              <input type="radio" name="sc-theme" value={value} checked={this.value === value} onChange={() => this.scThemeChange.emit(value)} />
+              <ds-icon type={icon}></ds-icon>
+              {label}
+            </label>
           ))}
         </div>
       </Host>

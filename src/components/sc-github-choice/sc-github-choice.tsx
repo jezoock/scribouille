@@ -7,7 +7,7 @@ import { fr } from '../../i18n/fr';
 import { nameOf, shortNameOf, typeOfName } from '../../names';
 import type { EntryCreatedDetail } from '../../zones';
 import { copyPaths } from '../sc-editor/tabs';
-import { Dialog, openDialog } from '../sc-github/dialog';
+import { Dialog, openDialog } from '../dialog';
 import { dateText } from '../sc-github/words';
 
 const texts = fr.github.choice;
@@ -26,7 +26,7 @@ interface Versions {
  */
 @Component({
   tag: 'sc-github-choice',
-  styleUrls: ['../sc-github/dialog.scss', 'sc-github-choice.scss'],
+  styleUrls: ['../dialog.scss', '../sc-github/dialog.scss', 'sc-github-choice.scss'],
 })
 export class ScGithubChoice {
   /** The copy of the other version, once made: it is made once. */
@@ -253,7 +253,7 @@ export class ScGithubChoice {
         <p class="sc-github__question" role="alert">
           <strong>{(kind === 'removedThere' ? texts.confirmRemoveHere : texts.confirmRemoveThere)(this.name)}</strong> {texts.confirmText}
         </p>,
-        <div class="sc-github__buttons">
+        <div class="sc-dialog__buttons">
           <ds-trigger
             type="button"
             mods="stl-2"
@@ -271,7 +271,7 @@ export class ScGithubChoice {
     const both = kind === 'bothChanged' && versions?.other.text != null && !!typeOfName(nameOf(path));
     return [
       versions && <p class="sc-github__note">{texts.kept}</p>,
-      <div class="sc-github__buttons">
+      <div class="sc-dialog__buttons">
         <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={() => !this.busy && this.scClose.emit()}>
           {versions ? fr.github.later : fr.github.close}
         </ds-trigger>
@@ -310,7 +310,7 @@ export class ScGithubChoice {
           <p class="sc-github__path">{this.conflict.path}</p>
           <p>{texts.intro[this.conflict.kind]}</p>
           {versions ? this.renderVersions(versions) : !error && <p>{texts.loading}</p>}
-          <p class="sc-github__error" role="status">
+          <p class="sc-dialog__error" role="status">
             {error}
           </p>
           {this.renderButtons()}

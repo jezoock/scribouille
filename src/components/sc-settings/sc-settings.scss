@@ -1,0 +1,57 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.sc-dialog .sc-settings__note {
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.sc-settings__command {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0 0 ds.ds-spacing(3);
+
+  dt {
+    color: var(--sc-color-ink-muted);
+    font-size: ds.ds-token(font-size, 100);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  dd + dt {
+    margin-block-start: ds.ds-spacing(1);
+  }
+
+  // As they are: every space, and in their own direction.
+  code {
+    unicode-bidi: isolate;
+    white-space: pre-wrap;
+  }
+}
+
+.sc-settings__form {
+  display: grid;
+  gap: ds.ds-spacing(1);
+  justify-items: start;
+
+  label {
+    font-weight: 600;
+  }
+
+  // A line is an argument, however long.
+  textarea {
+    box-sizing: border-box;
+    inline-size: 100%;
+    overflow-x: auto;
+    padding: ds.ds-spacing(2);
+    border: 1px solid var(--sc-color-ink-muted);
+    border-radius: ds.ds-radius(sm);
+    background: var(--sc-color-surface);
+    color: var(--sc-color-ink);
+    font-family: monospace;
+    font-size: ds.ds-token(font-size, 100);
+    white-space: pre;
+    resize: vertical;
+  }
+}

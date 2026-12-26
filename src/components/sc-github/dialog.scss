@@ -1,75 +1,5 @@
-// The dialogs of GitHub (sc-github/dialog.tsx), and what they hold.
+// What the dialogs of GitHub hold.
 @use 'pkg:dot-stash/scss/engine' as ds;
-
-.sc-github__dialog {
-  box-sizing: border-box;
-  inline-size: min(28rem, 100vw - 2rem);
-  max-block-size: calc(100vh - 2rem);
-  padding: 0;
-  border: 1px solid var(--sc-color-line);
-  border-radius: ds.ds-radius(md);
-  background: var(--sc-color-surface);
-  color: var(--sc-color-ink);
-  box-shadow: 0 0.5rem 2rem var(--sc-color-shadow);
-  overflow-wrap: anywhere;
-
-  &.--wide {
-    inline-size: min(64rem, 100vw - 2rem);
-  }
-
-  &::backdrop {
-    background: var(--sc-color-shadow, transparent);
-  }
-
-  h2 {
-    margin: 0 0 ds.ds-spacing(3);
-    font-size: ds.ds-token(font-size, 300);
-  }
-
-  h3 {
-    margin: ds.ds-spacing(4) 0 ds.ds-spacing(1);
-    font-size: ds.ds-token(font-size, 200);
-  }
-
-  p {
-    margin: 0 0 ds.ds-spacing(2);
-  }
-
-  ds-field {
-    display: grid;
-    margin-block-end: ds.ds-spacing(3);
-  }
-}
-
-.sc-github__dialog-body {
-  padding: ds.ds-spacing(5);
-}
-
-.sc-github__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: ds.ds-spacing(2);
-  justify-content: flex-end;
-  margin-block-start: ds.ds-spacing(5);
-
-  // The way back, apart from the choices.
-  [data-answer='cancel']:not(:only-child) {
-    margin-inline-end: auto;
-  }
-
-  ds-trigger[aria-disabled='true'] {
-    opacity: 0.5;
-    cursor: default;
-  }
-}
-
-.sc-github__error:empty {
-  margin: 0;
-}
-
-.sc-github__dialog .sc-github__error {
-  color: var(--sc-color-error);
-}
 
 .sc-github__help {
   margin-block-end: ds.ds-spacing(2);
@@ -89,20 +19,20 @@
   }
 }
 
-.sc-github__dialog .sc-github__state {
+.sc-dialog .sc-github__state {
   color: var(--sc-color-ink-muted);
 }
 
 // The panel that holds the dialog is hidden, by a window that became narrow: the dialog stays, or the page would be blocked
 // with nothing to answer.
-.sc-app__side[hidden]:has(.sc-github__dialog[open]) {
+.sc-app__side[hidden]:has(.sc-dialog[open]) {
   display: block;
   position: absolute;
   overflow: hidden;
   inline-size: 0;
   visibility: hidden;
 
-  .sc-github__dialog {
+  .sc-dialog {
     visibility: visible;
   }
 }

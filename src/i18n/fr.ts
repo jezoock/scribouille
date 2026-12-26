@@ -196,9 +196,32 @@ export const fr = {
   focusModeEntered: (shortcut: string) => `Mode concentration. Pour le quitter\u00a0: ${shortcut}.`,
 
   theme: 'Thème',
-  themeSystem: 'Thème du système',
-  themeLight: 'Thème clair',
-  themeDark: 'Thème sombre',
+  themeSystem: 'Système',
+  themeLight: 'Clair',
+  themeDark: 'Sombre',
+
+  settings: {
+    title: 'Réglages',
+    programFailed: 'Les programmes n’ont pas pu être cherchés.',
+    programChosen: (id: ProviderId) => `${providers[id]} relira vos textes.`,
+
+    command: 'Commande personnalisée',
+    commandHint: 'Pour confier vos textes à un autre programme.',
+    commandGives: 'Le programme reçoit la consigne et le texte sur son entrée standard. Il doit écrire le texte corrigé, et rien d’autre, sur sa sortie standard.',
+    noPassword: 'Les arguments sont gardés tels quels dans les réglages\u00a0: n’y mettez pas de mot de passe.',
+    addCommand: 'Ajouter une commande…',
+    replaceCommand: 'Remplacer la commande…',
+    argumentsField: 'Arguments, un par ligne (facultatif)',
+    argumentsHint: 'Écrivez-les tels quels, sans guillemets. Les lignes vides ne comptent pas.',
+    chooseProgram: 'Choisir le programme…',
+    program: 'Programme',
+    arguments: 'Arguments',
+    noArgument: 'Aucun argument',
+    commandGone: 'Ce programme n’est plus à cet endroit, ou ne peut plus être lancé. Remettez-le, ou remplacez la commande.',
+    tooLong:
+      'Scribouille doit pouvoir vous montrer la commande entière avant votre accord, et celle-ci est trop longue. Raccourcissez les arguments, ou mettez-les dans un script.',
+    commandNotSaved: 'La commande n’a pas changé.',
+  },
 
   /** A sentence that says what failed, before the text of the error. */
   settingsUnread: 'Vos réglages n’ont pas pu être lus.',
@@ -274,6 +297,7 @@ export const fr = {
     programIntro: 'Scribouille confie le texte à un programme installé sur cet ordinateur. Vous pourrez en changer ici.',
     programGone: (name: string) => `${name} n’est plus disponible sur cet ordinateur.`,
     noProgram: 'Aucun de ces programmes n’est installé sur cet ordinateur. Installez-en un et connectez-le à votre compte, puis revenez ici.',
+    orSettings: 'Vous pouvez aussi en choisir un autre dans les réglages.',
     looking: 'Recherche des programmes…',
     programs: providers,
     /** Where the text goes. */

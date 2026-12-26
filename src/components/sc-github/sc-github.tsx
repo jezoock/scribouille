@@ -5,7 +5,7 @@ import type { Conflict, GitStatus, Project, SyncProgress } from '../../backend/g
 import { fr } from '../../i18n/fr';
 import { nameOf, shortNameOf } from '../../names';
 import type { EntryCreatedDetail } from '../../zones';
-import { Dialog, openDialog } from './dialog';
+import { Dialog, openDialog } from '../dialog';
 import { Help } from './help';
 import { failureOf, isToSend, progressText, repositoryName, stateText, type Failure, type HelpKind, type Linked } from './words';
 
@@ -26,7 +26,7 @@ type Open = { kind: 'link' } | { kind: 'choice'; conflict: Conflict } | { kind: 
  */
 @Component({
   tag: 'sc-github',
-  styleUrls: ['dialog.scss', 'sc-github.scss'],
+  styleUrls: ['../dialog.scss', 'dialog.scss', 'sc-github.scss'],
 })
 export class ScGithub {
   private isGone = false;
@@ -354,7 +354,7 @@ export class ScGithub {
       <Dialog id="sc-github-help-title" title={open.help ? texts.help.titles[open.help] : texts.help.title} onClose={() => this.close()}>
         {open.text && <p>{open.text}</p>}
         {open.help && <Help kind={open.help} />}
-        <div class="sc-github__buttons">
+        <div class="sc-dialog__buttons">
           <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={() => this.close()}>
             {texts.close}
           </ds-trigger>

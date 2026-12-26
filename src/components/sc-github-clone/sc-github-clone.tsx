@@ -3,7 +3,7 @@ import type { Backend } from '../../backend/backend';
 import { toBackendError } from '../../backend/errors';
 import type { Project, SyncProgress } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
-import { Dialog, openDialog } from '../sc-github/dialog';
+import { Dialog, openDialog } from '../dialog';
 import { Help } from '../sc-github/help';
 import { RepositoryField, readField } from '../sc-github/repository-field';
 import { failureOf, progressText, type Failure } from '../sc-github/words';
@@ -13,7 +13,7 @@ const texts = fr.github;
 /** The dialog of the welcome screen that gets a project from GitHub, in a new folder, and opens it. */
 @Component({
   tag: 'sc-github-clone',
-  styleUrls: ['../sc-github/dialog.scss'],
+  styleUrls: ['../dialog.scss', '../sc-github/dialog.scss'],
 })
 export class ScGithubClone {
   @Element() host!: HTMLElement;
@@ -68,11 +68,11 @@ export class ScGithubClone {
               {busy && progress ? texts.cloneStarted : ''}
             </p>
             {busy && progress && <p class="sc-github__state">{progressText(progress)}</p>}
-            <p class="sc-github__error" role="status">
+            <p class="sc-dialog__error" role="status">
               {failure?.text}
             </p>
             {failure?.help && <Help kind={failure.help} />}
-            <div class="sc-github__buttons">
+            <div class="sc-dialog__buttons">
               <ds-trigger type="button" mods="stl-2" data-answer="cancel" aria-disabled={busy ? 'true' : undefined} onClick={this.close}>
                 {fr.cancel}
               </ds-trigger>

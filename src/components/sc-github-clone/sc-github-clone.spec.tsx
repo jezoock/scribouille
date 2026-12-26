@@ -48,7 +48,7 @@ describe('sc-github-clone', () => {
     backend.controls.cancelNextDialog();
     await submit('moi/roman');
     expect(opened).not.toHaveBeenCalled();
-    expect(find('.sc-github__error').textContent).toBe('');
+    expect(find('.sc-dialog__error').textContent).toBe('');
     find('[data-answer="cancel"]').click();
     await settle();
     expect(closed).toHaveBeenCalledOnce();
@@ -71,10 +71,10 @@ describe('sc-github-clone', () => {
     const { backend, find, submit, root } = await mount();
     const clone = vi.spyOn(backend.git, 'clone').mockRejectedValueOnce(new BackendError({ code: 'gitSignedOut' }));
     await submit('moi/roman');
-    expect(find('.sc-github__error').textContent).toBe(errorText({ code: 'gitSignedOut' }));
+    expect(find('.sc-dialog__error').textContent).toBe(errorText({ code: 'gitSignedOut' }));
     expect(root.textContent).toContain('gh auth login');
     clone.mockRejectedValueOnce(new BackendError({ code: 'alreadyExists', path: 'roman' }));
     await submit('moi/roman');
-    expect(find('.sc-github__error').textContent).toBe(texts.cloneExists('roman'));
+    expect(find('.sc-dialog__error').textContent).toBe(texts.cloneExists('roman'));
   });
 });

@@ -39,6 +39,8 @@ export class ScApp {
   private returnFocus?: Element | null;
   /** What waits for the page to show the new state, mostly to move the focus. */
   private pending: (() => void)[] = [];
+  /** What had the keyboard when the settings opened. */
+  private settingsFrom?: Element | null;
   private closing = false;
   private stopListening?: () => void;
   private readonly mac = isMac();
@@ -58,6 +60,7 @@ export class ScApp {
   /** In a narrow window, the panel that is open over the text. */
   @State() overlay?: Side;
   @State() focusMode = false;
+  @State() settingsOpen = false;
   @State() current?: EntryPath;
   @State() notice?: string;
   /** What the player says while its panel, where its own messages are, is out of sight. */
@@ -134,22 +137,30 @@ export class ScApp {
     else this.musicNotice = undefined;
   };
 
-  private applyTheme(theme: Theme) {
+  private readonly applyTheme = (theme: Theme) => {
     this.theme = theme;
     const { classList } = document.documentElement;
     // The classes of k-meleon, so that the editor and the application agree. Without one, the mode of the system applies.
     classList.remove('km-theme-light', 'km-theme-dark');
     if (theme !== 'system') classList.add(`km-theme-${theme}`);
+  };
+
+  private openSettings() {
+    if (this.settingsOpen) return;
+    this.settingsFrom = document.activeElement;
+    this.settingsOpen = true;
   }
 
-  private async chooseTheme(theme: Theme) {
-    this.applyTheme(theme);
-    try {
-      const { preferences } = await this.backend!.settings.read();
-      await this.backend!.settings.write({ ...preferences, theme });
-    } catch (reason) {
-      this.report({ reason, context: texts.themeNotSaved });
-    }
+  private closeSettings() {
+    const back = this.settingsFrom as HTMLElement | null | undefined;
+    this.settingsFrom = undefined;
+    this.settingsOpen = false;
+    this.pending.push(() => {
+      const isThere = !!back?.isConnected && back !== document.body && back.checkVisibility();
+      // The text finds its selection again by itself.
+      if (this.project && (!isThere || this.isText(back))) this.focusText();
+      else (isThere ? back : this.host.querySelector<HTMLElement>('[data-settings]'))?.focus();
+    });
   }
 
   private openProject(project: Project) {
@@ -202,6 +213,11 @@ export class ScApp {
 
   private focusText() {
     this.editor?.focusText();
+  }
+
+  /** The element is the text of a document. */
+  private isText(element?: Element | null) {
+    return !!element && !!this.main?.contains(element) && !!element.closest('[contenteditable="true"], textarea');
   }
 
   private focusTextIfFree() {
@@ -259,7 +275,7 @@ export class ScApp {
 
   private toggleFocusMode() {
     const active = document.activeElement;
-    const inText = !!active && !!this.main?.contains(active) && !!active.closest('[contenteditable="true"], textarea');
+    const inText = this.isText(active);
     this.focusMode = !this.focusMode;
     this.announcement = this.focusMode ? texts.focusModeEntered(shortcutLabel('focusMode', this.mac)) : '';
     // The keyboard stays in the text, or goes back to it: what had it may be hidden now.
@@ -288,12 +304,13 @@ export class ScApp {
 
   @Listen('keydown', { target: 'window' })
   onKeyDown(event: KeyboardEvent) {
-    if (!this.project) return;
     const command = commandOf(event, this.mac);
+    if (!this.project && command !== 'settings') return;
     if (command) {
       event.preventDefault();
       if (event.repeat) return;
-      if (command === 'focusMode') this.toggleFocusMode();
+      if (command === 'settings') this.openSettings();
+      else if (command === 'focusMode') this.toggleFocusMode();
       // In the focus mode there is no panel to show or hide.
       else if (!this.focusMode) this.togglePanel(command === 'documents' ? 'left' : 'right');
       return;
@@ -384,7 +401,17 @@ export class ScApp {
             </div>
             <div class="sc-app__group --end">
               <mp-mini class="sc-app__music" target="#sc-player" labels={texts.player} onMouseDown={keepFocus} />
-              <sc-theme value={this.theme} onScThemeChange={(event: CustomEvent<Theme>) => this.chooseTheme(event.detail)} />
+              <IconButton
+                icon="cog"
+                label={texts.settings.title}
+                tooltip={`${texts.settings.title} (${shortcutLabel('settings', this.mac)})`}
+                position="bottom-right"
+                data-settings=""
+                aria-haspopup="dialog"
+                aria-keyshortcuts={ariaShortcut('settings', this.mac)}
+                onMouseDown={keepFocus}
+                onClick={() => this.openSettings()}
+              />
               {project && this.renderFocusButton()}
               {project && this.renderPanelButton('right')}
             </div>
@@ -489,6 +516,7 @@ export class ScApp {
           </aside>
           {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
         </div>
+        {this.settingsOpen && <sc-settings key="settings" backend={backend!} theme={this.theme} applyTheme={this.applyTheme} onScSettingsClose={() => this.closeSettings()} />}
         <p key="status" class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

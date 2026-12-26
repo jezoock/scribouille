@@ -10,8 +10,11 @@ interface Props {
   wide?: boolean;
 }
 
+/** The button of the mouse was pressed beside the dialog: a selection that starts in a field and ends there is not a click. */
+let isPressedBeside = false;
+
 /**
- * The frame of the dialogs of GitHub: a native modal dialog, which keeps the keyboard and the pointer in it. The component opens it
+ * The frame of the dialogs of GitHub and of the settings: a native modal dialog, which keeps the keyboard and the pointer in it. The component opens it
  * with `openDialog`, once it is in the page.
  */
 export const Dialog: FunctionalComponent<Props> = ({ id, title, onClose, busy, wide }, children) => {
@@ -22,7 +25,7 @@ export const Dialog: FunctionalComponent<Props> = ({ id, title, onClose, busy, w
   return (
     <dialog
       key={id}
-      class={{ 'sc-github__dialog': true, '--wide': !!wide }}
+      class={{ 'sc-dialog': true, '--wide': !!wide }}
       role="dialog"
       aria-labelledby={id}
       // The shortcuts of the window would hide the panel, and the dialog with it, while it still holds the page. Escape is read
@@ -32,9 +35,10 @@ export const Dialog: FunctionalComponent<Props> = ({ id, title, onClose, busy, w
         if (event.key === 'Escape') close(event);
       }}
       onCancel={close}
-      onClick={(event: MouseEvent) => event.target === event.currentTarget && close(event)}
+      onMouseDown={(event: MouseEvent) => (isPressedBeside = event.target === event.currentTarget)}
+      onClick={(event: MouseEvent) => isPressedBeside && event.target === event.currentTarget && close(event)}
     >
-      <div class="sc-github__dialog-body">
+      <div class="sc-dialog__body">
         <h2 id={id}>{title}</h2>
         {children}
       </div>

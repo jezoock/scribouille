@@ -7,6 +7,7 @@ import '../sc-documents/sc-documents';
 import '../sc-editor/sc-editor';
 import '../sc-github/sc-github';
 import '../sc-music/sc-music';
+import '../sc-settings/sc-settings';
 import '../sc-splitter/sc-splitter';
 import '../sc-theme/sc-theme';
 import '../sc-welcome/sc-welcome';
@@ -86,14 +87,14 @@ describe('sc-app', () => {
     expect(notice()).toBe(`${texts.reopenFailed('Le dernier train')} ${errorText(new BackendError({ code: 'projectMissing' }))}`);
   });
 
-  it('shows a usable welcome screen when no command is implemented', async () => {
+  it('shows a usable welcome screen when every command fails', async () => {
     const backend = createSimulation();
     const fails = () => Promise.reject(new BackendError({ code: 'internal', detail: 'x' }));
     vi.spyOn(backend.settings, 'read').mockImplementation(fails);
     vi.spyOn(backend.projects, 'recent').mockImplementation(fails);
     const { find, notice } = await mount(backend);
     expect(find('sc-welcome ds-trigger')).not.toBeNull();
-    expect(notice()).toContain('Cette fonction n’est pas encore disponible.');
+    expect(notice()).toContain(errorText({ code: 'internal', detail: 'x' }));
   });
 
   it('hides the message once the user dismissed it, and shows the next one', async () => {
@@ -333,29 +334,22 @@ describe('sc-app', () => {
     expect(notice()).toBeUndefined();
   });
 
-  it('applies the theme of the settings, and saves the one the user takes', async () => {
+  it('applies the theme of the settings, and the one that the settings choose', async () => {
     const backend = createSimulation();
     await backend.settings.write({ theme: 'dark', provider: 'ollama' });
-    const { find, settle } = await mount(backend);
+    const { find, click, settle } = await mount(backend);
     expect(themeClasses()).toEqual(['km-theme-dark']);
-    const choose = async (theme: string) => {
-      find('sc-theme')!.dispatchEvent(new CustomEvent('scThemeChange', { detail: theme }));
-      await settle();
-    };
-    await choose('light');
-    expect(themeClasses()).toEqual(['km-theme-light']);
-    await choose('system');
-    expect(themeClasses()).toEqual([]);
-    expect((await backend.settings.read()).preferences).toEqual({ theme: 'system', provider: 'ollama' });
-  });
-
-  it('applies the theme even when it cannot be saved, and says so', async () => {
-    const { backend, find, notice, settle } = await mount();
-    vi.spyOn(backend.settings, 'write').mockRejectedValue(new BackendError({ code: 'diskFailed', detail: 'boom' }));
-    find('sc-theme')!.dispatchEvent(new CustomEvent('scThemeChange', { detail: 'dark' }));
+    await click(find('[data-settings]')!);
+    const settings = find<HTMLScSettingsElement>('sc-settings')!;
+    expect(settings.theme).toBe('dark');
+    settings.applyTheme('light');
     await settle();
-    expect(themeClasses()).toEqual(['km-theme-dark']);
-    expect(notice()).toContain(texts.themeNotSaved);
+    expect([themeClasses(), settings.theme]).toEqual([['km-theme-light'], 'light']);
+    settings.applyTheme('system');
+    expect(themeClasses()).toEqual([]);
+    settings.dispatchEvent(new CustomEvent('scSettingsClose'));
+    await settle();
+    expect(find('sc-settings')).toBeNull();
   });
 
   it('keeps the synchronisation under the documents, a new one for each project', async () => {
