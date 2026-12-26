@@ -6,7 +6,7 @@ import { nameOf } from '../../names';
 import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { IconButton } from '../icon-button';
-import { isMac } from '../sc-app/shortcuts';
+import { isMac } from '../keys';
 import type { ReviewState } from '../sc-review/sc-review';
 import { OpenDocument } from './open-document';
 import { split } from './protection';

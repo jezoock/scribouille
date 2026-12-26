@@ -1,250 +1,153 @@
-import { Component, Element, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
-import { errorText, toBackendError } from '../../backend/errors';
-import type { CustomCommand, Preferences, Provider, ProviderId, Theme } from '../../backend/generated';
+import type { Preferences, Project } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
 import { Dialog, openDialog } from '../dialog';
-import { Programs, currentProgram, knownPrograms } from '../programs';
+import { SavedPreferences } from './saved-preferences';
+import { Shortcuts } from './shortcuts';
+import { settingsTabs, type SettingsTab } from './tabs';
 
 const texts = fr.settings;
 
-type Section = 'theme' | 'program' | 'command';
+/** Under this width, the tabs are above the panel. The same as in sc-settings.scss. */
+const narrowBelow = 640;
 
 /**
- * The settings: the theme, the program that reviews the texts, and the custom command. Each choice is applied and saved at once. One
- * that cannot be saved comes back to what is saved, and its section says why.
+ * The settings: a dialog with a tab for each part of the application, which are components of their own. Each choice is applied and saved at
+ * once. A panel is made when its tab is first shown, then kept: what is typed there is still there.
  */
 @Component({
   tag: 'sc-settings',
-  styleUrls: ['../dialog.scss', '../choices.scss', 'sc-settings.scss'],
+  styleUrls: ['../dialog.scss', 'sc-settings.scss'],
 })
 export class ScSettings {
-  /** What the disk has, once read. */
-  private saved!: Preferences;
-  /** The changes are saved one after the other: each one starts from what the disk has. */
-  private saving: Promise<unknown> = Promise.resolve();
-  private changes = 0;
-  /** What gets the keyboard once it is there. */
-  private toFocus?: string;
+  private saved!: SavedPreferences;
+  private readonly seen = new Set<SettingsTab>();
 
   @Element() host!: HTMLElement;
 
   @Prop() backend!: Backend;
-  /** The one of the window. */
-  @Prop() theme: Theme = 'system';
-  /** Shows a theme in the whole window. */
-  @Prop() applyTheme!: (theme: Theme) => void;
+  /** The open one, if any. */
+  @Prop() project?: Project;
+  /** Those the window shows. */
+  @Prop() preferences!: Preferences;
+  /** Shows others in the whole window. */
+  @Prop() apply!: (preferences: Preferences) => void;
+  /** The tab that is shown. */
+  @Prop({ mutable: true }) tab: SettingsTab = 'appearance';
 
-  @State() provider: ProviderId | null = null;
-  @State() command: CustomCommand | null = null;
-  /** The programs, once they are known. */
-  @State() providers?: Provider[];
-  /** What could not be done, in the section where it was asked. */
-  @State() failures: Partial<Record<Section, string>> = {};
-  /** The arguments of the next command, while the user types them. */
-  @State() draft?: string;
-  /** The native dialogs are open. */
+  /** Native dialogs are open over this one. */
   @State() busy = false;
-  @State() announcement = '';
+  @State() viewport = window.innerWidth;
 
   @Event() scSettingsClose!: EventEmitter<void>;
+  /** The user goes to another tab. */
+  @Event() scSettingsTab!: EventEmitter<SettingsTab>;
+  /** The project was linked to a repository. */
+  @Event() scProjectLinked!: EventEmitter<void>;
 
   componentWillLoad() {
-    this.saved = { theme: this.theme, provider: null };
-    // Not waited for: the dialog is there at once.
-    this.saving = this.read();
+    this.saved = new SavedPreferences(this.backend.settings, this.preferences, preferences => this.apply(preferences));
   }
 
   componentDidLoad() {
-    void openDialog(this.host, 'input:checked');
+    void openDialog(this.host, '[role="tab"][aria-selected="true"]');
   }
 
-  componentDidRender() {
-    const element = this.toFocus && this.host.querySelector(this.toFocus);
-    if (!element) return;
-    void openDialog(this.host, this.toFocus!);
-    this.toFocus = undefined;
+  @Listen('resize', { target: 'window' })
+  onResize() {
+    this.viewport = window.innerWidth;
   }
 
-  private async read() {
-    try {
-      const [providers, { preferences, customCommand }] = await Promise.all([this.backend.llm.providers(), this.backend.settings.read()]);
-      this.saved = preferences;
-      this.providers = providers;
-      this.command = customCommand;
-      if (!this.changes) this.show(preferences);
-    } catch (reason) {
-      this.fail('program', texts.programFailed, reason);
-    }
-  }
-
-  private show({ theme, provider }: Preferences) {
-    if (theme !== this.theme) this.applyTheme(theme);
-    this.provider = provider;
-  }
-
-  private fail(section: Section, context: string, reason: unknown) {
-    this.failures = { ...this.failures, [section]: `${context} ${errorText(reason)}` };
-  }
-
-  private async change(change: Partial<Preferences>, section: Section, context: string) {
-    this.changes++;
-    this.failures = { ...this.failures, [section]: undefined };
-    this.show({ theme: this.theme, provider: this.provider, ...change });
-    const write = this.saving.then(async () => {
-      const { preferences } = await this.backend.settings.read();
-      this.saved = preferences;
-      const next = { ...preferences, ...change };
-      await this.backend.settings.write(next);
-      this.saved = next;
-    });
-    // The next one starts whatever becomes of this one.
-    this.saving = write.catch(reason => this.fail(section, context, reason));
-    await this.saving;
-    // While others wait, what they chose stays shown.
-    if (--this.changes === 0) this.show(this.saved);
-  }
-
-  private readonly chooseTheme = (event: CustomEvent<Theme>) => this.change({ theme: event.detail }, 'theme', fr.themeNotSaved);
-
-  private async chooseProgram(provider: ProviderId) {
-    this.announcement = '';
-    await this.change({ provider }, 'program', fr.review.programNotSaved);
-    if (!this.failures.program && this.provider === provider) this.announcement = texts.programChosen(provider);
-  }
-
-  private readonly edit = () => {
-    this.draft = this.command?.arguments.join('\n') ?? '';
-    this.toFocus = 'textarea';
+  private readonly close = () => {
+    if (!this.busy) this.scSettingsClose.emit();
   };
 
-  private readonly chooseCommand = async () => {
-    if (this.busy) return;
-    this.busy = true;
-    this.failures = { ...this.failures, command: undefined };
-    this.announcement = '';
-    try {
-      await this.saving;
-      // An empty line is not something the user sees: it is not an argument.
-      const command = await this.backend.settings.chooseCommand(this.draft!.split('\n').filter(line => line.trim()));
-      if (command) {
-        this.command = command;
-        this.draft = undefined;
-        this.toFocus = '[data-action="command"]';
-        this.announcement = texts.programChosen('custom');
-        // Not waited for: the native dialogs are closed, and Escape has to close this one.
-        this.saving = this.saving.then(() => this.read());
-      }
-    } catch (reason) {
-      const isTooLong = toBackendError(reason).details.code === 'invalidArgument';
-      this.failures = { ...this.failures, command: isTooLong ? texts.tooLong : `${errorText(reason)} ${texts.commandNotSaved}` };
-    }
-    this.busy = false;
+  private show(tab: SettingsTab) {
+    if (tab === this.tab) return;
+    this.tab = tab;
+    this.scSettingsTab.emit(tab);
+  }
+
+  /** The arrows of both directions: the tabs are in a column or in a row. */
+  private readonly onTabKey = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const { length } = settingsTabs;
+    const index = settingsTabs.indexOf(this.tab);
+    const next = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const tab = settingsTabs[(next + length) % length];
+    this.show(tab);
+    this.host.querySelector<HTMLElement>(`#sc-settings-tab-${tab}`)?.focus();
   };
 
-  private readonly close = () => this.scSettingsClose.emit();
-
-  private renderFailure(section: Section) {
-    return (
-      <p key={`failure-${section}`} class="sc-dialog__error" role="alert">
-        {this.failures[section]}
-      </p>
-    );
-  }
-
-  private renderPrograms() {
-    const { providers, provider } = this;
-    if (!providers) return !this.failures.program && <p class="sc-settings__note">{fr.review.looking}</p>;
-    const isKnown = knownPrograms(providers).some(({ available }) => available);
-    const isGone = provider && !currentProgram(providers, provider);
-    return [
-      isGone && <p key="gone">{fr.review.programGone(fr.review.programs[provider])}</p>,
-      !isKnown && <p key="none">{fr.review.noProgram}</p>,
-      <Programs providers={providers} chosen={provider} onChoose={id => this.chooseProgram(id)} />,
-    ];
-  }
-
-  private renderCommand() {
-    const { command, providers, draft } = this;
-    const isGone = command && providers?.some(({ id, available }) => id === 'custom' && !available);
-    return [
-      command ? (
-        <dl key="command" class="sc-settings__command">
-          <dt>{texts.program}</dt>
-          <dd>
-            <code>{command.program}</code>
-          </dd>
-          <dt>{texts.arguments}</dt>
-          {command.arguments.map(argument => (
-            <dd>
-              <code>{argument}</code>
-            </dd>
-          ))}
-          {!command.arguments.length && <dd>{texts.noArgument}</dd>}
-        </dl>
-      ) : (
-        draft === undefined && (
-          <p key="hint" class="sc-settings__note">
-            {texts.commandHint}
-          </p>
-        )
-      ),
-      isGone && <p key="gone">{texts.commandGone}</p>,
-      draft === undefined ? (
-        <ds-trigger key="edit" type="button" mods="stl-3" data-action="command" onClick={this.edit}>
-          {command ? texts.replaceCommand : texts.addCommand}
-        </ds-trigger>
-      ) : (
-        <div key="form" class="sc-settings__form">
-          <p>{texts.commandGives}</p>
-          <label htmlFor="sc-settings-arguments">{texts.argumentsField}</label>
-          <textarea
-            id="sc-settings-arguments"
-            rows={3}
-            spellcheck={false}
-            autocapitalize="off"
-            aria-describedby="sc-settings-arguments-hint"
-            value={draft}
-            onInput={(event: Event) => (this.draft = (event.target as HTMLTextAreaElement).value)}
-          ></textarea>
-          <p id="sc-settings-arguments-hint" class="sc-settings__note">
-            {texts.argumentsHint} {texts.noPassword}
-          </p>
-          <ds-trigger type="button" mods="stl-2" data-action="program" onClick={this.chooseCommand}>
-            {texts.chooseProgram}
-          </ds-trigger>
-        </div>
-      ),
-    ];
+  private renderPanel(tab: SettingsTab) {
+    switch (tab) {
+      case 'appearance':
+        return <sc-settings-appearance saved={this.saved} preferences={this.preferences} />;
+      case 'ai':
+        return (
+          <sc-settings-ai
+            backend={this.backend}
+            saved={this.saved}
+            provider={this.preferences.provider}
+            onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)}
+          />
+        );
+      case 'sound':
+        return <sc-settings-sound />;
+      case 'data':
+        return <sc-settings-data backend={this.backend} project={this.project} shown={this.tab === tab} onScLinked={() => this.scProjectLinked.emit()} />;
+      case 'shortcuts':
+        return <Shortcuts />;
+    }
   }
 
   render() {
+    const { tab: current, seen } = this;
+    seen.add(current);
     return (
       <Host>
         <Dialog id="sc-settings-title" title={texts.title} busy={this.busy} onClose={this.close}>
-          <section class="sc-settings__section">
-            <h3>{fr.theme}</h3>
-            <sc-theme value={this.theme} onScThemeChange={this.chooseTheme} />
-            {this.renderFailure('theme')}
-          </section>
-          <section class="sc-settings__section">
-            <h3>{fr.review.programTitle}</h3>
-            {this.renderPrograms()}
-            {this.renderFailure('program')}
-          </section>
-          <section class="sc-settings__section">
-            <h3>{texts.command}</h3>
-            {this.renderCommand()}
-            {this.renderFailure('command')}
-          </section>
-          <div class="sc-dialog__buttons">
-            <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={() => !this.busy && this.close()}>
-              {fr.close}
-            </ds-trigger>
+          <button type="button" class="sc-icon-button sc-settings__close" data-answer="cancel" aria-label={texts.close} title={texts.close} onClick={this.close}>
+            <ds-icon type="cancel"></ds-icon>
+          </button>
+          <div
+            class="sc-settings__tabs"
+            role="tablist"
+            aria-labelledby="sc-settings-title"
+            aria-orientation={this.viewport < narrowBelow ? 'horizontal' : 'vertical'}
+            onKeyDown={this.onTabKey}
+          >
+            {settingsTabs.map(tab => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`sc-settings-tab-${tab}`}
+                aria-controls={`sc-settings-panel-${tab}`}
+                aria-selected={String(tab === current)}
+                tabindex={tab === current ? 0 : -1}
+                onClick={() => this.show(tab)}
+              >
+                {texts.tabs[tab]}
+              </button>
+            ))}
           </div>
-          <p class="ds-visually-hidden" role="status">
-            {this.announcement}
-          </p>
+          {settingsTabs.map(tab => (
+            <div
+              key={tab}
+              class="sc-settings__panel"
+              role="tabpanel"
+              id={`sc-settings-panel-${tab}`}
+              aria-labelledby={`sc-settings-tab-${tab}`}
+              tabindex="0"
+              hidden={tab !== current}
+            >
+              {seen.has(tab) && this.renderPanel(tab)}
+            </div>
+          ))}
         </Dialog>
       </Host>
     );

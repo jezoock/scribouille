@@ -1,0 +1,40 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.sc-settings-sound__title {
+  display: flex;
+  gap: ds.ds-spacing(3);
+  align-items: baseline;
+  justify-content: space-between;
+
+  span {
+    color: var(--sc-color-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+sc-settings-sound .mp-equalizer {
+  padding: 0;
+  border: 0;
+}
+
+// Its eleven cursors, always all there: the narrow window gives up the scale beside them.
+sc-settings-sound .mp-equalizer__grid {
+  overflow: visible;
+}
+
+@media (width < 640px) {
+  sc-settings-sound .mp-equalizer {
+    &__scale,
+    &__divider {
+      display: none;
+    }
+
+    &__grid {
+      gap: 0;
+    }
+
+    &__fader {
+      min-inline-size: 0;
+    }
+  }
+}

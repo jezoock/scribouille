@@ -1,10 +1,34 @@
-// The page of the writer: a book face, larger and airier than the text of the interface.
+// The page of the writer: by default a book face, larger and airier than the text of the interface.
 
 @use './tokens';
 
 :root {
-  --sc-font-family-writing: #{tokens.$font-family-writing};
+  --sc-font-family-serif: #{tokens.$font-family-serif};
+  --sc-font-family-sans-serif: #{tokens.$font-family-sans-serif};
+  --sc-font-family-typewriter: #{tokens.$font-family-typewriter};
+  --sc-font-family-writing: var(--sc-font-family-serif);
   --sc-font-size-writing: 1.1875rem;
+}
+
+// The settings: `applyPreferences` (src/preferences.ts) writes these attributes.
+:root[data-text-size='small'] {
+  --sc-font-size-writing: 1.0625rem;
+}
+
+:root[data-text-size='large'] {
+  --sc-font-size-writing: 1.375rem;
+}
+
+:root[data-text-size='extraLarge'] {
+  --sc-font-size-writing: 1.625rem;
+}
+
+:root[data-text-font='sansSerif'] {
+  --sc-font-family-writing: var(--sc-font-family-sans-serif);
+}
+
+:root[data-text-font='typewriter'] {
+  --sc-font-family-writing: var(--sc-font-family-typewriter);
 }
 
 km-editor {

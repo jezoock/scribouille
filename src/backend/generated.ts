@@ -114,6 +114,10 @@ changedThere: number | null, };
  */
 export type Preferences = { theme: Theme, 
 /**
+ * Not in the files of the first versions, as the font.
+ */
+textSize: TextSize, textFont: TextFont, 
+/**
  * The LLM to use. Null until the user chooses one.
  */
 provider: ProviderId | null, };
@@ -240,6 +244,16 @@ export type TagColor = "gray" | "red" | "orange" | "green" | "blue" | "purple";
  * Names a tag, which keeps it when its name changes. Made by the backend.
  */
 export type TagId = string;
+
+/**
+ * The font of the text of the documents, among those of the system.
+ */
+export type TextFont = "serif" | "sansSerif" | "typewriter";
+
+/**
+ * The size of the text of the documents.
+ */
+export type TextSize = "small" | "normal" | "large" | "extraLarge";
 
 export type Theme = "system" | "light" | "dark";
 

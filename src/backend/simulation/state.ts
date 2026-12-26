@@ -2,6 +2,7 @@ import { BackendError } from '../errors';
 import type { CommandError, Conflict, CustomCommand, Preferences, Project, ProjectChange } from '../generated';
 import { Disk, type Content } from './disk';
 import { isEntryPath } from './paths';
+import { defaultPreferences } from '../../preferences';
 
 /** A folder of the simulated computer. */
 export interface Folder {
@@ -36,7 +37,7 @@ export class State {
   opened?: Folder;
   /** The one to open again: null in the settings when the user closed it. */
   last?: Folder;
-  preferences: Preferences = { theme: 'system', provider: null };
+  preferences: Preferences = defaultPreferences;
   customCommand: CustomCommand | null = null;
 
   /** `closing`: the user closes it, and the page has not answered yet. */

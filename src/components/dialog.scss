@@ -31,6 +31,11 @@
     font-size: ds.ds-token(font-size, 200);
   }
 
+  h4 {
+    margin: ds.ds-spacing(3) 0 ds.ds-spacing(1);
+    font-size: ds.ds-token(font-size, 100);
+  }
+
   p {
     margin: 0 0 ds.ds-spacing(2);
   }

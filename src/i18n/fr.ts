@@ -68,7 +68,13 @@ const errors: ErrorTexts = {
 /** The texts of the interface, in French: the components read them here and hold none of their own. */
 export const fr = {
   appName: 'Scribouille',
-  keys: { control: 'Ctrl', shift: 'Maj' },
+  keys: {
+    control: 'Ctrl',
+    alt: 'Alt',
+    shift: 'Maj',
+    /** Those that are not a character. */
+    names: { Space: 'Espace', Tab: 'Tab', Enter: 'Entrée', PageUp: 'Page préc.', PageDown: 'Page suiv.', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' },
+  },
 
   welcomeLead: 'Une page, du texte, et rien d’autre.',
   openFolder: 'Ouvrir un dossier…',
@@ -195,13 +201,107 @@ export const fr = {
   leaveFocusMode: 'Quitter le mode concentration',
   focusModeEntered: (shortcut: string) => `Mode concentration. Pour le quitter\u00a0: ${shortcut}.`,
 
-  theme: 'Thème',
-  themeSystem: 'Système',
-  themeLight: 'Clair',
-  themeDark: 'Sombre',
-
   settings: {
     title: 'Réglages',
+    close: 'Fermer les réglages',
+    tabs: { appearance: 'Apparence', ai: 'IA', sound: 'Son', data: 'Données', shortcuts: 'Raccourcis' },
+
+    appearance: {
+      titles: { theme: 'Thème', textSize: 'Taille du texte', textFont: 'Police du texte' },
+      names: {
+        theme: { system: 'Système', light: 'Clair', dark: 'Sombre' },
+        textSize: { small: 'Petite', normal: 'Normale', large: 'Grande', extraLarge: 'Très grande' },
+        textFont: { serif: 'Classique', sansSerif: 'Moderne', typewriter: 'Machine à écrire' },
+      },
+      notSaved: {
+        theme: 'Le thème n’a pas pu être enregistré.',
+        textSize: 'La taille du texte n’a pas pu être enregistrée.',
+        textFont: 'La police du texte n’a pas pu être enregistrée.',
+      },
+      sample: 'Le train partit à l’heure, et personne ne vit Jeanne descendre.',
+      screenplayFont: 'Les scénarios gardent la police du métier.',
+    },
+
+    sound: {
+      waiting: 'Le lecteur de musique se prépare…',
+      volume: 'Volume',
+      percent: (value: number) => `${value}\u00a0%`,
+      speed: 'Vitesse de lecture',
+      times: (value: number) => `${value.toLocaleString('fr-FR')}\u00a0×`,
+      time: 'Durée affichée',
+      elapsed: 'Temps écoulé',
+      remaining: 'Temps restant',
+      about: (version: string) => `Lecteur mPlay3r ${version}, licence PolyForm Noncommercial 1.0.0.`,
+    },
+
+    data: {
+      files: 'Vos textes',
+      whereTheyAre: 'Ce sont des fichiers ordinaires, dans le dossier du projet, sur cet ordinateur.',
+      noProject: 'Aucun projet n’est ouvert. Ouvrez-en un pour le lier à un dépôt GitHub.',
+      notLinked: (name: string) => `«\u00a0${name}\u00a0» n’est lié à aucun dépôt GitHub.`,
+      link: 'Lier à un dépôt…',
+      changeRepository: 'Changer de dépôt…',
+      state: 'État',
+      whereToSync: 'Pour synchroniser, utilisez le bouton en bas du panneau des documents.',
+      connection: 'Connexion à GitHub',
+    },
+
+    /** By what they do: the names of the commands are those of shortcut-list.ts. */
+    shortcuts: {
+      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', screenplay: 'Mise en forme d’un scénario', music: 'Musique', ai: 'IA' },
+      window: { settings: 'Ouvrir les réglages', focusMode: 'Mode concentration', documents: 'Afficher ou masquer les documents', music: 'Afficher ou masquer la musique' },
+      tabs: { save: 'Enregistrer tout de suite', close: 'Fermer le document', next: 'Document suivant', previous: 'Document précédent' },
+      text: { 'undo': 'Annuler', 'redo': 'Rétablir', 'select-all': 'Tout sélectionner' },
+      document: {
+        'bold': 'Gras',
+        'italic': 'Italique',
+        'strike': 'Barré',
+        'code': 'Code',
+        'link': 'Lien',
+        'unlink': 'Retirer le lien',
+        'heading-1': 'Titre 1',
+        'heading-2': 'Titre 2',
+        'heading-3': 'Titre 3',
+        'paragraph': 'Paragraphe ordinaire',
+        'bullet-list': 'Liste à puces',
+        'ordered-list': 'Liste numérotée',
+        'task-list-item': 'Liste de tâches',
+        'toggle-task': 'Cocher la tâche',
+        'sink-list-item': 'Décaler dans la liste',
+        'lift-list-item': 'Revenir dans la liste',
+        'blockquote': 'Citation',
+        'code-block': 'Bloc de code',
+        'hard-break': 'Aller à la ligne sans changer de paragraphe',
+      },
+      screenplay: {
+        'scene-heading': 'Intitulé de scène',
+        'action': 'Action',
+        'character': 'Personnage',
+        'parenthetical': 'Didascalie',
+        'dialogue': 'Dialogue',
+        'transition': 'Transition',
+        'bold': 'Gras',
+        'italic': 'Italique',
+        'underline': 'Souligné',
+        'hard-break': 'Aller à la ligne dans le même élément',
+      },
+      screenplayNote: 'Entrée et Tab passent aussi à l’élément qui suit d’habitude.',
+      player: {
+        toggle: 'Lire ou mettre en pause',
+        play: 'Lire',
+        stop: 'Arrêter',
+        previous: 'Morceau précédent',
+        next: 'Morceau suivant',
+        shuffle: 'Lecture aléatoire',
+        repeat: 'Répéter',
+        mute: 'Couper le son',
+        seek: 'Reculer ou avancer de 5\u00a0secondes',
+        volume: 'Baisser ou monter le volume',
+      },
+      musicNote: 'Ces touches agissent quand le clavier est dans le panneau de la musique.',
+      ai: { review: 'Relire la sélection ou le document' },
+    },
+
     programFailed: 'Les programmes n’ont pas pu être cherchés.',
     programChosen: (id: ProviderId) => `${providers[id]} relira vos textes.`,
 
@@ -225,7 +325,6 @@ export const fr = {
 
   /** A sentence that says what failed, before the text of the error. */
   settingsUnread: 'Vos réglages n’ont pas pu être lus.',
-  themeNotSaved: 'Le thème n’a pas pu être enregistré.',
   recentUnread: 'La liste des projets récents n’a pas pu être lue.',
   reopenFailed: (name?: string) => (name ? `Le projet «\u00a0${name}\u00a0» n’a pas pu être rouvert.` : 'Le dernier projet n’a pas pu être rouvert.'),
   closeFailed: 'Le projet n’a pas pu être fermé.',

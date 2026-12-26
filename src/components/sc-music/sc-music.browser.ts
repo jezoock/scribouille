@@ -157,7 +157,7 @@ describe('the music', () => {
     expect(notice()).toBeUndefined();
   });
 
-  it('takes the colors of the application, also in its settings, which give the focus back', async () => {
+  it('takes the colors of the application, and its button opens the settings of the application on the sound', async () => {
     await shortcut('M');
     await player().playTrack(0);
     const ink = () => [color('.mp-transport__title', 'color'), color('mp-mini', 'color')];
@@ -167,14 +167,14 @@ describe('the music', () => {
 
     const settings = () => find('mplay3r-app .mp-header__settings');
     await userEvent.click(settings());
-    await expect.poll(() => visible('dialog.mp-settings')).toBe(true);
-    expect(find('dialog.mp-settings').matches(':modal')).toBe(true);
-    expect([...document.querySelectorAll('.mp-settings [role="tab"]')].map(tab => tab.textContent)).toEqual(['General']);
-    expect(color('dialog.mp-settings', 'backgroundColor')).toBe('rgb(29, 27, 24)');
+    await expect.poll(() => visible('sc-settings-sound mp-equalizer')).toBe(true);
+    expect(find('sc-settings [role="tab"][aria-selected="true"]').textContent).toBe(texts.settings.tabs.sound);
+    expect([...document.querySelectorAll('dialog')].map(dialog => dialog.closest('sc-settings') !== null)).toEqual([true]);
+    expect(color('sc-settings dialog', 'backgroundColor')).toBe('rgb(29, 27, 24)');
     // The keyboard of the window is out of reach.
     await shortcut('F');
     await userEvent.keyboard('{Escape}');
-    await expect.poll(() => document.querySelector('dialog.mp-settings')).toBeNull();
+    await expect.poll(() => document.querySelector('sc-settings')).toBeNull();
     expect(visible('header')).toBe(true);
     await expect.poll(() => document.activeElement?.closest('.mp-header__settings')).toBeTruthy();
   });

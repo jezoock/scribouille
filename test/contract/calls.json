@@ -194,12 +194,16 @@
     {
       "preferences": {
         "theme": "dark",
+        "textSize": "extraLarge",
+        "textFont": "sansSerif",
         "provider": "claude"
       }
     },
     {
       "preferences": {
         "theme": "system",
+        "textSize": "small",
+        "textFont": "typewriter",
         "provider": null
       }
     }

@@ -1,0 +1,32 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-settings-appearance {
+  // Each font is chosen in its own letters.
+  [data-value='serif'] {
+    font-family: var(--sc-font-family-serif);
+  }
+
+  [data-value='sansSerif'] {
+    font-family: var(--sc-font-family-sans-serif);
+  }
+
+  [data-value='typewriter'] {
+    font-family: var(--sc-font-family-typewriter);
+  }
+}
+
+// As tall for every size: what is under it does not move.
+.sc-dialog .sc-settings-appearance__sample {
+  display: grid;
+  align-items: center;
+  min-block-size: 6.5rem;
+  margin-block: ds.ds-spacing(4) ds.ds-spacing(2);
+  padding: ds.ds-spacing(3) ds.ds-spacing(4);
+  border: 1px solid var(--sc-color-line);
+  border-radius: ds.ds-radius(md);
+  color: var(--sc-color-ink);
+  font-family: var(--sc-font-family-writing);
+  font-size: var(--sc-font-size-writing);
+  line-height: 1.7;
+  box-sizing: border-box;
+}

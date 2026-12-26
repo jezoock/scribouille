@@ -26,11 +26,40 @@ pub enum Theme {
     Dark,
 }
 
+/// The size of the text of the documents.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TextSize {
+    Small,
+    #[default]
+    Normal,
+    Large,
+    ExtraLarge,
+}
+
+/// The font of the text of the documents, among those of the system.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TextFont {
+    #[default]
+    Serif,
+    SansSerif,
+    Typewriter,
+}
+
 /// The settings the page may change by itself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
 pub struct Preferences {
     pub theme: Theme,
+    /// Not in the files of the first versions, as the font.
+    #[serde(default)]
+    pub text_size: TextSize,
+    #[serde(default)]
+    pub text_font: TextFont,
     /// The LLM to use. Null until the user chooses one.
     pub provider: Option<ProviderId>,
 }
@@ -345,7 +374,7 @@ mod tests {
     fn a_file_keeps_the_fields_it_does_not_know() {
         let value = json!({
             "version": 1,
-            "preferences": { "theme": "dark", "provider": "claude" },
+            "preferences": { "theme": "dark", "textSize": "large", "textFont": "sansSerif", "provider": "claude" },
             "customCommand": { "program": "/usr/bin/llm", "arguments": ["--quiet"] },
             "lastProject": "p1",
             "recentProjects": [{ "id": "p1", "folder": "/home/moi/Roman" }],
@@ -355,6 +384,28 @@ mod tests {
 
         assert_eq!(file.preferences.theme, Theme::Dark);
         assert_eq!(serde_json::to_value(file).expect("JSON"), value);
+    }
+
+    #[test]
+    fn a_file_without_the_size_and_the_font_of_the_text_keeps_its_theme_and_its_program() {
+        let computer = Computer::new();
+        fs::create_dir(computer.config()).expect("a folder");
+        let text = r#"{ "version": 1, "preferences": { "theme": "dark", "provider": "ollama" } }"#;
+        fs::write(computer.config().join(FILE), text).expect("written");
+        assert_eq!(read(computer.app()).expect("the settings").preferences, DARK);
+
+        let larger = Preferences {
+            text_size: TextSize::ExtraLarge,
+            text_font: TextFont::Typewriter,
+            ..DARK
+        };
+        write(computer.app(), larger.clone()).expect("written");
+        assert_eq!(read(computer.app()).expect("the settings").preferences, larger);
+        assert_eq!(
+            fs::read_dir(computer.config()).expect("a folder").count(),
+            1,
+            "no copy of a file that is valid"
+        );
     }
 
     #[test]
@@ -387,6 +438,8 @@ mod tests {
 
     const DARK: Preferences = Preferences {
         theme: Theme::Dark,
+        text_size: TextSize::Normal,
+        text_font: TextFont::Serif,
         provider: Some(ProviderId::Ollama),
     };
 
@@ -522,7 +575,8 @@ mod tests {
             settings.preferences,
             Preferences {
                 theme: Theme::Dark,
-                provider: Some(ProviderId::Custom)
+                provider: Some(ProviderId::Custom),
+                ..Preferences::default()
             }
         );
 

@@ -17,14 +17,14 @@ sc-welcome {
 
 .sc-welcome__name {
   margin: 0;
-  font-family: var(--sc-font-family-writing);
+  font-family: var(--sc-font-family-serif);
   font-size: ds.ds-token(font-size, 700);
   font-weight: normal;
 }
 
 .sc-welcome__lead {
   margin-block: ds.ds-spacing(2) ds.ds-spacing(6);
-  font-family: var(--sc-font-family-writing);
+  font-family: var(--sc-font-family-serif);
   color: var(--sc-color-ink-muted);
 }
 

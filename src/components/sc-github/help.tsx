@@ -13,7 +13,7 @@ const Steps: FunctionalComponent<{ steps: string[] }> = ({ steps }) => (
 );
 
 /** How to get out of a failure, step by step. The application cannot open a browser: the addresses are typed. */
-export const Help: FunctionalComponent<{ kind: HelpKind }> = ({ kind }) =>
+export const Help: FunctionalComponent<{ kind: HelpKind; Title?: 'h3' | 'h4' }> = ({ kind, Title = 'h3' }) =>
   kind === 'install' ? (
     <div class="sc-github__help">
       <p>{texts.installIntro}</p>
@@ -27,9 +27,9 @@ export const Help: FunctionalComponent<{ kind: HelpKind }> = ({ kind }) =>
   ) : (
     <div class="sc-github__help">
       <p>{texts.signedOutIntro}</p>
-      <h3>{texts.cliTitle}</h3>
+      <Title>{texts.cliTitle}</Title>
       <Steps steps={texts.cliSteps} />
-      <h3>{texts.windowsTitle}</h3>
+      <Title>{texts.windowsTitle}</Title>
       <p>{texts.windowsText}</p>
     </div>
   );

@@ -1,0 +1,16 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.sc-settings-data__state {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: ds.ds-spacing(1) ds.ds-spacing(4);
+  margin: 0 0 ds.ds-spacing(3);
+
+  dt {
+    color: var(--sc-color-ink-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}

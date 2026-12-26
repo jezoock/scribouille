@@ -1,24 +1,31 @@
 import { h, render } from '@stencil/vitest';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { BackendError, errorText } from '../../backend/errors';
-import type { Theme } from '../../backend/generated';
+import type { Preferences, Theme } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
 import { fr } from '../../i18n/fr';
-import '../sc-theme/sc-theme';
+import { defaultPreferences } from '../../preferences';
+import '../sc-settings-ai/sc-settings-ai';
+import '../sc-settings-appearance/sc-settings-appearance';
+import '../sc-settings-data/sc-settings-data';
+import '../sc-settings-sound/sc-settings-sound';
 import './sc-settings';
 
 const texts = fr.settings;
 const full = new BackendError({ code: 'diskFailed', detail: 'full' });
 
+/** With the sections of the look and of the review, both seen. */
 const mount = async (backend = createSimulation(), theme: Theme = 'system') => {
-  const applyTheme: Mock<(next: Theme) => void> = vi.fn((next: Theme) => void setProps({ theme: next }));
-  const { root, setProps, waitForChanges } = await render(<sc-settings backend={backend} theme={theme} applyTheme={applyTheme}></sc-settings>);
+  const apply: Mock<(next: Preferences) => void> = vi.fn((next: Preferences) => void setProps({ preferences: next }));
+  const { root, setProps, waitForChanges } = await render(<sc-settings backend={backend} preferences={{ ...defaultPreferences, theme }} apply={apply}></sc-settings>);
   const settle = async () => {
     for (let turn = 0; turn < 5; turn++) {
       await new Promise(resolve => setTimeout(resolve));
       await waitForChanges();
     }
   };
+  await settle();
+  root.querySelector<HTMLElement>('#sc-settings-tab-ai')!.click();
   await settle();
   const find = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const click = async (selector: string) => {
@@ -31,18 +38,58 @@ const mount = async (backend = createSimulation(), theme: Theme = 'system') => {
     field.dispatchEvent(new Event('input'));
     await settle();
   };
-  const failures = () => Array.from(root.querySelectorAll('[role="alert"]')).map(element => element.textContent);
-  const shown = () => ({ theme: (root.querySelector('sc-theme') as HTMLScThemeElement).value, program: root.querySelector('[aria-current]')?.getAttribute('data-program') });
-  const chooseTheme = (value: Theme) => find('sc-theme').dispatchEvent(new CustomEvent('scThemeChange', { detail: value }));
-  return { backend, root, find, click, type, settle, failures, shown, chooseTheme, applyTheme };
+  /** Where it was asked. */
+  const failure = (name: 'theme' | 'program' | 'command') => root.querySelector(`[role="alert"][data-failure="${name}"]`)!.textContent;
+  const failures = () => [failure('theme'), failure('program'), failure('command')];
+  const shown = () => ({
+    theme: Array.from(root.querySelectorAll<HTMLInputElement>('[name="sc-settings-theme"]')).find(radio => radio.checked)?.value,
+    program: root.querySelector('[aria-current]')?.getAttribute('data-program'),
+  });
+  const choose = (field: string, value: string) => find(`[name="sc-settings-${field}"][value="${value}"]`).dispatchEvent(new Event('change'));
+  const chooseTheme = (value: Theme) => choose('theme', value);
+  return { backend, root, find, click, type, settle, failures, shown, choose, chooseTheme, apply };
 };
 
 const preferences = async (backend: ReturnType<typeof createSimulation>) => (await backend.settings.read()).preferences;
 
 // The keyboard, the focus and the layout need a real page: sc-settings.browser.ts.
 describe('sc-settings', () => {
+  it('has a tab for each section, whose panel is made once and kept', async () => {
+    const { root, find, click } = await mount();
+    const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'IA', 'Son', 'Données', 'Raccourcis']);
+    const state = () =>
+      tabs.map(tab => [tab.getAttribute('aria-selected'), tab.getAttribute('tabindex'), root.querySelector(`#${tab.getAttribute('aria-controls')}`)!.hasAttribute('hidden')]);
+    const off = ['false', '-1', true];
+    expect(state()).toEqual([off, ['true', '0', false], off, off, off]);
+    expect(root.querySelector('sc-settings-data')).toBeNull();
+    const told = vi.fn();
+    root.addEventListener('scSettingsTab', event => told((event as CustomEvent).detail));
+    const command = find('sc-settings-ai');
+    await click('#sc-settings-tab-data');
+    await click('#sc-settings-tab-data');
+    expect(told.mock.calls).toEqual([['data']]);
+    expect(state()).toEqual([off, off, off, ['true', '0', false], off]);
+    expect(find('sc-settings-ai')).toBe(command);
+    expect(find('#sc-settings-panel-data').getAttribute('aria-labelledby')).toBe('sc-settings-tab-data');
+  });
+
+  it('saves the size and the font of the text, and says which one could not be', async () => {
+    const { backend, choose, settle, root } = await mount();
+    choose('textSize', 'large');
+    choose('textFont', 'typewriter');
+    await settle();
+    expect(await preferences(backend)).toEqual({ ...defaultPreferences, textSize: 'large', textFont: 'typewriter' });
+    vi.spyOn(backend.settings, 'write').mockRejectedValue(full);
+    choose('textSize', 'small');
+    await settle();
+    expect(root.querySelector('[data-failure="textSize"]')!.textContent).toBe(`${texts.appearance.notSaved.textSize} ${errorText(full)}`);
+    expect(root.querySelector('[data-failure="textFont"]')!.textContent).toBe('');
+    expect(Array.from(root.querySelectorAll<HTMLInputElement>('[name="sc-settings-textSize"]')).find(radio => radio.checked)!.value).toBe('large');
+  });
+
   it('saves each choice at once, without the user asking', async () => {
-    const { backend, click, settle, chooseTheme, shown, applyTheme, find, failures } = await mount();
+    const { backend, click, settle, chooseTheme, shown, apply, find, failures } = await mount();
     expect(shown()).toEqual({ theme: 'system', program: undefined });
     expect(find('[data-program="codex"]').tagName).toBe('DIV');
     // Both before the first one is written: none is lost.
@@ -50,22 +97,22 @@ describe('sc-settings', () => {
     await click('[data-program="claude"]');
     await settle();
     expect(shown()).toEqual({ theme: 'dark', program: 'claude' });
-    expect(applyTheme.mock.calls).toEqual([['dark']]);
-    expect(await preferences(backend)).toEqual({ theme: 'dark', provider: 'claude' });
+    expect(apply.mock.calls.map(([{ theme }]) => theme)).not.toContain('light');
+    expect(await preferences(backend)).toEqual({ ...defaultPreferences, theme: 'dark', provider: 'claude' });
     expect(find('[role="status"]').textContent).toBe(texts.programChosen('claude'));
     expect(failures()).toEqual(['', '', '']);
   });
 
   it('comes back to what is saved when a choice cannot be, and says why', async () => {
     const backend = createSimulation();
-    await backend.settings.write({ theme: 'light', provider: 'ollama' });
+    await backend.settings.write({ ...defaultPreferences, theme: 'light', provider: 'ollama' });
     const { click, settle, chooseTheme, shown, failures } = await mount(backend, 'light');
     vi.spyOn(backend.settings, 'write').mockRejectedValue(full);
     chooseTheme('dark');
     await settle();
     await click('[data-program="claude"]');
     expect(shown()).toEqual({ theme: 'light', program: 'ollama' });
-    expect(failures()).toEqual([`${fr.themeNotSaved} ${errorText(full)}`, `${fr.review.programNotSaved} ${errorText(full)}`, '']);
+    expect(failures()).toEqual([`${texts.appearance.notSaved.theme} ${errorText(full)}`, `${fr.review.programNotSaved} ${errorText(full)}`, '']);
     vi.mocked(backend.settings.write).mockRestore();
     chooseTheme('dark');
     await settle();
@@ -112,7 +159,7 @@ describe('sc-settings', () => {
     answer();
     await settle();
     expect(shown().theme).toBe('dark');
-    expect(await preferences(backend)).toEqual({ theme: 'dark', provider: 'custom' });
+    expect(await preferences(backend)).toEqual({ ...defaultPreferences, theme: 'dark', provider: 'custom' });
   });
 
   it('changes nothing when the user gives up, and says why a command is refused', async () => {
@@ -121,7 +168,7 @@ describe('sc-settings', () => {
     await type('--quiet');
     backend.controls.cancelNextDialog();
     await click('[data-action="program"]');
-    expect([root.querySelector('dl'), failures()[2], root.querySelector('textarea')!.value]).toEqual([null, '', '--quiet']);
+    expect([root.querySelector('sc-settings-ai dl'), failures()[2], root.querySelector('textarea')!.value]).toEqual([null, '', '--quiet']);
 
     backend.controls.failNext({ code: 'notAProgram' });
     await click('[data-action="program"]');

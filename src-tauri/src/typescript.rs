@@ -82,7 +82,7 @@ mod tests {
     use crate::llm::{Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
     use crate::projects::{Project, ProjectChange, ProjectId};
-    use crate::settings::{CustomCommand, Preferences, Settings, Theme};
+    use crate::settings::{CustomCommand, Preferences, Settings, TextFont, TextSize, Theme};
     use crate::tags::{ProjectTags, Tag, TagColor, TagId};
 
     #[test]
@@ -217,7 +217,7 @@ mod tests {
             settings_read: [
                 Settings::default(),
                 Settings {
-                    preferences: Preferences { theme: Theme::Dark, provider: Some(ProviderId::Custom) },
+                    preferences: Preferences { theme: Theme::Dark, text_size: TextSize::Large, text_font: TextFont::SansSerif, provider: Some(ProviderId::Custom) },
                     custom_command: Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec!["--quiet".into()] }),
                     last_project: Some(project.id.clone()),
                 }
