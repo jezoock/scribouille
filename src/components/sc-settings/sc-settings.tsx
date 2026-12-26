@@ -221,17 +221,17 @@ export class ScSettings {
     return (
       <Host>
         <Dialog id="sc-settings-title" title={texts.title} busy={this.busy} onClose={this.close}>
-          <section>
+          <section class="sc-settings__section">
             <h3>{fr.theme}</h3>
             <sc-theme value={this.theme} onScThemeChange={this.chooseTheme} />
             {this.renderFailure('theme')}
           </section>
-          <section>
+          <section class="sc-settings__section">
             <h3>{fr.review.programTitle}</h3>
             {this.renderPrograms()}
             {this.renderFailure('program')}
           </section>
-          <section>
+          <section class="sc-settings__section">
             <h3>{texts.command}</h3>
             {this.renderCommand()}
             {this.renderFailure('command')}

@@ -46,6 +46,10 @@
     border: 1px solid var(--sc-color-line);
   }
 
+  &[aria-current='true'] {
+    border-color: var(--sc-color-accent);
+  }
+
   &.--missing {
     border-color: transparent;
     background: transparent;

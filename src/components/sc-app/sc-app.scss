@@ -41,7 +41,9 @@ sc-app {
 .sc-app__music {
   flex: 1;
   inline-size: 0;
-  min-inline-size: 6rem;
+
+  // Its three buttons, and the space around the name, which would be drawn over the next button.
+  min-inline-size: 6.75rem;
   max-inline-size: 18rem;
 }
 

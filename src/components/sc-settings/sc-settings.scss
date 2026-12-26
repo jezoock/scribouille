@@ -5,6 +5,14 @@
   font-size: ds.ds-token(font-size, 100);
 }
 
+.sc-dialog .sc-settings__section {
+  margin-block-start: ds.ds-spacing(5);
+
+  h3 {
+    margin-block: 0 ds.ds-spacing(2);
+  }
+}
+
 .sc-settings__command {
   display: grid;
   gap: 0.125rem;
