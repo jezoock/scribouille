@@ -6,6 +6,7 @@ import { nameOf } from '../../names';
 import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { IconButton } from '../icon-button';
+import { watchKeyboard } from '../keyboard';
 import { isMac } from '../keys';
 import type { ReviewState } from '../sc-review/sc-review';
 import { OpenDocument } from './open-document';
@@ -140,18 +141,20 @@ export class ScEditor {
     this.changed();
   }
 
-  /** Puts the keyboard in the text. */
+  /** Puts the keyboard in the text, unless the user takes it elsewhere before the text is ready. */
   @Method()
   async focusText() {
+    const hasMoved = watchKeyboard(this.host);
     await this.restoring;
     await this.wanted?.opening?.catch(() => undefined);
     // The page of a document that was just read is not there yet.
     await this.rendered();
     const page = this.front && this.pageOf(this.front);
+    await page?.componentOnReady?.();
+    if (hasMoved()) return;
     if (page && this.reviewing.covered === this.front!.document) {
       await this.review?.focusProposal?.();
     } else if (page) {
-      await page.componentOnReady?.();
       await page.focusText?.();
     } else {
       this.host.querySelector<HTMLElement>('.sc-editor__empty')?.focus();

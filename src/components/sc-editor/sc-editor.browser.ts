@@ -254,6 +254,31 @@ describe('sc-editor', () => {
       await expect.poll(text).toBe('Un\nIl pleut.');
     });
 
+    it('leave the keyboard to the user who went elsewhere before the text was ready', async () => {
+      await start({ 'Un.md': one });
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      const { read } = backend.documents;
+      let release!: () => void;
+      const held = new Promise<void>(resolve => (release = resolve));
+      const asked = new Promise<void>(resolve => {
+        backend.documents.read = async (...args) => {
+          resolve();
+          await held;
+          return read(...args);
+        };
+      });
+      void editor.openDocument('Un.md');
+      const focused = editor.focusText();
+      await asked;
+      elsewhere.focus();
+      release();
+      await focused;
+      await expect.poll(text).toBe('Un\nIl pleut.');
+      expect(document.activeElement).toBe(elsewhere);
+      await editor.focusText();
+      await hasFocus(content);
+    });
+
     it('are harmless when the storage has anything else', async () => {
       await start({ 'Un.md': one });
       localStorage.setItem(`sc-tabs:${project.id}`, '{"paths":["../x.md",7],"front":{}}');

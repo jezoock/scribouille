@@ -5,6 +5,7 @@ import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
+import { watchKeyboard } from '../keyboard';
 import type { OpenDocument } from '../sc-editor/open-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
 import { copyPaths } from '../sc-editor/tabs';
@@ -88,15 +89,17 @@ export class ScDocument {
     this.pending.splice(0).forEach(action => action());
   }
 
-  /** Puts the keyboard in the text. */
+  /** Puts the keyboard in the text, unless the user takes it elsewhere before the text is ready. */
   @Method()
   async focusText() {
     const { editor } = this;
     if (!editor) return;
+    const hasMoved = watchKeyboard(this.host.closest('sc-editor') ?? this.host);
     // The text comes back in the place of a proposal: it is there once the page is rendered.
     if (this.isShown && this.scroller?.hidden) await new Promise<void>(resolve => this.pending.push(resolve));
     // It is loaded when first used. A test in the simulated DOM has no `componentOnReady`.
     await editor.componentOnReady?.();
+    if (hasMoved()) return;
     await editor.setFocus?.();
     if (this.caret === undefined) return;
     placeCaret(this.content!, this.caret);
