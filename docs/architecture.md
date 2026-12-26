@@ -111,9 +111,8 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
 - **T15** is done: see [Music](#music).
-- **T17** is done: see [proposals.md](proposals.md). `sc-app` and the other zones know nothing of it. For **T19**: `controls.scriptNextRun` of the simulation scripts a run (`answer`, `until`, `error`, `endless`); in the compiled application, a script named `claude` in `~/.local/bin` that writes the lines of `src-tauri/src/llm/samples/claude.jsonl` is enough. After a click in the text, the editor puts its selection back for some 20 ms: a test that types at once after a change of focus has to wait for a state first.
-- **T18** is done: see [Settings](#settings). For **T19**: in the compiled application, any executable script is a custom command, given by its whole path to the native dialog of the file; the question that follows has to stay for a second, or it is asked again.
-- For **T19**: on Linux, the web view does not see the key that a native window (a folder, a question) took when it opened. It then gives the next press of the same key as a repeat (`event.repeat`), which `ds-trigger` ignores on purpose: after a native window opened with Enter, the first Enter on a button may do nothing.
+- **T17** is done: see [proposals.md](proposals.md). `sc-app` and the other zones know nothing of it. `controls.scriptNextRun` of the simulation scripts a run (`answer`, `until`, `error`, `endless`).
+- **T18** is done: see [Settings](#settings).
 
 ### Music
 
@@ -166,4 +165,40 @@ Stencil adds the styles of the components as `<style>` elements, which `style-sr
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm test`             | Components in a simulated DOM, the contract on the simulation, the theme compiled with Sass, the version equal in every file           |
 | `npm run test:browser` | The build (`www/`) in Chromium: the editor, the panels, the focus mode, the keyboard, a narrow window, the colors of both modes        |
+| `npm run test:e2e`     | The compiled application, on a real disk: see below                                                                                    |
 | `cargo test`           | The shell, its permissions, the generated types. `--features tauri/custom-protocol` embeds the page, without it its tests are left out |
+
+Whatever takes the keyboard after a wait first looks whether the user went elsewhere (`watchKeyboard`, `focusNode` of `sc-documents`): without this, a quick user loses keys, and so does a test on a busy machine.
+
+### End to end
+
+`test/e2e/` starts the application as a user does, and does what a writer does: the page, the shell, the disk, git and an LLM program together.
+
+```sh
+npm run desktop:build -- --no-bundle
+npm run test:e2e
+```
+
+`SCRIBOUILLE_BINARY` gives another binary, such as the one of `cargo build --features tauri/custom-protocol` (after `npm run build`), which compiles faster. On Debian and Ubuntu, it needs `webkit2gtk-driver xvfb xdotool xclip x11-xkb-utils python3 git`, and `imagemagick` for the images of the whole screen.
+
+| File              | What                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `computer.ts`     | `scenario`, and what it gets: a `Computer` (files, settings, programs) that starts an `Application` |
+| `webdriver.ts`    | WebDriver over HTTP, and `until`                                                                    |
+| `linux.ts`        | WebKitWebDriver, a screen (Xvfb), real keys and native dialogs (xdotool)                            |
+| `windows.ts`      | Edge WebDriver, which also gives the keys                                                           |
+| `fake-claude.mjs` | Claude Code for the application: an answer, no account, or a run that does not end                  |
+| `*.e2e.ts`        | The scenarios                                                                                       |
+
+- **Nothing of who runs it changes**: each scenario has its own home folder, variables, `PATH` and screen, and no network. GitHub is a bare repository on the disk, that the git of the scenario reaches with `insteadOf` and a script in the place of `ssh`.
+- **On Windows**, no variable moves the folder of the settings: the tests erase it, so they refuse to start unless `CI` is set. The scenarios with a native dialog or git are left out (`onLinuxOnly`). On macOS, the web view has no WebDriver.
+- **At the end of each scenario**, the page must have blocked nothing (content security policy) and left no error. The test listens once the window is displayed: what happens before is not seen.
+- **A scenario that fails** leaves `test-results/<its name>/`: the page, the whole screen, what the application wrote. The CI keeps it with the run. There is no second try.
+
+To add a scenario, write what the user does and wait for what the user sees (`sees`, `until`) or for what is on the disk (`expect.poll`), never for a time. Good to know:
+
+- After a change of focus, the editor puts its selection back for some 20 ms: `canWrite` waits for it. Do not type before.
+- What is to happen before an autosave (1 s) is done while `type` is still under way: see `another-program.e2e.ts`.
+- The question of a native window is asked again when it is accepted in less than a second: `answer` takes this time.
+- On Linux, the web view does not see the end of a key that opened a native window, and gives the next press of the same key as a repeat, which `ds-trigger` ignores. After a native window, click.
+- `xdotool type` changes the keyboard for the letters with an accent, and loses some: `type` presses the keys of a French keyboard, which has no capital letter with an accent and no typographic apostrophe.

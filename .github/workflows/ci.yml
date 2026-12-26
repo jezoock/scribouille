@@ -113,3 +113,25 @@ jobs:
 
       - name: Compile the application
         run: npm run desktop:build -- --no-bundle
+
+      # The application compiled above, driven from outside: see "Tests" in docs/architecture.md. No WebDriver exists for macOS.
+      - name: Install what drives the application
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y webkit2gtk-driver xvfb xdotool xclip x11-xkb-utils imagemagick gstreamer1.0-plugins-good
+
+      - name: End-to-end tests
+        if: runner.os == 'Linux'
+        run: npm run test:e2e
+
+      # With the Edge WebDriver of the machine, whose folder is in EDGEWEBDRIVER.
+      - name: End-to-end tests without a native dialog
+        if: runner.os == 'Windows'
+        run: npm run test:e2e
+
+      - name: Keep the screenshots and the logs of the scenarios that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore

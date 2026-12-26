@@ -9,11 +9,6 @@ const look = (app: Application) =>
     return { theme: classList.contains('km-theme-dark') ? 'dark' : 'light', size: parseFloat(fontSize), font: fontFamily, textSize: dataset.textSize, textFont: dataset.textFont };
   });
 
-const openText = async (app: Application) => {
-  await app.click('.sc-welcome__project');
-  await app.open('Notes');
-};
-
 const prepare = async (computer: Computer) => {
   await computer.write(computer.project('Roman', 'Notes.md'), '# Notes\n\nIl pleut.\n');
   // The file has no size and no font, as in the first version.
@@ -25,7 +20,8 @@ describe('the settings', () => {
     await prepare(computer);
     await (await computer.installClaude()).will('answer');
     const app = await computer.start();
-    await openText(app);
+    await app.click('.sc-welcome__project');
+    await app.open('Notes');
     const former = await look(app);
     expect(former).toMatchObject({ theme: 'light', textSize: 'normal', textFont: 'serif' });
 
@@ -47,7 +43,8 @@ describe('the settings', () => {
     await app.close();
 
     const again = await computer.start();
-    await again.canWrite('Notes').catch(() => openText(again));
+    // The project opens again by itself.
+    await again.open('Notes');
     expect(await look(again)).toEqual(now);
     await again.press('Control+,');
     await again.click('#sc-settings-tab-ai');

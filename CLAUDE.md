@@ -16,6 +16,7 @@ npm run build                # www/, and src/components.d.ts (generated, needed 
 npm run typecheck
 npm test                     # unit tests, contract, theme, versions
 npm run test:browser         # needs the build; CHROMIUM_PATH=… for an installed Chromium
+npm run test:e2e             # the compiled application, on Linux: needs `desktop:build -- --no-bundle` or SCRIBOUILLE_BINARY=…
 
 cd src-tauri                 # needs the build of the page
 cargo fmt
@@ -33,6 +34,7 @@ Add or update an npm package with npm 11 (`npx npm@11 install …`): npm 10 fail
 - `scss/_palette.scss`: every color, light and dark. `scss/theme.spec.ts` checks the contrast.
 - `src/backend/`: what the interface asks to the shell (`Backend`), the desktop client, the simulation. `generated.ts` is written by `cargo test`.
 - `test/contract/`: the rules of `docs/contracts.md` as tests, and the files both languages check.
+- `test/e2e/`: what a writer does with the compiled application, on a home folder of its own.
 - `src-tauri/src/commands.rs`: every command of the shell. A file per domain (`documents.rs`, `llm.rs`…) does the work. `src-tauri/capabilities/`: what the page may call.
 
 ## Rules
