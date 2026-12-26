@@ -18,7 +18,7 @@ use crate::error::Error;
 use crate::machine::Machine;
 use crate::process::{self, End, Pipe, Program, Stop};
 
-/// Gemini cuts a longer input without a word, and no model reads as much.
+/// No model reads as much.
 const INPUT_LIMIT: usize = 8_000_000;
 /// For what Ollama says of its models. It may have to start its server.
 const QUESTION_TIME: Duration = Duration::from_secs(60);
@@ -32,7 +32,7 @@ const NO_MODEL: &str = "aucun modèle qui écrit n’est installé. Pour en ajou
 
 #[derive(Clone)]
 pub struct Options {
-    /// Where the working folders are created: in the folder of the user, since Gemini looks for its files in the parents.
+    /// Where the working folders are created: in the folder of the user, since some programs look for their files in the parents.
     pub folder: PathBuf,
     /// How long a program can stay without writing anything.
     pub idle: Duration,
@@ -114,15 +114,14 @@ impl Job {
                 send(&piece);
             }
         };
-        let program = self.program(arguments, prompt.text.clone().into_bytes(), folder.path());
+        let program = self.program(arguments, provider.input(&prompt.text), folder.path());
         let (end, errors) = self.start(program, self.options.idle, &mut |bytes| reader.read(bytes, &mut send))?;
 
         let is_success = matches!(end, Some(status) if status.success());
         let answer = reader.end(is_success, &mut send);
         let answer = answer.map_err(|message| {
             let message = message.or_else(|| failure::reason(&errors).map(str::to_owned));
-            let status = end.and_then(|status| status.code());
-            if failure::is_signed_out(provider, status, message.as_deref().unwrap_or_default()) {
+            if failure::is_signed_out(provider, message.as_deref().unwrap_or_default()) {
                 return Failure::SignedOut;
             }
             Failure::Failed(message.unwrap_or_else(|| match end {

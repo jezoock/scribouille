@@ -13,7 +13,7 @@ use super::answer::{Decoder, Plain};
 pub enum Format {
     Claude,
     Codex,
-    Gemini,
+    Antigravity,
     /// The answer, and nothing else.
     Text,
 }
@@ -128,7 +128,7 @@ impl Reader {
         match self.format {
             Format::Claude => self.claude(line, send),
             Format::Codex => self.codex(line, send),
-            Format::Gemini => self.gemini(line, send),
+            Format::Antigravity => self.antigravity(line, send),
             Format::Text => {}
         }
     }
@@ -243,31 +243,40 @@ impl Reader {
         }
     }
 
-    fn gemini(&mut self, line: Value, send: &mut dyn FnMut(&str)) {
+    fn antigravity(&mut self, line: Value, send: &mut dyn FnMut(&str)) {
         #[derive(Deserialize)]
-        #[serde(tag = "type", rename_all = "snake_case")]
+        #[serde(tag = "event", rename_all = "snake_case")]
         enum Line {
-            Message { role: String, content: String },
-            Error { severity: String, message: String },
-            Result { status: String, error: Option<Message> },
+            StepUpdate { step_update: Step },
+            Result { result: End },
         }
         #[derive(Deserialize)]
-        struct Message {
-            message: String,
+        struct Step {
+            step_type: String,
+            text_delta: String,
+        }
+        #[derive(Deserialize)]
+        struct End {
+            status: String,
+            #[serde(default)]
+            response: String,
+            error: Option<String>,
+            /// Only when the answer is not whole.
+            finished_reason: Option<String>,
         }
 
         match Line::deserialize(line) {
-            Ok(Line::Message { role, content }) if role == "assistant" => self.add(&content, send),
-            // Also "Agent execution blocked", which is a warning followed by a success without an answer.
-            Ok(Line::Error { severity, message }) if severity == "error" || self.error.is_none() => {
-                self.error = Some(message)
+            Ok(Line::StepUpdate { step_update }) if step_update.step_type == "agent_response" => {
+                self.add(&step_update.text_delta, send)
             }
-            Ok(Line::Result { status, error }) => {
-                self.result = Some(match (status.as_str(), error, self.error.take()) {
-                    ("success", _, Some(error)) if self.answer.is_empty() => Err(error),
-                    ("success", _, _) => Ok(()),
-                    (_, Some(error), _) => Err(error.message),
-                    (_, None, error) => Err(error.unwrap_or(status)),
+            Ok(Line::Result { result }) => {
+                self.result = Some(match (result.status.as_str(), result.error, result.finished_reason) {
+                    ("SUCCESS", _, None) => {
+                        self.answer = result.response;
+                        Ok(())
+                    }
+                    ("SUCCESS", error, Some(_)) => Err(error.unwrap_or_else(|| INCOMPLETE.into())),
+                    (_, error, _) => Err(error.unwrap_or(result.status)),
                 });
             }
             Ok(_) | Err(_) => {}
@@ -278,6 +287,7 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// Reads an output cut in pieces of several sizes: the pieces of the answer, and its end.
     fn read(format: Format, output: &str) -> (Vec<String>, Result<String, Option<String>>) {
@@ -319,10 +329,10 @@ mod tests {
     }
 
     #[test]
-    fn llm_2_reads_the_events_of_gemini() {
-        let (pieces, end) = read(Format::Gemini, include_str!("samples/gemini.jsonl"));
-        assert_eq!(pieces, ["Il était une", " fois « un roi »."]);
-        assert_eq!(end, Ok("Il était une fois « un roi ».".into()));
+    fn llm_2_reads_the_events_of_antigravity() {
+        let (pieces, end) = read(Format::Antigravity, include_str!("samples/antigravity.jsonl"));
+        assert_eq!(pieces, ["Il était une", " fois « un roi ».\n"]);
+        assert_eq!(end, Ok("Il était une fois « un roi ».\n".into()));
     }
 
     #[test]
@@ -368,34 +378,41 @@ mod tests {
     }
 
     #[test]
-    fn llm_5_tells_why_gemini_failed() {
-        let warning = r#"{"type":"error","severity":"warning","message":"Agent execution blocked: x"}"#;
-        let error = r#"{"type":"error","severity":"error","message":"Maximum session turns exceeded"}"#;
+    fn llm_5_tells_why_antigravity_failed() {
+        let result = |fields: &str| {
+            let end = format!("{{\"event\":\"result\",\"result\":{{{fields}}}}}\n");
+            failure(Format::Antigravity, &end)
+        };
         assert_eq!(
-            failure(
-                Format::Gemini,
-                &format!("{warning}\n{error}\n{{\"type\":\"result\",\"status\":\"error\"}}\n")
-            ),
-            "Maximum session turns exceeded"
+            result(r#""status":"ERROR","response":"","error":"Quota exceeded""#),
+            "Quota exceeded"
         );
+        assert_eq!(result(r#""status":"CANCELED","response":"Un""#), "CANCELED");
+        // It says that it succeeded, with the beginning of an answer.
         assert_eq!(
-            failure(
-                Format::Gemini,
-                &format!("{warning}\n{{\"type\":\"result\",\"status\":\"success\"}}\n")
-            ),
-            "Agent execution blocked: x"
+            result(r#""status":"SUCCESS","response":"Un","finished_reason":"interrupted""#),
+            INCOMPLETE
         );
-        let quota = r#"{"type":"result","status":"error","error":{"type":"Error","message":"Quota exceeded"}}"#;
-        assert_eq!(failure(Format::Gemini, quota), "Quota exceeded");
+    }
+
+    /// The events of an answer in Antigravity.
+    fn answer(text: &str) -> String {
+        let step =
+            json!({ "event": "step_update", "step_update": { "step_type": "agent_response", "text_delta": text } });
+        let end = json!({ "event": "result", "result": { "status": "SUCCESS", "response": text } });
+        format!("{step}\n{end}\n")
     }
 
     #[test]
     fn llm_2_ignores_what_it_does_not_know() {
-        let output = "Warning: beta\n\n[1]\n{\"type\":\"later\"}\n{\"type\":\"message\"}\n{\"type\":\"message\",\"role\":\"assistant\",\
-            \"content\":\"Un\",\"later\":{}}\n{\"type\":\"result\",\"status\":\"success\"}\n{\"type\":\"message\"";
-        assert_eq!(read(Format::Gemini, output).1, Ok("Un".into()));
+        let output = format!(
+            "Warning: beta\n\n[1]\n{{\"event\":\"later\"}}\n{{\"event\":\"step_update\"}}\n\
+             {{\"event\":\"step_update\",\"step_update\":{{\"step_type\":\"tool\",\"text_delta\":\"x\"}}}}\n{}{{\"event\"",
+            answer("Un")
+        );
+        assert_eq!(read(Format::Antigravity, &output), (vec!["Un".into()], Ok("Un".into())));
         assert_eq!(
-            read(Format::Gemini, "{\"type\":\"init\"}\n{\"type\":\"mess").1,
+            read(Format::Antigravity, "{\"event\":\"init\"}\n{\"event\":\"res").1,
             Err(None)
         );
     }
@@ -403,8 +420,8 @@ mod tests {
     #[test]
     fn llm_2_reads_a_very_long_line() {
         let text = "é".repeat(3 << 20);
-        let output = format!("{{\"type\":\"message\",\"role\":\"assistant\",\"content\":\"{text}\"}}\n{{\"type\":\"result\",\"status\":\"success\"}}\n");
-        let mut reader = Reader::new(Format::Gemini);
+        let output = answer(&text);
+        let mut reader = Reader::new(Format::Antigravity);
         for bytes in output.as_bytes().chunks(8191) {
             let _ = reader.read(bytes, &mut |_| {});
         }

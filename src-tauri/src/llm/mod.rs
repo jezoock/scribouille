@@ -35,7 +35,7 @@ use run::{Command, Options};
 pub enum ProviderId {
     Claude,
     Codex,
-    Gemini,
+    Antigravity,
     Ollama,
     /// The command of the settings: see `settings_choose_command`.
     Custom,

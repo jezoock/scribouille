@@ -2,7 +2,7 @@ import type { Llm } from '../backend';
 import type { ProviderId, RunEvent, RunRequest } from '../generated';
 import { fail, type State } from './state';
 
-const installed: Record<Exclude<ProviderId, 'custom'>, boolean> = { claude: true, codex: false, gemini: false, ollama: true };
+const installed: Record<Exclude<ProviderId, 'custom'>, boolean> = { claude: true, codex: false, antigravity: false, ollama: true };
 
 const cleaned = (text: string) =>
   text

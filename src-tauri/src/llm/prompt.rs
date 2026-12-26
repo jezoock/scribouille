@@ -57,7 +57,7 @@ pub struct Prompt {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Guard {
     None,
-    /// `@path`: Gemini adds the file to the prompt.
+    /// `@path`: Antigravity adds the file to the prompt.
     Paths,
     /// `$name`: Codex adds the skill of this name to the prompt.
     Skills,

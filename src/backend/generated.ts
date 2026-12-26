@@ -182,7 +182,7 @@ available: boolean, };
 /**
  * An LLM program. The page names it so, and never by a program or its arguments.
  */
-export type ProviderId = "claude" | "codex" | "gemini" | "ollama" | "custom";
+export type ProviderId = "claude" | "codex" | "antigravity" | "ollama" | "custom";
 
 /**
  * A repository of GitHub: `owner/name`. Never an address, since git can run a program for some of them (`ext::…`).

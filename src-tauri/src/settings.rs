@@ -114,7 +114,15 @@ impl SettingsFile {
 
     /// None when the text is not valid, or from a newer version: keep a copy of the file, and start from the default.
     pub fn parse(text: &str) -> Option<Self> {
-        serde_json::from_str(text)
+        let mut file: Value = serde_json::from_str(text).ok()?;
+        // An LLM that this version does not run, such as Gemini CLI, which the first ones did: the user chooses again, and keeps
+        // the rest.
+        if let Some(provider) = file.pointer_mut("/preferences/provider") {
+            if provider.is_string() && ProviderId::deserialize(&*provider).is_err() {
+                *provider = Value::Null;
+            }
+        }
+        serde_json::from_value(file)
             .ok()
             .filter(|file: &Self| file.version <= Self::VERSION)
     }
@@ -409,6 +417,18 @@ mod tests {
             fs::read_dir(computer.config()).expect("a folder").count(),
             1,
             "no copy of a file that is valid"
+        );
+    }
+
+    #[test]
+    fn a_file_with_an_llm_that_is_no_longer_there_keeps_the_rest() {
+        let text = r#"{ "version": 1, "preferences": { "theme": "dark", "provider": "gemini" }, "lastProject": "p1" }"#;
+        let file = SettingsFile::parse(text).expect("a valid file");
+        assert_eq!((file.preferences.theme, file.preferences.provider), (Theme::Dark, None));
+        assert_eq!(file.last_project, Some(ProjectId("p1".into())));
+        assert_eq!(
+            SettingsFile::parse(r#"{ "version": 1, "preferences": { "theme": "dark", "provider": 3 } }"#),
+            None
         );
     }
 

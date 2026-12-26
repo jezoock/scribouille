@@ -61,7 +61,7 @@ pub fn reason(errors: &str) -> Option<&str> {
 }
 
 /// Whether a program failed because it has no account to use: the user never signed in, or has to do it again.
-pub fn is_signed_out(provider: ProviderId, status: Option<i32>, message: &str) -> bool {
+pub fn is_signed_out(provider: ProviderId, message: &str) -> bool {
     match provider {
         // "Not logged in · Please run /login", also after a key that is not valid.
         ProviderId::Claude => message.contains("run /login"),
@@ -69,8 +69,8 @@ pub fn is_signed_out(provider: ProviderId, status: Option<i32>, message: &str) -
         ProviderId::Codex => ["codex login", "sign in again"]
             .iter()
             .any(|text| message.contains(text)),
-        // Its own status for this, whatever the message: no account, a key that is not found, a sign-in to do again.
-        ProviderId::Gemini => status == Some(41),
+        // "authentication required"
+        ProviderId::Antigravity => message.to_lowercase().contains("authentication required"),
         ProviderId::Ollama | ProviderId::Custom => false,
     }
 }

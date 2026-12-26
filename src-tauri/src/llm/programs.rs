@@ -8,20 +8,22 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use serde_json::{json, Value};
+
 use super::events::Format;
 use super::prompt::{self, Guard};
 use super::ProviderId;
 
 impl ProviderId {
     /// In the order of the contract.
-    pub const ALL: [Self; 5] = [Self::Claude, Self::Codex, Self::Gemini, Self::Ollama, Self::Custom];
+    pub const ALL: [Self; 5] = [Self::Claude, Self::Codex, Self::Antigravity, Self::Ollama, Self::Custom];
 
     /// The name of the program, but for the command of the user.
     pub fn program(self) -> Option<&'static str> {
         match self {
             Self::Claude => Some("claude"),
             Self::Codex => Some("codex"),
-            Self::Gemini => Some("gemini"),
+            Self::Antigravity => Some("agy"),
             Self::Ollama => Some("ollama"),
             Self::Custom => None,
         }
@@ -31,7 +33,7 @@ impl ProviderId {
         match self {
             Self::Claude => Format::Claude,
             Self::Codex => Format::Codex,
-            Self::Gemini => Format::Gemini,
+            Self::Antigravity => Format::Antigravity,
             Self::Ollama | Self::Custom => Format::Text,
         }
     }
@@ -39,7 +41,7 @@ impl ProviderId {
     pub fn guard(self) -> Guard {
         match self {
             Self::Codex => Guard::Skills,
-            Self::Gemini => Guard::Paths,
+            Self::Antigravity => Guard::Paths,
             Self::Ollama => Guard::Media,
             // Claude Code has an option for its own.
             Self::Claude | Self::Custom => Guard::None,
@@ -98,16 +100,17 @@ impl ProviderId {
                 "web_search=disabled",
                 "-",
             ],
-            Self::Gemini => &[
+            Self::Antigravity => &[
+                "--input-format",
+                "stream-json",
                 "--output-format",
                 "stream-json",
-                "--skip-trust",
-                "--approval-mode",
-                "default",
-                "--extensions",
-                "none",
-                "--allowed-mcp-server-names",
-                "none",
+                "--agent",
+                ANTIGRAVITY_AGENT_NAME,
+                "--settings",
+                ANTIGRAVITY_SETTINGS,
+                "--disable-slash-commands",
+                "--no-server",
             ],
             Self::Ollama => &["run", "--nowordwrap", "--hidethinking"],
             Self::Custom => &[],
@@ -116,15 +119,29 @@ impl ProviderId {
 
     /// Writes what the program reads in its working folder, which is otherwise empty.
     pub fn prepare(self, folder: &Path) -> io::Result<()> {
-        if self == Self::Gemini {
-            fs::create_dir(folder.join(".gemini"))?;
-            fs::write(folder.join(GEMINI_SETTINGS), GEMINI_SETTINGS_CONTENT)?;
-            fs::write(folder.join(GEMINI_SYSTEM), prompt::SYSTEM)?;
+        if self == Self::Antigravity {
+            fs::create_dir_all(folder.join(ANTIGRAVITY_AGENTS))?;
+            let agent = folder
+                .join(ANTIGRAVITY_AGENTS)
+                .join(format!("{ANTIGRAVITY_AGENT_NAME}.md"));
+            fs::write(agent, format!("{ANTIGRAVITY_AGENT}{}\n", prompt::SYSTEM))?;
+            fs::write(
+                folder.join(ANTIGRAVITY_SETTINGS),
+                antigravity_settings(folder).to_string(),
+            )?;
         }
         Ok(())
     }
 
-    fn constants(self, folder: &Path) -> Vec<(OsString, OsString)> {
+    /// What goes on the standard input for a prompt.
+    pub fn input(self, prompt: &str) -> Vec<u8> {
+        match self {
+            Self::Antigravity => format!("{}\n", json!({ "event": "user", "message": { "content": prompt } })).into(),
+            _ => prompt.into(),
+        }
+    }
+
+    fn constants(self) -> Vec<(OsString, OsString)> {
         let constant = |(name, value): (&str, &str)| (name.into(), value.into());
         match self {
             Self::Claude => [
@@ -138,10 +155,7 @@ impl ProviderId {
             .into(),
             // No place to run a command nor to read a file, the instructions of a project included.
             Self::Codex => [("CODEX_EXEC_SERVER_URL", "none")].map(constant).into(),
-            Self::Gemini => vec![
-                constant(("GEMINI_CLI_TRUST_WORKSPACE", "true")),
-                ("GEMINI_SYSTEM_MD".into(), folder.join(GEMINI_SYSTEM).into()),
-            ],
+            Self::Antigravity => [("AGY_CLI_DISABLE_AUTO_UPDATE", "true")].map(constant).into(),
             Self::Ollama => [("OLLAMA_NOHISTORY", "1")].map(constant).into(),
             Self::Custom => Vec::new(),
         }
@@ -174,14 +188,12 @@ impl ProviderId {
                 "OPENAI_API_KEY",
                 "OPENAI_BASE_URL",
             ],
-            Self::Gemini => &[
+            Self::Antigravity => &[
+                "AGY_ADC_AUTH",
+                "AGY_LLM_GATEWAY_*",
                 "GEMINI_API_KEY",
-                "GEMINI_CLI_HOME",
-                "GEMINI_MODEL",
                 "GOOGLE_*",
                 "CLOUDSDK_*",
-                "CLOUD_SHELL",
-                "GCLOUD_PROJECT",
             ],
             Self::Ollama => &["OLLAMA_*"],
             // The user chose this program and accepted to run it: it works as in a terminal.
@@ -197,7 +209,7 @@ impl ProviderId {
                 .is_some_and(|name| names.clone().any(|pattern| matches(pattern, name)))
         };
 
-        let mut constants = self.constants(folder);
+        let mut constants = self.constants();
         constants.push(("PATH".into(), path));
         constants.push(("NO_COLOR".into(), "1".into()));
         let is_constant = |name: &OsStr| constants.iter().any(|(constant, _)| is_same(constant, name));
@@ -290,33 +302,48 @@ fn matches(pattern: &str, name: &str) -> bool {
     }
 }
 
-const GEMINI_SETTINGS: &str = ".gemini/settings.json";
-const GEMINI_SYSTEM: &str = ".gemini/system.md";
+const ANTIGRAVITY_SETTINGS: &str = "settings.json";
+const ANTIGRAVITY_AGENTS: &str = ".agents/agents";
+const ANTIGRAVITY_AGENT_NAME: &str = "scribouille";
 
-/// The settings of the working folder win over those of the user, whose account and model stay.
-const GEMINI_SETTINGS_CONTENT: &str = r#"{
-  "tools": { "core": [], "discoveryCommand": "", "callCommand": "", "sandbox": false },
-  "mcp": { "serverCommand": "", "allowed": [] },
-  "skills": { "enabled": false },
-  "hooksConfig": { "enabled": false },
-  "context": {
-    "fileName": "no-instructions-for-scribouille",
-    "includeDirectoryTree": false,
-    "loadMemoryFromIncludeDirectories": false
-  },
-  "experimental": { "enableAgents": false, "autoMemory": false },
-  "general": {
-    "enableAutoUpdate": false,
-    "enableAutoUpdateNotification": false,
-    "checkpointing": { "enabled": false },
-    "maxAttempts": 1
-  },
-  "model": { "skipNextSpeakerCheck": true },
-  "ide": { "enabled": false },
-  "privacy": { "usageStatisticsEnabled": false },
-  "telemetry": { "enabled": false }
+/// An agent without a tool nor the instructions of the program. Ours follow.
+const ANTIGRAVITY_AGENT: &str = "\
+---
+name: scribouille
+description: Rewrites the text of a document
+tools: []
+excludeDefaultComponents: true
+mainAgent: true
+subagent: false
+commandExecutionPolicy: off
+---
+
+";
+
+/// All that a tool can do.
+const ANTIGRAVITY_ACTIONS: [&str; 8] = [
+    "read_file",
+    "write_file",
+    "read_url",
+    "execute_url",
+    "download_url",
+    "command",
+    "unsandboxed",
+    "mcp",
+];
+
+/// The settings of the run, which win over those of the user, whose account and model stay.
+fn antigravity_settings(folder: &Path) -> Value {
+    json!({
+        // Otherwise the agent of this folder is not read.
+        "trustedWorkspaces": [folder],
+        "agentMode": "",
+        "toolPermission": "strict",
+        "allowNonWorkspaceAccess": false,
+        "permissions": { "deny": ANTIGRAVITY_ACTIONS.map(|action| format!("{action}(*)")) },
+        "sharedServer": "off",
+    })
 }
-"#;
 
 #[cfg(test)]
 mod tests {
@@ -349,7 +376,7 @@ mod tests {
         for (provider, own) in [
             (ProviderId::Claude, "ANTHROPIC_API_KEY"),
             (ProviderId::Codex, "OPENAI_API_KEY"),
-            (ProviderId::Gemini, "GEMINI_API_KEY"),
+            (ProviderId::Antigravity, "GEMINI_API_KEY"),
             (ProviderId::Ollama, "OLLAMA_HOST"),
         ] {
             let names = names(provider, &all);
@@ -376,11 +403,5 @@ mod tests {
                 "{argument}"
             );
         }
-    }
-
-    #[test]
-    fn llm_the_settings_of_gemini_are_json() {
-        let settings: serde_json::Value = serde_json::from_str(GEMINI_SETTINGS_CONTENT).expect("JSON");
-        assert_eq!(settings["tools"]["core"], serde_json::json!([]));
     }
 }

@@ -194,7 +194,7 @@ mod tests {
             llm_providers: [vec![
                 Provider { id: ProviderId::Claude, available: true },
                 Provider { id: ProviderId::Codex, available: false },
-                Provider { id: ProviderId::Gemini, available: false },
+                Provider { id: ProviderId::Antigravity, available: false },
                 Provider { id: ProviderId::Ollama, available: true },
                 Provider { id: ProviderId::Custom, available: false },
             ]],
