@@ -48,4 +48,4 @@ A thread per open project (`Watch`) gets the events of the system (crate `notify
 - The access control list of a document on Windows becomes the one of its folder. A hard link to it keeps the old text.
 - Folders deeper than 100 levels are left out of the tree.
 - On HFS+, the old disks of macOS, the accents of a name are decomposed: the tags of a project that comes from another system do not find the names that have some.
-- The size of a document is not limited.
+- A document of more than 100 MiB is not opened, and one of a few megabytes is already slow to show.

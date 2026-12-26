@@ -135,6 +135,7 @@ pub fn failure(error: io::Error, path: impl ToString) -> Error {
         ErrorKind::NotFound | ErrorKind::NotADirectory => Error::NotFound { path },
         ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => Error::AccessDenied { path },
         ErrorKind::AlreadyExists | ErrorKind::DirectoryNotEmpty => Error::AlreadyExists { path },
+        ErrorKind::FileTooLarge => Error::TooLarge { path },
         // Too long, for most of them.
         ErrorKind::InvalidFilename => Error::InvalidPath { path },
         _ if is_busy(&error) => Error::AccessDenied { path },
@@ -161,10 +162,18 @@ pub fn retry<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     attempt()
 }
 
+/// More than any text of a person, in bytes, and what GitHub refuses. A project from elsewhere could otherwise take all the memory,
+/// and the application would end with what is not saved.
+pub const LARGEST_FILE: u64 = 100 << 20;
+
 /// The content of an ordinary file. Another kind, such as a pipe, could make the application wait forever.
 pub fn read_file(path: &Path) -> io::Result<Vec<u8>> {
-    if !fs::metadata(path)?.is_file() {
+    let metadata = fs::metadata(path)?;
+    if !metadata.is_file() {
         return Err(ErrorKind::InvalidInput.into());
+    }
+    if metadata.len() > LARGEST_FILE {
+        return Err(ErrorKind::FileTooLarge.into());
     }
     retry(|| fs::read(path))
 }

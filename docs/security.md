@@ -1,0 +1,89 @@
+# Security
+
+Who may attack a writer through the application, what protects, and what does not. The rules are tests: `cargo test` has the hostile projects, repositories and arguments, with the number of their rule in [contracts.md](contracts.md).
+
+| Who                                                 | What stops them                                                                                                                                                                                                      | Where                                                                          |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| A folder received from someone else                 | Links are never followed out of the project, its `project.json` is checked, a file over 100 MiB is not read, a pipe or a device is not opened                                                                        | `disk.rs`, `project_file.rs`, [disk.md](disk.md)                               |
+| Its `.git`                                          | Its settings are read before git works there, and only the harmless ones are accepted. A repository with links inside, or whose objects are elsewhere, is refused. A merge that waits is only believed with real ids | `git/safety.rs`, `git/repository.rs`, [git.md](git.md#a-folder-from-elsewhere) |
+| What a repository sends                             | Git itself refuses `..`, `.git` and its other writings; what it makes is then written with the rules of the disk                                                                                                     | `git/sync.rs`                                                                  |
+| A document                                          | A link is a text: a click opens nothing, `javascript:` is refused. A picture from the network is not loaded. Pasted HTML goes through the formats of the editor                                                      | k-meleon, the policy below                                                     |
+| The answer of an LLM, or an instruction in a text   | The programs run without a tool, in an empty folder. The answer is a text, that the user reads and accepts before it is written                                                                                      | `llm/`, [llm.md](llm.md), [proposals.md](proposals.md)                         |
+| A program with the name of ours in a project        | Programs are only looked for in the absolute folders of `PATH` and in known ones, never in the current folder. The path found is the one that is started, without a shell                                            | `machine.rs`, `process.rs`                                                     |
+| A script that runs in the page in spite of the rest | The list below. It cannot leave the page, open a window, nor reach the network                                                                                                                                       | `capabilities/default.json`, `page.rs`, the policy of `tauri.conf.json`        |
+| Another account of the computer                     | The folder of the settings and the working folder of a run are only for the user (macOS and Linux; Windows does it for the folders of the user)                                                                      | `settings.rs`, `llm/run.rs`                                                    |
+
+The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts, and the program of a review, are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
+
+## The page
+
+**Any script of the page can call any command**, and the page has code of three libraries. So a command never trusts the page.
+
+- Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. The player is the exception: see [Music](#music). A test calls every command, and some that are not listed.
+- The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
+- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
+- A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
+- The content security policy has no remote origin: only this computer, for the IPC and for the music (`media-src`). A Rust test has the list.
+- The page never goes elsewhere: `page.rs` refuses any address but its own. The policy does not cover this case, and an address can carry a text.
+
+What remains possible for such a script, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
+
+## Paths
+
+`EntryPath` (`path.rs`) refuses, on every system: an empty path or segment, `.` and `..`, an absolute path, a drive, `\`, control characters, the names that Windows reserves (`nul.md`), and any name that starts with a dot, which the tree does not show. So the page cannot reach `.git` or `.scribouille`, even written in another way (`.GIT`, `GIT~1`), nor put in `.github/workflows` a file that the user would send to GitHub without seeing it. On Windows, also `< > : " | ? *` and a final dot or space. `test/contract/paths.json` has the cases, for Rust and the simulation.
+
+A path that is allowed can still go through a link. The rules for the disk, which T08 applies:
+
+- Links are not listed in the tree.
+- Before any access, resolve the real path of the entry, or of its folder when the entry is to be created. Outside the real folder of the project, or in a hidden folder of it (`GITHUB~1` is `.github` on Windows): `outsideProject`.
+- A move or a trash acts on the link itself, never on what it points to.
+- A file whose name is not an `EntryPath` is left out of the tree.
+
+## The custom command
+
+1. The page calls `settings_choose_command` with the arguments the user typed. It never names a program.
+2. Rust opens a native dialog where the user chooses the program.
+3. Rust shows, in a native question, the whole path of the program and each argument, with its number, on its own line.
+4. Accepted, the command is saved in `settings.json`. A run starts this program with these arguments, without a shell, and the text on its standard input.
+
+What the question shows is what runs:
+
+- Control and direction characters, and those that are drawn as nothing, become their code (`[U+202E]`). The spaces that could be missed become `␣`. An empty argument is `(vide)`.
+- A line of more than 60 characters is folded, and what follows starts with `↳`: a system may let a long word leave the screen.
+- What does not hold in 20 lines, path included, is refused (`invalidArgument`), and so is an argument with a null character or an end of line. This is checked before the first dialog, then again with the path.
+- The default button is the one that accepts: the native dialogs give no choice. What protects from an Enter meant for something else is the second question of `projects::confirm`.
+
+Also:
+
+- `notAProgram`: what the user chose cannot be started, or its path is not UTF-8 and could not be written in the settings. A program is an absolute path to a file, executable on macOS and Linux, and `.exe`, `.com`, `.cmd` or `.bat` on Windows. For the last two, the standard library of Rust escapes the arguments for `cmd.exe`, and refuses to start when it cannot.
+- A second call while the user is asked gives null, and opens nothing.
+- On macOS, the dialog gives the target of a link. When a known folder of programs ([llm.md](llm.md#finding-them)) has a link of the same name to the same file, this link is what is shown and saved: the target of a Homebrew program has its version in its path, and goes away with the next update. A link of another name is not looked for.
+- When the program is gone, `llm_providers` says that `custom` is not available. The command stays in the settings: it works again when the program comes back.
+- The file itself can change after the question: only its path is accepted, as for any program.
+
+## Music
+
+The commands of mPlay3r are those of its Tauri plugin (`tauri-plugin-mplay3r`), not of `commands.rs`. The capability has `mplay3r:allow-player`, the permission of its eight commands, and not `mplay3r:default`, which a new version could widen. Sharing on the local network (`allow-lan-sharing`) and writing the tags of MP3 files (`allow-write-tags`) are not given, and a test checks that they are refused.
+
+Two of these commands go against the rule that the page never sends a path. They are accepted for what the plugin does with it:
+
+- `resolve_audio_paths` takes absolute paths, to find the playlist again at the next start. It opens a file only when it is in the list of those that the user chose in a native dialog, or that a playlist chosen there cites, and only with an audio extension (`mp3`, `flac`, `wav`, `ogg`, `oga`, `opus`, `m4a`, `aac`, `webm`). The others are left out of the answer, whether they exist or not. The page cannot write this list (`mplay3r/authorized-paths.json`).
+- `save_persisted_state` writes a text of the page in one file, `mplay3r/state.json`. It names no file. When the text has a path that the user never chose, the plugin marks it, and the next start takes no authorization from it.
+
+The others take no path. `pick_audio_files`, `pick_audio_folder` and `pick_playlist_file` open a native dialog, and `save_playlist_file` writes what the page gives where the user says: the page only proposes a name, without a folder. `get_app_info` gives the folder of the data of the player, which is a real path; `load_persisted_state` those of the tracks. This is more than the page knows elsewhere, and only about the music.
+
+A file is then played by its address, which gives nothing but the files opened since the start. On Linux, it is a server that only listens to `127.0.0.1`, with a new secret in its address at each start, which is not written on the disk.
+
+## Known limits
+
+- **Another program of the user**, running with the same rights, can replace a folder by a link between the check and the write. A folder that was only received cannot: nothing runs in it.
+- **The network from a script of the page**: the policy has no word for WebRTC nor for the names that a browser looks up in advance, and `media-src` lets a script call a server of this computer. Neither gives an answer to read, but the first two could carry a few words out.
+- **The programs of the reviews** do what their version does. The options are checked for the versions of [llm.md](llm.md), and a later one could ignore them. What the service does with a text is between the user and it.
+- **Git LFS**, when the user has installed it, follows the address of the `.lfsconfig` of a repository: a synchronisation can then ask files to a server that is not GitHub. It sends no text.
+- **A repository on GitHub already in the `.git` of a received folder** is not confirmed in a native question, since GitHub is the only host: its name is in the strip of the panel, and nothing is sent before the user asks. Read it before the first synchronisation.
+- **The settings are not encrypted**: the page says not to put a password in the arguments of the custom command.
+- **The music**: mPlay3r decodes the files with the web view of the system, whose updates are those of the system.
+
+## Before a release
+
+`npm audit`, and `cargo audit` in `src-tauri` (`cargo install cargo-audit`). `strace -f -e trace=connect` on the application, without a synchronisation nor a review, shows nothing but `127.0.0.1`.

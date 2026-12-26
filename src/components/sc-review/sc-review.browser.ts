@@ -286,6 +286,17 @@ describe('a run', () => {
     expect(text()).toContain("l'horloge...");
   });
 
+  it('does not say that a proposal is refused when there was none', async () => {
+    await start({ 'Un.md': one });
+    await open('Un.md');
+    backend.controls.scriptNextRun({ error: { code: 'llmTimedOut', provider: 'claude' } });
+    await ask();
+    await appears('[data-action="again"]');
+    await click('[data-action="close"]');
+    await isGone('.sc-review__line');
+    await expect.poll(status).toBe('');
+  });
+
   it('says that there is nothing to change', async () => {
     await start({ 'Deux.md': two });
     await open('Deux.md');

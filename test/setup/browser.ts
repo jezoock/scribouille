@@ -28,4 +28,5 @@ afterEach(async () => {
   delete document.documentElement.dataset.textSize;
   delete document.documentElement.dataset.textFont;
   await commands.emulateColorScheme('light');
+  await commands.forceColors('none');
 });

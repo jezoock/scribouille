@@ -78,7 +78,7 @@ const windowChords = {
 
 export const shortcutGroups: Group[] = [
   { title: texts.titles.window, shortcuts: listed(texts.window, windowChords) },
-  { title: texts.titles.text, shortcuts: [...listed(texts.tabs, editorKeys), ...listed(texts.text, textKeys)] },
+  { title: texts.titles.text, note: texts.textNote, shortcuts: [...listed(texts.tabs, editorKeys), ...listed(texts.text, textKeys)] },
   { title: texts.titles.document, shortcuts: listed(texts.document, documentKeys) },
   { title: texts.titles.screenplay, note: texts.screenplayNote, shortcuts: listed(texts.screenplay, screenplayKeys) },
   { title: texts.titles.music, note: texts.musicNote, shortcuts: listed(texts.player, playerKeys) },

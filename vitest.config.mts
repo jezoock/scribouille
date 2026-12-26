@@ -8,6 +8,11 @@ const emulateColorScheme: BrowserCommand<[colorScheme: 'light' | 'dark']> = asyn
   await page.emulateMedia({ colorScheme });
 };
 
+/** Emulates the contrast themes of Windows, which replace the colors of the page. */
+const forceColors: BrowserCommand<[forcedColors: 'active' | 'none']> = async ({ page }, forcedColors) => {
+  await page.emulateMedia({ forcedColors });
+};
+
 /** Drags an element of the page with the mouse, by this distance. */
 const drag: BrowserCommand<[selector: string, distance: number]> = async ({ page, frame }, selector, distance) => {
   const box = (await (await frame()).locator(selector).boundingBox())!;
@@ -35,6 +40,7 @@ const restMouse: BrowserCommand<[]> = async ({ page }) => {
 declare module 'vitest/browser' {
   interface BrowserCommands {
     emulateColorScheme: (colorScheme: 'light' | 'dark') => Promise<void>;
+    forceColors: (forcedColors: 'active' | 'none') => Promise<void>;
     drag: (selector: string, distance: number) => Promise<void>;
     dragOnto: (selector: string, target: string) => Promise<void>;
     restMouse: () => Promise<void>;
@@ -84,7 +90,7 @@ export default defineVitestConfig({
             provider: playwright({ launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined }, actionTimeout: 5000 }),
             instances: [{ browser: 'chromium' }],
             viewport: { width: 1280, height: 800 },
-            commands: { emulateColorScheme, drag, dragOnto, restMouse },
+            commands: { emulateColorScheme, forceColors, drag, dragOnto, restMouse },
             // No screenshot files in the repository: the error and the DOM say what failed.
             screenshotFailures: false,
           },

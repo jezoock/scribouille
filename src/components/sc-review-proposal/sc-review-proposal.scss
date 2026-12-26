@@ -91,6 +91,11 @@ sc-review-proposal {
 .sc-review-proposal__legend {
   margin: 0;
   font-size: ds.ds-token(font-size, 100);
+
+  // As in the text, on the same background.
+  ins {
+    color: var(--sc-color-ink);
+  }
 }
 
 .sc-review-proposal__notes {

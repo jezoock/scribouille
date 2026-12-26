@@ -415,6 +415,25 @@ fn git_1_links_a_project_after_a_question_with_the_whole_address() {
     assert_eq!(world.show("moi/essai", "a.md"), "a");
 }
 
+/// The name of a folder and its address come with a project from elsewhere: lines of theirs could pass for those of the question.
+#[cfg(unix)]
+#[test]
+fn git_1_the_question_shows_what_is_hidden_in_a_name() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman\n\u{202e}", &[("a.md", b"a")]);
+    world.git(&project.folder, &["init", "--quiet", "--initial-branch=main"]);
+    world.git(
+        &project.folder,
+        &["remote", "add", "origin", "https://example.org/a\nb"],
+    );
+    computer.refuse();
+    assert_eq!(link(project.app(), project.id(), repository(REPOSITORY)), Ok(false));
+    let question = computer.questions().concat();
+    assert!(question.contains("« Roman[U+000A][U+202E] »"), "{question}");
+    assert!(question.ends_with("example.org/a[U+000A]b."), "{question}");
+}
+
 #[test]
 fn git_1_a_project_inside_a_repository_is_not_linked() {
     let world = World::new();
@@ -1636,5 +1655,163 @@ fn git_6_no_version_of_a_document_is_ever_lost() {
             );
         }
         world.git(&mine.folder, &["fsck", "--strict"]);
+    }
+}
+
+/// Git writes through the links of `.git`: its journal is added to the file that the link names.
+#[cfg(unix)]
+#[test]
+fn git_3_a_link_inside_the_repository_is_refused() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman", &[("a.md", b"a")]);
+    project.link();
+    project.sync_all();
+    let outside = world.path("outside");
+    let at = |path: &str| project.folder.join(".git").join(path);
+    for name in [
+        "logs/HEAD",
+        "logs/refs/heads/main",
+        "index",
+        "config",
+        "refs/heads/main",
+    ] {
+        fs::write(&outside, fs::read(at(name)).expect(name)).expect("a file");
+        let before = fs::read(&outside).expect("a file");
+        fs::rename(at(name), at("kept")).expect("moved");
+        make_link(&outside, &at(name));
+        project.write_file("a.md", name.as_bytes());
+
+        let refused = Err(GitLimit::Elsewhere.into());
+        assert_eq!(status(project.app(), project.id()), refused, "{name}");
+        assert_eq!(project.try_sync(), refused, "{name}");
+        assert_eq!(fs::read(&outside).expect("a file"), before, "{name}");
+        fs::remove_file(at(name)).expect("removed");
+        fs::rename(at("kept"), at(name)).expect("moved back");
+    }
+    project.sync_all();
+}
+
+/// It is not one for git, which would make it, through the links that are there.
+#[cfg(unix)]
+#[test]
+fn git_3_a_link_in_what_is_not_yet_a_repository_is_refused() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman", &[("a.md", b"a")]);
+    let outside = world.path("outside");
+    let dot_git = project.folder.join(".git");
+    fs::create_dir(&dot_git).expect("a folder");
+    for name in ["HEAD", "config"] {
+        make_link(&outside, &dot_git.join(name));
+        let refused = Err(GitLimit::Elsewhere.into());
+        assert_eq!(
+            link(project.app(), project.id(), repository(REPOSITORY)),
+            refused,
+            "{name}"
+        );
+        assert!(!outside.exists(), "{name}");
+        fs::remove_file(dot_git.join(name)).expect("removed");
+    }
+}
+
+/// `git log` would write in the file that `--output` names.
+#[test]
+fn git_3_a_merge_that_the_folder_made_up_is_ignored() {
+    let world = World::new();
+    let computer = world.computer();
+    let project = computer.open("Roman", &[("a.md", b"a")]);
+    project.link();
+    project.sync_all();
+    let outside = world.path("outside");
+    fs::write(&outside, "mine").expect("a file");
+    let id = world.git(&project.folder, &["rev-parse", "HEAD:a.md"]);
+    let head = world.git(&project.folder, &["rev-parse", "HEAD"]);
+    let output = format!("--output={}", outside.display());
+    let item = |mode: &str, id: &str| json!({ "mode": mode, "id": id });
+    for (commit, theirs) in [
+        (output.as_str(), item("100644", &id)),
+        ("main", item("100644", &id)),
+        (&head, item("100644", "--batch-all-objects")),
+        (&head, item(&format!("100644 {id}\tb.md\0100644"), &id)),
+    ] {
+        let pending = json!({ "theirs": commit, "choices": [{ "path": "a.md", "mine": null, "theirs": theirs }] });
+        project.write_file(".git/scribouille.json", pending.to_string().as_bytes());
+        let other = other_version(project.app(), project.id(), path("a.md"));
+        assert_eq!(fs::read(&outside).expect("a file"), b"mine");
+        assert_eq!(code(other), "notFound", "{commit}");
+        assert_eq!(project.status()["conflicts"], json!([]));
+    }
+}
+
+/// A tree that git itself never makes, and that GitHub should refuse.
+#[cfg(unix)]
+#[test]
+fn git_6_a_tree_made_up_by_the_other_side_writes_nothing_outside() {
+    let world = World::new();
+    let outside = world.path("outside");
+    let remote = world.remote(REPOSITORY);
+    // Another name than the one of the project.
+    std::os::unix::fs::symlink(&remote, world.remote("moi/essai")).expect("a link");
+    let raw = |kind: &str, content: &[u8]| {
+        let file = world.path("raw");
+        fs::write(&file, content).expect("a file");
+        world.git(
+            &remote,
+            &[
+                "hash-object",
+                "-t",
+                kind,
+                "-w",
+                "--literally",
+                &file.display().to_string(),
+            ],
+        )
+    };
+    let tree = |entries: &[(&str, &str, &str)]| {
+        let mut content = Vec::new();
+        for (mode, name, id) in entries {
+            content.extend(format!("{mode} {name}\0").bytes());
+            content.extend((0..20).map(|at| u8::from_str_radix(&id[2 * at..2 * at + 2], 16).expect("a byte")));
+        }
+        raw("tree", &content)
+    };
+    let text = raw("blob", b"hostile");
+    let link = raw("blob", outside.display().to_string().as_bytes());
+    let folder = tree(&[("100644", "b.md", &text)]);
+    let hook = tree(&[("100755", "pre-push", &text)]);
+    let (up, hooks) = (
+        tree(&[("40000", "outside", &folder)]),
+        tree(&[("40000", "hooks", &hook)]),
+    );
+    for (name, entries) in [
+        ("link", vec![("120000", "a", &*link), ("40000", "a", &folder)]),
+        ("link-after", vec![("40000", "a", &folder), ("120000", "a", &link)]),
+        ("up", vec![("40000", "..", &up)]),
+        ("slash", vec![("100644", "../../outside/b.md", &text)]),
+        ("git", vec![("40000", ".git", &hooks)]),
+        ("git-case", vec![("40000", ".GIT", &hooks)]),
+        ("git-short", vec![("40000", "git~1", &hooks)]),
+    ] {
+        let computer = world.computer();
+        let project = computer.open("Roman", &[("c.md", b"c")]);
+        project.link();
+        let commit = world.git(&remote, &["commit-tree", &tree(&entries), "-m", name]);
+        world.git(&remote, &["update-ref", "refs/heads/main", &commit]);
+        fs::create_dir_all(&outside).expect("a folder");
+
+        // Git refuses some of them, and writes nothing. The names of the others are left out, or stay inside.
+        let _ = project.try_sync();
+        world.git(&remote, &["update-ref", "refs/heads/main", &commit]);
+        computer.choose(Some(&computer.projects()));
+        let _ = clone(computer.app(), repository("moi/essai"), channel().0);
+        assert_eq!(fs::read_dir(&outside).expect("a folder").count(), 0, "{name}");
+        for folder in fs::read_dir(computer.projects()).expect("a folder").flatten() {
+            assert!(
+                ["Roman", "essai"].contains(&&*folder.file_name().to_string_lossy()),
+                "{name}"
+            );
+            assert!(!folder.path().join(".git/hooks").exists(), "{name}");
+        }
     }
 }

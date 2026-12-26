@@ -43,7 +43,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 
 ### Documents
 
-- **DOC-1** Every path is an `EntryPath`: see [Paths](#paths). Another one is refused (`invalidPath`) before anything is done.
+- **DOC-1** Every path is an `EntryPath`: see [Paths](security.md#paths). Another one is refused (`invalidPath`) before anything is done.
 - **DOC-2** The tree has the folders and the files, without the hidden ones (a name that starts with a dot). The type of a file comes from its extension, in the only list there is: `DocumentType::EXTENSIONS`. A file without a type is shown and cannot be opened.
 - **DOC-3** The page gets a text without byte order mark, with `\n` at the end of its lines. Writing the same text leaves the file as it is, to the byte.
 - **DOC-4** A write gives the file its own byte order mark and ends of lines back. A file that ended with a newline still does; a file that did not still does not, whatever the text ends with. The format is the one of the revision `base`, so it survives a save of an empty document. A file that mixes both ends of lines gets the one it has most, when its text changes.
@@ -53,6 +53,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 - **DOC-8** A creation never replaces anything, and its folder must exist. A new document has `\n`, no byte order mark, and a final newline unless it is empty.
 - **DOC-9** A move never replaces anything, except to change the case of the same name. It takes a folder with all it holds, and not into itself (`invalidPath`).
 - **DOC-10** `entry_trash` uses the trash of the system. Without one, it fails (`trashUnavailable`) and deletes nothing.
+- **DOC-11** A file of more than 100 MiB is not read (`tooLarge`), nor written: a document, or `project.json`. The application could not show it, and one from elsewhere could take all the memory.
 
 ### Tags
 
@@ -89,7 +90,7 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 ### Settings
 
 - **SET-1** `settings_write` changes the `preferences` only: the theme, the size and the font of the text, and the program of the reviews. A size or a font that is not in the file is the default one.
-- **SET-2** The custom command changes only through `settings_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews (`preferences.provider`), in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](#the-custom-command).
+- **SET-2** The custom command changes only through `settings_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews (`preferences.provider`), in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](security.md#the-custom-command).
 
 ### Window
 
@@ -129,61 +130,7 @@ A field that an older version can ignore does not change `version`. Another chan
 
 ## Security
 
-**Any script of the page can call any command**, and the page has code of three libraries. So a command never trusts the page.
-
-- Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. The player is the exception: see [Music](#music). A test calls every command, and some that are not listed.
-- The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
-- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
-- A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
-- The content security policy has no remote origin: only this computer, for the IPC and for the music (`media-src`). A Rust test has the list.
-
-What remains possible for a script of the page, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
-
-### Music
-
-The commands of mPlay3r are those of its Tauri plugin (`tauri-plugin-mplay3r`), not of `commands.rs`. The capability has `mplay3r:allow-player`, the permission of its eight commands, and not `mplay3r:default`, which a new version could widen. Sharing on the local network (`allow-lan-sharing`) and writing the tags of MP3 files (`allow-write-tags`) are not given, and a test checks that they are refused.
-
-Two of these commands go against the rule that the page never sends a path. They are accepted for what the plugin does with it:
-
-- `resolve_audio_paths` takes absolute paths, to find the playlist again at the next start. It opens a file only when it is in the list of those that the user chose in a native dialog, or that a playlist chosen there cites, and only with an audio extension (`mp3`, `flac`, `wav`, `ogg`, `oga`, `opus`, `m4a`, `aac`, `webm`). The others are left out of the answer, whether they exist or not. The page cannot write this list (`mplay3r/authorized-paths.json`).
-- `save_persisted_state` writes a text of the page in one file, `mplay3r/state.json`. It names no file. When the text has a path that the user never chose, the plugin marks it, and the next start takes no authorization from it.
-
-The others take no path. `pick_audio_files`, `pick_audio_folder` and `pick_playlist_file` open a native dialog, and `save_playlist_file` writes what the page gives where the user says: the page only proposes a name, without a folder. `get_app_info` gives the folder of the data of the player, which is a real path; `load_persisted_state` those of the tracks. This is more than the page knows elsewhere, and only about the music.
-
-A file is then played by its address, which gives nothing but the files opened since the start. On Linux, it is a server that only listens to `127.0.0.1`, with a new secret in its address at each start, which is not written on the disk.
-
-### Paths
-
-`EntryPath` (`path.rs`) refuses, on every system: an empty path or segment, `.` and `..`, an absolute path, a drive, `\`, control characters, the names that Windows reserves (`nul.md`), and any name that starts with a dot, which the tree does not show. So the page cannot reach `.git` or `.scribouille`, even written in another way (`.GIT`, `GIT~1`), nor put in `.github/workflows` a file that the user would send to GitHub without seeing it. On Windows, also `< > : " | ? *` and a final dot or space. `test/contract/paths.json` has the cases, for Rust and the simulation.
-
-A path that is allowed can still go through a link. The rules for the disk, which T08 applies:
-
-- Links are not listed in the tree.
-- Before any access, resolve the real path of the entry, or of its folder when the entry is to be created. Outside the real folder of the project, or in a hidden folder of it (`GITHUB~1` is `.github` on Windows): `outsideProject`.
-- A move or a trash acts on the link itself, never on what it points to.
-- A file whose name is not an `EntryPath` is left out of the tree.
-
-### The custom command
-
-1. The page calls `settings_choose_command` with the arguments the user typed. It never names a program.
-2. Rust opens a native dialog where the user chooses the program.
-3. Rust shows, in a native question, the whole path of the program and each argument, with its number, on its own line.
-4. Accepted, the command is saved in `settings.json`. A run starts this program with these arguments, without a shell, and the text on its standard input.
-
-What the question shows is what runs:
-
-- Control and direction characters, and those that are drawn as nothing, become their code (`[U+202E]`). The spaces that could be missed become `␣`. An empty argument is `(vide)`.
-- A line of more than 60 characters is folded, and what follows starts with `↳`: a system may let a long word leave the screen.
-- What does not hold in 20 lines, path included, is refused (`invalidArgument`), and so is an argument with a null character or an end of line. This is checked before the first dialog, then again with the path.
-- The default button is the one that accepts: the native dialogs give no choice. What protects from an Enter meant for something else is the second question of `projects::confirm`.
-
-Also:
-
-- `notAProgram`: what the user chose cannot be started, or its path is not UTF-8 and could not be written in the settings. A program is an absolute path to a file, executable on macOS and Linux, and `.exe`, `.com`, `.cmd` or `.bat` on Windows. For the last two, the standard library of Rust escapes the arguments for `cmd.exe`, and refuses to start when it cannot.
-- A second call while the user is asked gives null, and opens nothing.
-- On macOS, the dialog gives the target of a link. When a known folder of programs ([llm.md](llm.md#finding-them)) has a link of the same name to the same file, this link is what is shown and saved: the target of a Homebrew program has its version in its path, and goes away with the next update. A link of another name is not looked for.
-- When the program is gone, `llm_providers` says that `custom` is not available. The command stays in the settings: it works again when the program comes back.
-- The file itself can change after the question: only its path is accepted, as for any program.
+Any script of the page can call any command, so a command never trusts the page: it takes no absolute path, no program and no address. See [security.md](security.md) before a new command or a new argument.
 
 ## For the next tasks
 

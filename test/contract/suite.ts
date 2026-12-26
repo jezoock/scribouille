@@ -293,6 +293,12 @@ export const describeDocuments = (create: () => Harness) => {
       expect(flat(await backend.documents.tree(id))).toEqual(['Notes 2', 'Notes 2/a.md']);
       expect(await refusal(backend.documents.trash(id, 'Notes'))).toBe('notFound');
     });
+
+    it('DOC-11: does not read a file of more than 100 MiB', async () => {
+      const { backend, openProject } = create();
+      const { id } = await openProject('Roman', { 'a.md': new Uint8Array(100 * 2 ** 20 + 1) });
+      expect(await refusal(backend.documents.read(id, 'a.md'))).toBe('tooLarge');
+    });
   });
 };
 

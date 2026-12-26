@@ -45,6 +45,18 @@ pub struct Item {
     pub id: String,
 }
 
+impl Item {
+    /// As git writes it. One read from a file could otherwise be an option for git.
+    pub fn is_valid(&self) -> bool {
+        self.mode.len() == 6 && self.mode.bytes().all(|byte| matches!(byte, b'0'..=b'7')) && is_id(&self.id)
+    }
+}
+
+/// Whether a text is the name of an object, in SHA-1 or SHA-256.
+pub fn is_id(text: &str) -> bool {
+    matches!(text.len(), 40 | 64) && text.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
 pub type Tree = BTreeMap<String, Item>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,11 +102,13 @@ impl Repo {
             Err(error) => return Err(disk_failure(error)),
             // A file: the repository of a worktree or of a submodule is elsewhere.
             Ok(metadata) if !metadata.is_dir() => return Err(GitLimit::Elsewhere.into()),
-            Ok(_) if !at.join("HEAD").exists() => return Ok(None),
             Ok(_) => (),
         }
-        if at.join("commondir").exists() || at.join("objects/info/alternates").exists() {
+        if at.join("commondir").exists() || at.join("objects/info/alternates").exists() || has_link(&at) {
             return Err(GitLimit::Elsewhere.into());
+        }
+        if !at.join("HEAD").exists() {
+            return Ok(None);
         }
         let config = read_config(&git, &folder)?;
         if let Some((key, _)) = config.iter().find(|(key, _)| !safety::is_harmless(key)) {
@@ -454,6 +468,21 @@ impl Repo {
         }
         Ok(())
     }
+}
+
+/// Whether git would write through a link, in a file that is not one of the repository: its journal in `~/.bashrc`, for example. What
+/// it writes in the other folders has names of its own.
+fn has_link(dot_git: &Path) -> bool {
+    fn is_there(folder: &Path, is_deep: bool) -> bool {
+        let mut entries = fs::read_dir(folder).into_iter().flatten().flatten();
+        entries.any(|entry| match entry.file_type() {
+            // Never read: see `OPTIONS`.
+            Ok(kind) if kind.is_symlink() => is_deep || entry.file_name() != "hooks",
+            Ok(kind) => is_deep && kind.is_dir() && is_there(&entry.path(), true),
+            Err(_) => false,
+        })
+    }
+    is_there(dot_git, false) || ["refs", "logs"].iter().any(|name| is_there(&dot_git.join(name), true))
 }
 
 /// The paths of the documents of a folder, by their form in lower case.
