@@ -9,6 +9,7 @@ npm ci
 npm start                    # the page in a browser, http://localhost:3333
 npm run desktop:dev          # the desktop app
 npm run desktop:build        # add `-- --no-bundle` to compile only
+npm run desktop:release      # with the licences: what release.yml builds. See "Releases" in docs/architecture.md
 
 npm run format               # Prettier; CI runs format:check
 npm run lint && npm run lint:css
