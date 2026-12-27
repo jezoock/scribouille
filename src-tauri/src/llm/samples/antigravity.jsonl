@@ -1,0 +1,5 @@
+{"event":"init","conversation_id":"5f0c0e2a-0000-4000-8000-000000000001","init":{"cwd":"/home/moi/run-1","tools":[],"permission_mode":"strict","agent":"scribouille"}}
+{"event":"step_update","step_update":{"conversation_id":"5f0c0e2a-0000-4000-8000-000000000001","step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"conversation_id":"5f0c0e2a-0000-4000-8000-000000000001","step_index":2,"state":"ACTIVE","step_type":"agent_response","text_delta":"Il était une"}}
+{"event":"step_update","step_update":{"conversation_id":"5f0c0e2a-0000-4000-8000-000000000001","step_index":2,"state":"DONE","step_type":"agent_response","text_delta":" fois « un roi ».\n","duration_seconds":1.17,"usage":{"input_tokens":100,"output_tokens":20,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":120}}}
+{"event":"result","result":{"conversation_id":"5f0c0e2a-0000-4000-8000-000000000001","status":"SUCCESS","response":"Il était une fois « un roi ».\n","duration_seconds":1.43,"num_turns":1,"usage":{"input_tokens":100,"output_tokens":20,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":120}}}

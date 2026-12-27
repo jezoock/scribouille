@@ -427,7 +427,7 @@ export const describeLlm = (create: () => Harness) => {
   describe('llm', () => {
     it('LLM-1: lists every provider, available or not', async () => {
       const { backend } = create();
-      expect((await backend.llm.providers()).map(({ id }) => id)).toEqual(['claude', 'codex', 'gemini', 'ollama', 'custom']);
+      expect((await backend.llm.providers()).map(({ id }) => id)).toEqual(['claude', 'codex', 'antigravity', 'ollama', 'custom']);
     });
 
     it('LLM-2: sends pieces of the answer, then the whole answer once', async () => {

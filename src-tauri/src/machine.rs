@@ -97,6 +97,7 @@ fn known_folders() -> Vec<PathBuf> {
     let mut add = |base: &str, folder: &str| folders.extend(variable(base).map(|base| base.join(folder)));
     add("USERPROFILE", r".local\bin");
     add("APPDATA", "npm");
+    add("LOCALAPPDATA", r"agy\bin");
     add("LOCALAPPDATA", r"Programs\Ollama");
     add("LOCALAPPDATA", r"Microsoft\WinGet\Links");
     add("LOCALAPPDATA", r"Volta\bin");

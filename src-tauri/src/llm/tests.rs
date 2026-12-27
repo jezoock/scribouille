@@ -95,7 +95,7 @@ impl Desk {
         for (file, content) in [
             ("claude.jsonl", include_str!("samples/claude.jsonl")),
             ("codex.jsonl", include_str!("samples/codex.jsonl")),
-            ("gemini.jsonl", include_str!("samples/gemini.jsonl")),
+            ("antigravity.jsonl", include_str!("samples/antigravity.jsonl")),
             ("text", "\u{1b}[?25lIl était une fois « un roi ».\u{1b}[K\r\n\n"),
             ("script-list", "say NAME  ID  SIZE  MODIFIED\nprint models"),
             (
@@ -245,7 +245,7 @@ fn llm_2_every_program_gives_its_answer_and_gets_the_text_on_its_input_only() {
     for (name, provider, output) in [
         ("claude", ProviderId::Claude, "claude.jsonl"),
         ("codex", ProviderId::Codex, "codex.jsonl"),
-        ("gemini", ProviderId::Gemini, "gemini.jsonl"),
+        ("agy", ProviderId::Antigravity, "antigravity.jsonl"),
         ("ollama", ProviderId::Ollama, "text"),
     ] {
         let desk = Desk::new();
@@ -272,7 +272,13 @@ fn llm_2_every_program_gives_its_answer_and_gets_the_text_on_its_input_only() {
         assert_eq!(desk.read("arguments"), arguments, "{name}");
 
         // The text is whole, but for the invisible marks, and between two lines that are nowhere in it.
-        let input = desk.read("input").replace('\u{2060}', "");
+        let mut input = desk.read("input");
+        if provider == ProviderId::Antigravity {
+            let message: Value = serde_json::from_str(&input).expect("one line of JSON");
+            assert_eq!((&message["event"], input.matches('\n').count()), (&json!("user"), 1));
+            input = message["message"]["content"].as_str().expect("the prompt").into();
+        }
+        let input = input.replace('\u{2060}', "");
         assert!(
             input.contains(&format!("\n<document-2>\n{TEXT}\n</document-2>\n")),
             "{input}"
@@ -283,7 +289,11 @@ fn llm_2_every_program_gives_its_answer_and_gets_the_text_on_its_input_only() {
         );
 
         // Nothing of the user in the folder, nor in the environment.
-        let files = if provider == ProviderId::Gemini { ".gemini" } else { "" };
+        let files = if provider == ProviderId::Antigravity {
+            ".agents\nsettings.json"
+        } else {
+            ""
+        };
         assert_eq!(desk.read("files"), files, "{name}");
         assert!(!desk.read("variables").contains("A_VARIABLE_OF_THE_USER"), "{name}");
         assert_eq!(
@@ -435,7 +445,7 @@ fn llm_5_ends_with_the_line_that_says_why() {
     }
 }
 
-/// What Claude Code 2.1.358, Codex 0.180.0 and Gemini CLI 0.74.1 answer without an account.
+/// What Claude Code 2.1.358, Codex 0.180.0 and Antigravity CLI 1.6.4 answer without an account.
 #[test]
 fn llm_5_tells_that_a_program_is_not_signed_in() {
     for (name, provider, script) in [
@@ -451,9 +461,11 @@ exit 1"#,
             "complain Warning: old option\ncomplain Error: Not logged in. Run `codex login` or set CODEX_API_KEY.\nexit 1",
         ),
         (
-            "gemini",
-            ProviderId::Gemini,
-            "complain Please set an Auth method in your ~/.gemini/settings.json or specify one of these: GEMINI_API_KEY\nexit 41",
+            "agy",
+            ProviderId::Antigravity,
+            r#"say {"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"authentication failed or timed out","finished_reason":"error"}}
+complain Error: authentication required. Run 'agy' to log in, then retry.
+exit 1"#,
         ),
     ] {
         let desk = Desk::new();
@@ -461,17 +473,32 @@ exit 1"#,
         let (_, end) = desk.start(request(provider)).expect("a run").end();
         assert_eq!(
             end,
-            json!({ "kind": "failed", "error": { "code": "llmSignedOut", "provider": name } })
+            json!({ "kind": "failed", "error": { "code": "llmSignedOut", "provider": provider } })
         );
         desk.is_clean();
     }
 }
 
+/// Antigravity would cut the end of the text, and say nothing.
+#[test]
+fn llm_5_does_not_give_a_text_that_the_program_would_cut() {
+    let desk = Desk::new();
+    desk.install("agy", "crash");
+    let mut request = request(ProviderId::Antigravity);
+    request.text = "é".repeat(95_000);
+    let (_, end) = desk.start(request).expect("a run").end();
+    assert_eq!(
+        end,
+        failed("antigravity", "le texte est trop long. Sélectionnez-en une partie.")
+    );
+    desk.is_clean();
+}
+
 #[test]
 fn llm_5_a_crash_is_a_failure() {
     let desk = Desk::new();
-    desk.install("gemini", "read\ncrash");
-    let (_, end) = desk.start(request(ProviderId::Gemini)).expect("a run").end();
+    desk.install("agy", "read\ncrash");
+    let (_, end) = desk.start(request(ProviderId::Antigravity)).expect("a run").end();
     assert_eq!(end["error"]["code"], "llmFailed");
     assert!(!end["error"]["detail"].as_str().unwrap_or_default().is_empty(), "{end}");
 }
@@ -582,7 +609,7 @@ fn llm_5_ollama_without_a_model_says_so() {
 fn llm_6_refuses_a_program_that_is_not_there() {
     let desk = Desk::new();
     desk.install("claude", "read\nprint claude.jsonl");
-    for provider in [ProviderId::Gemini, ProviderId::Custom] {
+    for provider in [ProviderId::Antigravity, ProviderId::Custom] {
         assert_eq!(
             desk.start(request(provider)).err(),
             Some(Error::LlmUnavailable { provider })

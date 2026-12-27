@@ -20,7 +20,7 @@ export const results: { [Name in keyof Commands]: Commands[Name]['result'][] } =
   tag_update: [null],
   tag_delete: [null],
   tag_assign: [null],
-  llm_providers: [[{"id":"claude","available":true},{"id":"codex","available":false},{"id":"gemini","available":false},{"id":"ollama","available":true},{"id":"custom","available":false}]],
+  llm_providers: [[{"id":"claude","available":true},{"id":"codex","available":false},{"id":"antigravity","available":false},{"id":"ollama","available":true},{"id":"custom","available":false}]],
   llm_run: ["1"],
   llm_cancel: [null],
   git_status: [{"kind":"unavailable","outdated":null},{"kind":"unavailable","outdated":"2.34.1"},{"kind":"none"},{"kind":"repository","remote":"github.com/moi/roman","changes":2,"ahead":1,"behind":0,"conflicts":[{"path":"Chapitres/01.md","kind":"bothChanged"}]}],

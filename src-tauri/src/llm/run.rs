@@ -18,21 +18,19 @@ use crate::error::Error;
 use crate::machine::Machine;
 use crate::process::{self, End, Pipe, Program, Stop};
 
-/// Gemini cuts a longer input without a word, and no model reads as much.
-const INPUT_LIMIT: usize = 8_000_000;
 /// For what Ollama says of its models. It may have to start its server.
 const QUESTION_TIME: Duration = Duration::from_secs(60);
 const QUESTION_LIMIT: usize = 1 << 20;
 /// After a crash of the application, when to remove what a run left.
 const LEFTOVER_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
-const TEXT_TOO_LONG: &str = "le texte est trop long.";
+const TEXT_TOO_LONG: &str = "le texte est trop long. Sélectionnez-en une partie.";
 const EMPTY: &str = "la réponse est vide.";
 const NO_MODEL: &str = "aucun modèle qui écrit n’est installé. Pour en ajouter un, dans un terminal : ollama pull.";
 
 #[derive(Clone)]
 pub struct Options {
-    /// Where the working folders are created: in the folder of the user, since Gemini looks for its files in the parents.
+    /// Where the working folders are created: in the folder of the user, since some programs look for their files in the parents.
     pub folder: PathBuf,
     /// How long a program can stay without writing anything.
     pub idle: Duration,
@@ -96,7 +94,7 @@ impl Job {
             return Ok(request.text.clone());
         }
         let prompt = prompt::write(request, provider.guard());
-        if prompt.text.len() > INPUT_LIMIT {
+        if prompt.text.len() > provider.input_limit() {
             return Err(Failure::Failed(TEXT_TOO_LONG.into()));
         }
 
@@ -114,15 +112,14 @@ impl Job {
                 send(&piece);
             }
         };
-        let program = self.program(arguments, prompt.text.clone().into_bytes(), folder.path());
+        let program = self.program(arguments, provider.input(&prompt.text), folder.path());
         let (end, errors) = self.start(program, self.options.idle, &mut |bytes| reader.read(bytes, &mut send))?;
 
         let is_success = matches!(end, Some(status) if status.success());
         let answer = reader.end(is_success, &mut send);
         let answer = answer.map_err(|message| {
             let message = message.or_else(|| failure::reason(&errors).map(str::to_owned));
-            let status = end.and_then(|status| status.code());
-            if failure::is_signed_out(provider, status, message.as_deref().unwrap_or_default()) {
+            if failure::is_signed_out(provider, message.as_deref().unwrap_or_default()) {
                 return Failure::SignedOut;
             }
             Failure::Failed(message.unwrap_or_else(|| match end {
@@ -138,10 +135,10 @@ impl Job {
 
     fn program(&self, arguments: Vec<OsString>, input: Vec<u8>, folder: &Path) -> Program {
         let path = self.command.path.clone();
-        let variables =
-            self.request
-                .provider
-                .environment(&self.machine.variables, self.machine.path_for(&path), folder);
+        let variables = self
+            .request
+            .provider
+            .environment(&self.machine.variables, self.machine.path_for(&path));
         Program {
             path,
             arguments,

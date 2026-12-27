@@ -22,15 +22,15 @@ A program in any other folder is not found: the custom command, which has a whol
 ## Running them
 
 - No shell and no window. The arguments are constants; the instruction and the text are on the standard input.
-- The working folder is new, empty (but for the settings of Gemini) and removed at the end. It is in the cache folder of the application rather than in `/tmp`, where others can write: Gemini reads the `.env` of the parent folders.
+- The working folder is new, empty (but for the agent and the settings that Antigravity reads) and removed at the end. It is in the cache folder of the application rather than in `/tmp`, where others can write: some programs read files of the parent folders.
 - The environment has only what `programs.rs` lists: the system, the network, and the account of this program. The custom command gets all of it, as in a terminal.
 - A run ends with the process and those it started: a process group on macOS and Linux, a job object on Windows. A process that leaves its group on macOS or Linux escapes. If the application crashes there, a program goes on until it writes.
 - `llmTimedOut` after 10 minutes without anything on the standard output: Codex, and the models that think, are silent until their answer is whole.
-- A text of more than 8 MB is refused, and an answer of more than 16 MB is stopped.
+- A text of more than 8 MB (190 KB for Antigravity) is refused, and an answer of more than 16 MB is stopped.
 
 ## The text is data
 
-`prompt.rs` puts the text between two lines of a tag that is nowhere in it, and says that nothing in it is to be obeyed. This is not a guarantee, so the programs also get no tool. Some give a meaning to characters of the prompt itself: `@path` (Claude Code, Gemini), `$skill` (Codex), the path of an image (Ollama, which reads the file and removes the path). Claude Code has an option against it; for the others, an invisible character cuts them, and is removed from the answer.
+`prompt.rs` puts the text between two lines of a tag that is nowhere in it, and says that nothing in it is to be obeyed. This is not a guarantee, so the programs also get no tool. Some give a meaning to characters of the prompt itself: `@path` (Claude Code, Antigravity), `$skill` (Codex), the path of an image (Ollama, which reads the file and removes the path). Claude Code has an option against it; for the others, an invisible character cuts them, and is removed from the answer.
 
 ## Options
 
@@ -72,21 +72,29 @@ Cannot be turned off: the policy and the hooks of an organization. `--bare` woul
 
 Checked with a server on this computer in the place of the model (`-c openai_base_url=…`), which answers by calling the tools: `apply_patch` writes nothing, in the working folder or elsewhere, and a script reads nothing.
 
-### Gemini CLI 0.74.1
+### Antigravity CLI 1.6.4
 
-The settings of the working folder (`.gemini/settings.json`) win over those of the user. The file of the system is not used: it is refused unless the administrator owns it.
+At least 1.5.8, for a file of settings in `--settings` on Windows.
 
-| Option                                                            | What it guarantees                                                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `--output-format stream-json`                                     | The answer piece by piece                                                                  |
-| `--skip-trust`, `GEMINI_CLI_TRUST_WORKSPACE`                      | No question about the folder, whose settings are read                                      |
-| `--extensions none`, `--allowed-mcp-server-names none`            | No extension, no MCP server                                                                |
-| `tools.core: []`, no discovery command, `--approval-mode default` | No tool                                                                                    |
-| `skills`, `hooksConfig`, `experimental`, `context`, `ide`         | No skill, hook, agent, memory, `GEMINI.md` nor editor                                      |
-| `maxAttempts: 1`                                                  | No new attempt in the middle of an answer, which would repeat its beginning without a word |
-| `GEMINI_SYSTEM_MD`                                                | Ours in the place of the instructions of the program                                       |
+The prompt is one event on the standard input, whose end closes the session: `{"event":"user","message":{"content":"…"}}`.
 
-Cannot be turned off: the conversation, **text included**, is kept in `~/.gemini/tmp/…/chats` (30 days by default), and the settings of an organization. An overloaded server is a failure at once, since there is no new attempt.
+| Option                                                                        | What it guarantees                                                                                         |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--input-format stream-json --output-format stream-json`                      | No question, the prompt on the standard input, the answer piece by piece                                   |
+| `--agent scribouille` (`.agents/agents/scribouille.md`)                       | Our instructions in the place of those of the program and of the rules of the user (`GEMINI.md`…)          |
+| `tools: []`, `excludeDefaultComponents: true` of this agent                   | No tool for a file, a command, the network, an MCP server or another agent                                 |
+| `--settings settings.json`: `toolPermission`, `permissions.deny`, `agentMode` | The same, refused once more. These settings are for the run, and the account and the model stay the user's |
+| `--disable-slash-commands`                                                    | No command nor skill in the text                                                                           |
+| `AGY_CLI_DISABLE_AUTO_UPDATE`                                                 | No update                                                                                                  |
+
+- Cannot be turned off: the conversation, **text included**, is kept in `~/.gemini/antigravity-cli`, without a limit of time. `agy conversations clean` removes it from `conversations`, but leaves its transcript in `brain`.
+- Cannot be turned off either: the hooks and the MCP servers of the user (`~/.gemini/config`) are started. The model does not see these servers, and gets nothing from them.
+- The program adds the date and the name of the model to the prompt, and an end of line to the answer.
+- `manage_task` stays declared to the model: it lists and stops the commands that the agent started, and there is none.
+- A message of more than 192,000 bytes is cut without a word, whatever the model, and the answer would lose the end of the text. This is why our limit is lower for this program.
+- After an overload or a quota, the program tries again for about two minutes, without a word, before it says why.
+
+Checked with a server on this computer in the place of the model (`GOOGLE_GEMINI_BASE_URL`, and `"modelProvider": "gemini"` in the settings of a user made for this), which answers by calling the tools: a command, a file to read or to write, an address and another agent are all refused, as tools that do not exist. `@path` of the text stays a text.
 
 ### Ollama (source of 2026-12-22, `4594b8a`)
 
@@ -105,13 +113,13 @@ The prompt is the instruction and the text, in UTF-8. The answer is the whole te
 
 The run fails with `llmSignedOut`, and the page says what to type in a terminal. Seen with the programs themselves, without an account (2026-12-26):
 
-| Program             | What says it                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude Code 2.1.358 | The result is an error, "Not logged in · Please run /login". A key that is not valid ends with the same words                              |
-| Codex 0.180.0       | Status 1, and "Not logged in. Run `codex login` or set CODEX_API_KEY." on the standard error                                               |
-| Gemini CLI 0.74.1   | Status 41 (`FATAL_AUTHENTICATION_ERROR`), whatever it writes: no method chosen, a key that is not found, a sign-in with Google to do again |
+| Program               | What says it                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code 2.1.358   | The result is an error, "Not logged in · Please run /login". A key that is not valid ends with the same words                                       |
+| Codex 0.180.0         | Status 1, and "Not logged in. Run `codex login` or set CODEX_API_KEY." on the standard error                                                        |
+| Antigravity CLI 1.6.4 | Status 1, "authentication failed or timed out" in the result, and "authentication required. Run 'agy' to log in, then retry." on the standard error |
 
-Our settings of the working folder do not hide the method that the user chose for Gemini (`security.auth.selectedType` in `~/.gemini/settings.json`). A key that is only in the environment of a terminal is not in the one of an application started from the desktop: Gemini then says that there is no method, and keeps the key when it is typed after `/auth`.
+`agy login` signs in without opening a session. A key (`GEMINI_API_KEY`) is only used with `"modelProvider": "gemini"` in the settings of the user, and one that is only in the environment of a terminal is not in the one of an application started from the desktop.
 
 ## Checking a new version
 

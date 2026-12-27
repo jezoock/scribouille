@@ -94,7 +94,9 @@ fn beat(folder: &Path) -> ! {
 
 fn files(folder: &Path) -> Vec<String> {
     let entries = fs::read_dir(folder).expect("a folder").flatten();
-    entries
+    let mut names: Vec<_> = entries
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect()
+        .collect();
+    names.sort();
+    names
 }
