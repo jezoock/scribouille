@@ -123,10 +123,20 @@ jobs:
         if: runner.os == 'Linux'
         run: npm run test:e2e
 
+      # The jobs run as an administrator, and WebView2 refuses to be driven in such a program since its version 150: gsudo starts the
+      # tests with the rights of an ordinary user.
+      - name: Install what drives the application
+        if: runner.os == 'Windows'
+        run: |
+          winget install gerardog.gsudo --accept-source-agreements --accept-package-agreements --disable-interactivity
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          Split-Path (Get-Command gsudo).Source | Add-Content -Path $env:GITHUB_PATH
+          icacls $env:GITHUB_WORKSPACE /grant 'Everyone:(OI)(CI)F' /Q
+
       # With the Edge WebDriver of the machine, whose folder is in EDGEWEBDRIVER.
       - name: End-to-end tests without a native dialog
         if: runner.os == 'Windows'
-        run: npm run test:e2e
+        run: gsudo --integrity Medium pwsh -NoProfile -Command "npm run test:e2e"
 
       - name: Keep the screenshots and the logs of the scenarios that failed
         if: failure()

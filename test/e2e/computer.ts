@@ -338,8 +338,10 @@ export const scenario = (name: string, run: (computer: Computer) => Promise<void
       await computer.check();
     } catch (error) {
       const folder = await computer.report(name);
-      if (error instanceof Error) error.message += `\nScreenshot and log: ${folder}`;
-      throw error;
+      // An error of its own: the message of some, such as the end of a delay, cannot change.
+      const log = await readFile(join(folder, 'application.log'), 'utf8').catch(() => '');
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`${message}\nScreenshot and log: ${folder}\nEnd of the log:\n${log.slice(-2000)}`, { cause: error });
     } finally {
       await computer.end();
     }
