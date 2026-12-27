@@ -22,7 +22,7 @@ export default defineConfig(
   },
   {
     // The configuration files and the tests of the repository, run by Node.
-    files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts', 'test/contract/*.ts'],
+    files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts', 'test/contract/*.ts', 'test/e2e/*'],
     languageOptions: {
       globals: globals.node,
     },

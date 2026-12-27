@@ -92,6 +92,8 @@ export class ScDocuments {
   private afterRender: (() => void)[] = [];
   private lastKey?: string;
   private revealed?: EntryPath;
+  /** How many times the user took the keyboard elsewhere in the panel. */
+  private moves = 0;
   /** What had the keyboard before a new entry or a question, to give it back when the user gives up. */
   private origin?: HTMLElement | null;
   private menus = 0;
@@ -197,6 +199,13 @@ export class ScDocuments {
   @Listen('pointerdown', { capture: true })
   onAnyPointer() {
     this.lastKey = undefined;
+    this.moves++;
+  }
+
+  /** Not when what had the keyboard left the page: the tree then finds it another place by itself. */
+  @Listen('focusin')
+  onFocusin({ relatedTarget }: FocusEvent) {
+    if (relatedTarget) this.moves++;
   }
 
   /** A menu or a question over a panel that folds or moves would be left alone on the screen, or lost with it. */
@@ -414,12 +423,25 @@ export class ScDocuments {
     return !active || active === document.body || this.host.contains(active);
   }
 
+  /** By default, the node in the Tab order, unless another one already has the keyboard. */
   private async focusNode(path?: string) {
+    const { moves } = this;
     await this.rendered();
-    // A menu or a question opened meanwhile has the keyboard.
-    if (!this.focusIsHere() || this.menu || this.question || this.tagDialog) return;
-    if (this.tree) await this.tree.setFocus?.(path);
-    else this.focusWhenReady(this.host.querySelector<HTMLElement>('.sc-documents__first'));
+    if (!this.tree) {
+      if (this.canTakeFocus()) this.focusWhenReady(this.host.querySelector<HTMLElement>('.sc-documents__first'));
+      return;
+    }
+    // Not `setFocus` of the tree: it waits, then takes the keyboard wherever the user went meanwhile.
+    if (path === undefined) await this.tree.componentOnReady?.();
+    else await this.tree.reveal?.(path);
+    if (this.moves !== moves || !this.canTakeFocus() || (path === undefined && this.focusedPath() !== null)) return;
+    const nodes = [...this.host.querySelectorAll<HTMLElement>('.ds-tree__item')];
+    nodes.find(node => (path === undefined ? node.tabIndex === 0 : node.getAttribute('data-key') === path))?.focus({ preventScroll: true });
+  }
+
+  /** A menu or a question opened meanwhile has the keyboard. */
+  private canTakeFocus() {
+    return this.focusIsHere() && !this.menu && !this.question && !this.tagDialog;
   }
 
   private async restoreFocus() {

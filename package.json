@@ -24,6 +24,7 @@
     "test": "vitest run --project unit --project node",
     "test:watch": "vitest --project unit --project node",
     "test:browser": "vitest run --project browser",
+    "test:e2e": "vitest run --project e2e",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "lint:css": "stylelint \"src/**/*.scss\" \"scss/**/*.scss\"",

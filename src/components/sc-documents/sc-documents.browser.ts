@@ -217,6 +217,23 @@ describe('sc-documents', () => {
       await appears('Liste.txt');
     });
 
+    it('leaves the keyboard where the user goes as soon as the entry is there', async () => {
+      await mount();
+      const written = new Promise(resolve => find('sc-documents').addEventListener('scProjectWritten', resolve, { once: true }));
+      find('sc-documents').addEventListener('focusin', function walk({ target }) {
+        if ((target as Element).getAttribute('data-key') !== 'Lieux') return;
+        this.removeEventListener('focusin', walk);
+        requestAnimationFrame(() => node('Carte.png').focus());
+      });
+      await userEvent.click(header('folder'));
+      await type('Lieux{Enter}');
+      await hasFocus(() => node('Carte.png'));
+      // What comes after the change is over: the tree is rendered once more.
+      await written;
+      for (let frame = 0; frame < 10; frame++) await new Promise(requestAnimationFrame);
+      expect(document.activeElement).toBe(node('Carte.png'));
+    });
+
     it('creates nothing without a name, and gives the keyboard back', async () => {
       await mount();
       const before = files();
