@@ -151,12 +151,14 @@ export class Application {
       // What the user and the page did with the keyboard, the last ones: this says why a text did not get it.
       window.steps = [];
       const name = (element: unknown) => (element instanceof Element ? `${element.localName}.${element.className} ${element.getAttribute('data-key') ?? ''}` : String(element));
-      for (const type of ['pointerdown', 'mousedown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
-        window.addEventListener(
-          type,
-          ({ target }) => (window.steps = [...window.steps.slice(-29), `${Math.round(performance.now())} ${type} ${name(target)}, keyboard on ${name(document.activeElement)}`]),
-          true,
-        );
+      const note = (step: string) => (window.steps = [...window.steps.slice(-39), `${Math.round(performance.now())} ${step}, keyboard on ${name(document.activeElement)}`]);
+      for (const type of ['pointerdown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
+        window.addEventListener(type, ({ target }) => note(`${type} ${name(target)}`), true);
+      const { focus } = HTMLElement.prototype;
+      HTMLElement.prototype.focus = function (options) {
+        note(`focus() ${name(this)} ${getComputedStyle(this).visibility}`);
+        focus.call(this, options);
+      };
     });
   }
 
@@ -305,12 +307,7 @@ export class Application {
       selection: getSelection()?.anchorNode?.parentElement?.outerHTML.slice(0, 200),
       text: document.body.innerText.slice(0, 2000),
     })).catch(String);
-    // For now: whether the text takes the keyboard when it is asked again.
-    const again = await this.run(async () => {
-      await (document.querySelector('sc-editor') as HTMLElement & { focusText?(): Promise<void> })?.focusText?.();
-      return document.activeElement?.outerHTML.slice(0, 120);
-    }).catch(String);
-    await writeFile(join(folder, 'page.json'), JSON.stringify({ state, again }, null, 2));
+    await writeFile(join(folder, 'page.json'), JSON.stringify(state, null, 2));
   }
 
   /** At the end of a scenario, when the user did not close the window. */

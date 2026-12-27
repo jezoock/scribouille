@@ -9,3 +9,8 @@ export const watchKeyboard = (zone: Element) => {
     return !!active && active !== from && active !== document.body && !zone.contains(active);
   };
 };
+
+/** Stencil hides a component until all that is in it is loaded, and what is hidden cannot get the keyboard: nothing says so. */
+export const untilSeen = async (element?: Element | null) => {
+  while (element?.isConnected && getComputedStyle(element).visibility === 'hidden') await new Promise(requestAnimationFrame);
+};

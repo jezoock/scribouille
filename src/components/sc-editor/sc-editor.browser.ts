@@ -463,6 +463,19 @@ describe('sc-editor', () => {
     await expect.poll(() => onDisk('Scène.fountain'), saved).toBe('INT. GARE - NUIT\n\n*Un* quai. Seul.\n');
   });
 
+  it('waits for a text to be seen before it gives it the keyboard', async () => {
+    await start({ 'Un.md': one });
+    // As Stencil does until all that is in a component is loaded.
+    editor.style.visibility = 'hidden';
+    const opened = editor.openDocument('Un.md');
+    await expect.poll(() => document.querySelector(`${front} .km-editor__content`)).not.toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(document.body);
+    editor.style.visibility = '';
+    await opened;
+    expect(document.activeElement).toBe(content());
+  });
+
   it('leaves the keyboard where the user went while a document was read', async () => {
     await start({ 'Un.md': one });
     const elsewhere = document.createElement('input');
