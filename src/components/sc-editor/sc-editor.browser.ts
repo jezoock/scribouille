@@ -476,6 +476,26 @@ describe('sc-editor', () => {
     expect(document.activeElement).toBe(content());
   });
 
+  it('waits for a text whose type is loaded meanwhile, which makes it another element', async () => {
+    await start({ 'Un.md': one });
+    const style = document.createElement('style');
+    style.textContent = 'km-editor { visibility: hidden !important; }';
+    document.head.append(style);
+    const opened = editor.openDocument('Un.md');
+    try {
+      await expect.poll(() => document.querySelector(`${front} .km-editor__content`)).not.toBeNull();
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const before = content();
+      kmEditor().type = 'plain';
+      await expect.poll(() => content() === before).toBe(false);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    } finally {
+      style.remove();
+    }
+    await opened;
+    expect(document.activeElement).toBe(content());
+  });
+
   it('leaves the keyboard where the user went while a document was read', async () => {
     await start({ 'Un.md': one });
     const elsewhere = document.createElement('input');

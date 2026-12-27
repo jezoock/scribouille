@@ -5,7 +5,7 @@ import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
-import { untilSeen, watchKeyboard } from '../keyboard';
+import { isHidden, untilSeen, watchKeyboard } from '../keyboard';
 import type { OpenDocument } from '../sc-editor/open-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
 import { copyPaths } from '../sc-editor/tabs';
@@ -99,9 +99,11 @@ export class ScDocument {
     if (this.isShown && this.scroller?.hidden) await new Promise<void>(resolve => this.pending.push(resolve));
     // It is loaded when first used. A test in the simulated DOM has no `componentOnReady`.
     await editor.componentOnReady?.();
-    await untilSeen(this.content);
-    if (hasMoved()) return;
-    await editor.setFocus?.();
+    do {
+      await untilSeen(() => this.content);
+      if (hasMoved()) return;
+      await editor.setFocus?.();
+    } while (isHidden(this.content));
     if (this.caret === undefined) return;
     placeCaret(this.content!, this.caret);
     this.caret = undefined;

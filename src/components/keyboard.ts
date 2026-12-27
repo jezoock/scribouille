@@ -10,7 +10,12 @@ export const watchKeyboard = (zone: Element) => {
   };
 };
 
-/** Stencil hides a component until all that is in it is loaded, and what is hidden cannot get the keyboard: nothing says so. */
-export const untilSeen = async (element?: Element | null) => {
-  while (element?.isConnected && getComputedStyle(element).visibility === 'hidden') await new Promise(requestAnimationFrame);
+export const isHidden = (element?: Element | null) => !!element?.isConnected && getComputedStyle(element).visibility === 'hidden';
+
+/**
+ * Stencil hides a component until all that is in it is loaded, and what is hidden cannot get the keyboard: nothing says so. `find`
+ * is called again each time, since the element may become another one meanwhile.
+ */
+export const untilSeen = async (find: () => Element | null | undefined) => {
+  while (isHidden(find())) await new Promise(requestAnimationFrame);
 };

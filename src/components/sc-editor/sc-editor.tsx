@@ -151,7 +151,7 @@ export class ScEditor {
     await this.rendered();
     const page = this.front && this.pageOf(this.front);
     await page?.componentOnReady?.();
-    await untilSeen(page ?? this.host.querySelector('.sc-editor__empty'));
+    await untilSeen(() => page ?? this.host.querySelector('.sc-editor__empty'));
     if (hasMoved()) return;
     if (page && this.reviewing.covered === this.front!.document) {
       await this.review?.focusProposal?.();

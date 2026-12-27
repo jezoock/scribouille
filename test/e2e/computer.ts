@@ -160,7 +160,10 @@ export class Application {
         window.addEventListener(type, ({ target }) => note(`${type} ${name(target)}`), true);
       const { focus } = HTMLElement.prototype;
       HTMLElement.prototype.focus = function (options) {
-        note(`focus() ${name(this)} ${getComputedStyle(this).visibility}`);
+        const isHidden = (element: Element | null) => !!element && getComputedStyle(element).visibility === 'hidden';
+        let hiding: Element | null = isHidden(this) ? this : null;
+        while (isHidden(hiding?.parentElement ?? null)) hiding = hiding!.parentElement;
+        note(`focus() ${name(this)}${hiding ? `, hidden by ${name(hiding)}` : ''}`);
         focus.call(this, options);
       };
     });
