@@ -191,7 +191,7 @@ npm run test:e2e
 | `*.e2e.ts`        | The scenarios                                                                                       |
 
 - **Nothing of who runs it changes**: each scenario has its own home folder, variables, `PATH` and screen, and no network. GitHub is a bare repository on the disk, that the git of the scenario reaches with `insteadOf` and a script in the place of `ssh`.
-- **On Windows**, no variable moves the folder of the settings: the tests erase it, so they refuse to start unless `CI` is set. The scenarios with a native dialog or git are left out (`onLinuxOnly`). WebView2 refuses to be driven in a program that runs as an administrator, as those of the CI do: gsudo takes these rights away. On macOS, the web view has no WebDriver.
+- **On Windows**, no variable moves the folder of the settings: the tests erase it, so they refuse to start unless `CI` is set. The scenarios with a native dialog or git are left out (`onLinuxOnly`). WebView2 refuses to be driven in a program that runs as an administrator, as those of the CI do: gsudo takes these rights away. Its driver must have the version of WebView2, not the one of Edge. On macOS, the web view has no WebDriver.
 - **At the end of each scenario**, the page must have blocked nothing (content security policy) and left no error. The test listens once the window is displayed: what happens before is not seen.
 - **A scenario that fails** leaves `test-results/<its name>/`: the page, the whole screen, what the application wrote. The CI keeps it with the run. There is no second try.
 

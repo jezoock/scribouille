@@ -133,7 +133,21 @@ jobs:
           Split-Path (Get-Command gsudo).Source | Add-Content -Path $env:GITHUB_PATH
           icacls $env:GITHUB_WORKSPACE /grant 'Everyone:(OI)(CI)F' /Q
 
-      # With the Edge WebDriver of the machine, whose folder is in EDGEWEBDRIVER.
+      # The Edge WebDriver of the machine is the one of Edge, whose version is not always the one of WebView2.
+      - name: Install the Edge WebDriver of WebView2
+        if: runner.os == 'Windows'
+        run: |
+          $runtime = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}').pv
+          $folder = "$env:RUNNER_TEMP\edge-webdriver"
+          New-Item -ItemType Directory $folder | Out-Null
+          $site = 'https://msedgedriver.microsoft.com'
+          Invoke-WebRequest "$site/LATEST_RELEASE_$($runtime.Split('.')[0])_WINDOWS" -OutFile "$folder\version.txt"
+          $version = (Get-Content "$folder\version.txt" -Raw).Trim()
+          Write-Output "WebView2 $runtime, Edge WebDriver $version"
+          Invoke-WebRequest "$site/$version/edgedriver_win64.zip" -OutFile "$folder\driver.zip"
+          Expand-Archive "$folder\driver.zip" $folder
+          "EDGEWEBDRIVER=$folder" | Add-Content -Path $env:GITHUB_ENV
+
       - name: End-to-end tests without a native dialog
         if: runner.os == 'Windows'
         run: gsudo --integrity Medium pwsh -NoProfile -Command "npm run test:e2e"
