@@ -287,8 +287,14 @@ export class Application {
       image => writeFile(join(folder, 'page.png'), image),
       () => undefined,
     );
-    const problems = await this.run(() => window.problems).catch(() => []);
-    if (problems?.length) await writeFile(join(folder, 'problems.txt'), problems.join('\n'));
+    const state = await this.run(() => ({
+      problems: window.problems,
+      hasFocus: document.hasFocus(),
+      keyboard: document.activeElement?.outerHTML.slice(0, 200),
+      selection: getSelection()?.anchorNode?.parentElement?.outerHTML.slice(0, 200),
+      text: document.body.innerText.slice(0, 2000),
+    })).catch(String);
+    await writeFile(join(folder, 'page.json'), JSON.stringify(state, null, 2));
   }
 
   /** At the end of a scenario, when the user did not close the window. */
@@ -339,9 +345,10 @@ export const scenario = (name: string, run: (computer: Computer) => Promise<void
     } catch (error) {
       const folder = await computer.report(name);
       // An error of its own: the message of some, such as the end of a delay, cannot change.
-      const log = await readFile(join(folder, 'application.log'), 'utf8').catch(() => '');
+      // The log of the CI is easier to reach than its files.
+      const [page, log] = await Promise.all(['page.json', 'application.log'].map(file => readFile(join(folder, file), 'utf8').catch(() => '')));
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`${message}\nScreenshot and log: ${folder}\nEnd of the log:\n${log.slice(-2000)}`, { cause: error });
+      throw new Error(`${message}\nIn ${folder}:\n${page}\n${log.slice(-2000)}`, { cause: error });
     } finally {
       await computer.end();
     }
