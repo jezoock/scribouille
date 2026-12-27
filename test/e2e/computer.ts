@@ -22,7 +22,10 @@ declare global {
   interface Window {
     /** What the page refused or did not catch, since the test listens. */
     problems: string[];
+    /** What the user and the page did with the keyboard, the last ones: this says why a text did not get it. */
     steps: string[];
+    /** When the keyboard went to another element. */
+    movedAt: number;
   }
 }
 
@@ -148,8 +151,9 @@ export class Application {
       );
       window.addEventListener('error', event => window.problems.push(`Not caught: ${event.message}`));
       window.addEventListener('unhandledrejection', event => window.problems.push(`Not caught: ${event.reason?.stack ?? event.reason}`));
-      // What the user and the page did with the keyboard, the last ones: this says why a text did not get it.
       window.steps = [];
+      window.movedAt = 0;
+      window.addEventListener('focusin', () => (window.movedAt = performance.now()), true);
       const name = (element: unknown) => (element instanceof Element ? `${element.localName}.${element.className} ${element.getAttribute('data-key') ?? ''}` : String(element));
       const note = (step: string) => (window.steps = [...window.steps.slice(-39), `${Math.round(performance.now())} ${step}, keyboard on ${name(document.activeElement)}`]);
       for (const type of ['pointerdown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
@@ -238,7 +242,7 @@ export class Application {
     await this.canWrite(name);
   }
 
-  /** The text of this document is in front, with the keyboard. */
+  /** The text of this document is in front, with the keyboard. The editor puts its selection back 20 ms after it gets the keyboard. */
   canWrite(name: string) {
     return this.until(
       `the keyboard in the text of “${name}”`,
@@ -248,6 +252,7 @@ export class Application {
         return (
           !!content &&
           content === document.activeElement &&
+          performance.now() - window.movedAt > 50 &&
           !!anchorNode &&
           content.contains(anchorNode) &&
           !!document.querySelector('.sc-tab [aria-selected="true"]')?.textContent?.includes(part)
