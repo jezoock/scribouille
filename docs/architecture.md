@@ -179,7 +179,7 @@ npm run desktop:build -- --no-bundle
 npm run test:e2e
 ```
 
-`SCRIBOUILLE_BINARY` gives another binary, such as the one of `cargo build --features tauri/custom-protocol` (after `npm run build`), which compiles faster. On Debian and Ubuntu, it needs `webkit2gtk-driver xvfb xdotool xclip x11-xkb-utils python3 git`, and `imagemagick` for the images of the whole screen.
+`SCRIBOUILLE_BINARY` gives another binary, such as the one of `cargo build --features tauri/custom-protocol` (after `npm run build`), which compiles faster. On Debian and Ubuntu, it needs `webkitgtk-webdriver` (`webkit2gtk-driver` before Ubuntu 26.04), `xvfb xdotool xclip x11-xkb-utils python3 git`, and `imagemagick` for the images of the whole screen.
 
 | File              | What                                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------------------- |

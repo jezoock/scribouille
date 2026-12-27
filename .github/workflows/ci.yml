@@ -117,7 +117,7 @@ jobs:
       # The application compiled above, driven from outside: see "Tests" in docs/architecture.md. No WebDriver exists for macOS.
       - name: Install what drives the application
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y webkit2gtk-driver xvfb xdotool xclip x11-xkb-utils imagemagick gstreamer1.0-plugins-good
+        run: sudo apt-get install -y webkitgtk-webdriver xvfb xdotool xclip x11-xkb-utils imagemagick gstreamer1.0-plugins-good
 
       - name: End-to-end tests
         if: runner.os == 'Linux'
