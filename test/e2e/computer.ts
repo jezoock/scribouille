@@ -22,6 +22,7 @@ declare global {
   interface Window {
     /** What the page refused or did not catch, since the test listens. */
     problems: string[];
+    steps: string[];
   }
 }
 
@@ -147,6 +148,15 @@ export class Application {
       );
       window.addEventListener('error', event => window.problems.push(`Not caught: ${event.message}`));
       window.addEventListener('unhandledrejection', event => window.problems.push(`Not caught: ${event.reason?.stack ?? event.reason}`));
+      // What the user and the page did with the keyboard, the last ones: this says why a text did not get it.
+      window.steps = [];
+      const name = (element: unknown) => (element instanceof Element ? `${element.localName}.${element.className} ${element.getAttribute('data-key') ?? ''}` : String(element));
+      for (const type of ['pointerdown', 'mousedown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
+        window.addEventListener(
+          type,
+          ({ target }) => (window.steps = [...window.steps.slice(-29), `${Math.round(performance.now())} ${type} ${name(target)}, keyboard on ${name(document.activeElement)}`]),
+          true,
+        );
     });
   }
 
@@ -289,12 +299,18 @@ export class Application {
     );
     const state = await this.run(() => ({
       problems: window.problems,
+      steps: window.steps,
       hasFocus: document.hasFocus(),
       keyboard: document.activeElement?.outerHTML.slice(0, 200),
       selection: getSelection()?.anchorNode?.parentElement?.outerHTML.slice(0, 200),
       text: document.body.innerText.slice(0, 2000),
     })).catch(String);
-    await writeFile(join(folder, 'page.json'), JSON.stringify(state, null, 2));
+    // For now: whether the text takes the keyboard when it is asked again.
+    const again = await this.run(async () => {
+      await (document.querySelector('sc-editor') as HTMLElement & { focusText?(): Promise<void> })?.focusText?.();
+      return document.activeElement?.outerHTML.slice(0, 120);
+    }).catch(String);
+    await writeFile(join(folder, 'page.json'), JSON.stringify({ state, again }, null, 2));
   }
 
   /** At the end of a scenario, when the user did not close the window. */
