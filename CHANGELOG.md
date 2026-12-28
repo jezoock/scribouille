@@ -13,7 +13,6 @@ Une application pour écrire, et ne faire que cela.
 Cette version n'est pas signée : le système demande une confirmation au premier lancement. `SHA256SUMS.txt` permet de vérifier les fichiers téléchargés.
 
 - **Windows 10 et 11** : ouvrez `Scribouille_0.1.0_x64-setup.exe`. Si « Windows a protégé votre ordinateur » s'affiche, choisissez « Informations complémentaires », puis « Exécuter quand même ».
-- **macOS 13.3 ou plus récent**, Intel ou Apple : ouvrez `Scribouille_0.1.0_universal.dmg` et glissez l'application dans Applications. Ouvrez-la une fois, puis allez dans Réglages Système, « Confidentialité et sécurité », et choisissez « Ouvrir quand même ».
 - **Debian 13, Ubuntu 24.04 ou plus récents** : `sudo apt install ./Scribouille_0.1.0_amd64.deb`.
 
 Pour la synchronisation, il faut aussi [Git](https://git-scm.com/downloads) 2.38 ou plus récent. Pour la relecture, l'un des programmes ci-dessus, connecté à votre compte.
@@ -22,6 +21,7 @@ Pour la synchronisation, il faut aussi [Git](https://git-scm.com/downloads) 2.38
 
 - L'application est réservée à un usage non commercial, à cause de la licence de mPlay3r. Les licences sont dans `LICENSES.txt`, installé avec elle.
 - Elle ne se met pas à jour toute seule : les nouvelles versions sont sur cette page.
+- Il n'y a pas encore d'installeur pour macOS. L'application peut y être [construite à partir du code](https://github.com/jezoock/scribouille#readme).
 - Le lecteur de musique complet est en anglais. On y ajoute des fichiers avec ses boutons, pas en les déposant depuis un autre logiciel.
 - Fermer un onglet abandonne la relecture qui y est proposée.
 - L'application n'a pas encore été essayée avec un lecteur d'écran.

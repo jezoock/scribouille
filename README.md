@@ -43,7 +43,7 @@ L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https:/
 
 ## Installer
 
-Les installeurs pour Windows, macOS et Linux (Debian, Ubuntu) sont dans la [dernière version](https://github.com/jezoock/scribouille/releases/latest), avec la marche à suivre pour chacun. Le reste de cette page sert à construire l'application soi-même.
+Les installeurs pour Windows et Linux (Debian, Ubuntu) sont dans la [dernière version](https://github.com/jezoock/scribouille/releases/latest), avec la marche à suivre pour chacun. Le reste de cette page sert à construire l'application soi-même, ce qui est pour l'instant la seule façon de l'avoir sur macOS.
 
 ## Prérequis
 

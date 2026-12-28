@@ -215,9 +215,9 @@ To add a scenario, write what the user does and wait for what the user sees (`se
 | System  | Installer                                                  | Good to know                                                                                             |
 | ------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Windows | NSIS, for one user, without the rights of an administrator | Downloads WebView2 when the computer does not have it                                                    |
-| macOS   | `.dmg`, for both processors                                | Signed without an identity (`-`): macOS starts nothing unsigned on its own processors                    |
 | Linux   | `.deb`                                                     | Built on Ubuntu 24.04, whose libc it asks for. The sound comes from the GStreamer packages it depends on |
 
-- **Nothing is signed by a known publisher**, which needs a paid certificate: Windows and macOS ask the user to confirm the first start.
+- **Nothing is signed by a known publisher**, which needs a paid certificate: Windows asks the user to confirm the first start.
+- **No installer for macOS for now**: the runners of GitHub for it were missing for the first release. `tauri.conf.json` keeps its settings, and the CI still compiles the application there. The job, which made a `.dmg` for both processors, is in `release.yml` at 364de72.
 - **No AppImage**: it would have to contain GStreamer and its codecs, or the music would depend on those of the system by chance.
 - **`npm run desktop:release`** adds `LICENSES.txt`, which `scripts/licences.mjs` writes from the packages of npm and Cargo. `desktop:build` does not need it.

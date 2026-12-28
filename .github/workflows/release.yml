@@ -61,12 +61,6 @@ jobs:
           - name: windows
             os: windows-latest
             files: src-tauri/target/release/bundle/nsis/*.exe
-          # Both kinds of processors in one file.
-          - name: macos
-            os: macos-latest
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
-            arguments: --target universal-apple-darwin
-            files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           # The package asks for the libc of this system or a later one: see `depends` in tauri.conf.json.
           - name: linux
             os: ubuntu-24.04
@@ -83,8 +77,6 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.targets }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -96,7 +88,7 @@ jobs:
         run: npm ci
 
       - name: Build the installer
-        run: npm run desktop:release -- ${{ matrix.arguments }}
+        run: npm run desktop:release
 
       # Installed as a user does it, then started.
       - name: Try the installer (Windows)
@@ -111,20 +103,6 @@ jobs:
           if ($app.HasExited) { throw "The application ended with the status $($app.ExitCode)" }
           $app.Kill($true)
           $app.WaitForExit()
-
-      - name: Try the installer (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          hdiutil attach -mountpoint /tmp/dmg src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-          cp -R /tmp/dmg/Scribouille.app /Applications/
-          hdiutil detach /tmp/dmg
-          cd /Applications/Scribouille.app/Contents
-          codesign --verify --deep --strict --verbose=2 /Applications/Scribouille.app
-          lipo MacOS/scribouille -verify_arch arm64 x86_64
-          ls -l Resources/LICENSES.txt
-          open /Applications/Scribouille.app
-          sleep 10
-          pkill -x scribouille
 
       - name: Try the installer (Linux)
         if: runner.os == 'Linux'
