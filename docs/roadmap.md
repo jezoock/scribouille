@@ -48,7 +48,7 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T19 | scribouille | Tests de bout en bout                                                                                               | T18, T22      | terminée |
 | T23 | scribouille | Accessibilité et sécurité                                                                                           | T18, T22      | terminée |
 | T24 | scribouille | Antigravity CLI à la place de Gemini CLI                                                                            | T16, T22      | terminée |
-| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19, T23, T24 |          |
+| T20 | scribouille | Release 0.1.0 pour Windows, macOS et Linux                                                                          | T19, T23, T24 | terminée |
 
 T06 (thème) et T07 (plugin Rust) de mPlay3r ont été fondues dans T15 et T05, pour n'ouvrir qu'une pull request sur mPlay3r.
 

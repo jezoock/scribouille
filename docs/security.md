@@ -86,4 +86,6 @@ A file is then played by its address, which gives nothing but the files opened s
 
 ## Before a release
 
+How to make one is in [architecture.md](architecture.md#releases).
+
 `npm audit`, and `cargo audit` in `src-tauri` (`cargo install cargo-audit`). `strace -f -e trace=connect` on the application, without a synchronisation nor a review, shows nothing but `127.0.0.1`.

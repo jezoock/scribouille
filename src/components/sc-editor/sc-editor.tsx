@@ -6,7 +6,7 @@ import { nameOf } from '../../names';
 import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { IconButton } from '../icon-button';
-import { watchKeyboard } from '../keyboard';
+import { untilSeen, watchKeyboard } from '../keyboard';
 import { isMac } from '../keys';
 import type { ReviewState } from '../sc-review/sc-review';
 import { OpenDocument } from './open-document';
@@ -151,6 +151,7 @@ export class ScEditor {
     await this.rendered();
     const page = this.front && this.pageOf(this.front);
     await page?.componentOnReady?.();
+    await untilSeen(() => page ?? this.host.querySelector('.sc-editor__empty'));
     if (hasMoved()) return;
     if (page && this.reviewing.covered === this.front!.document) {
       await this.review?.focusProposal?.();

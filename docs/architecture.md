@@ -191,7 +191,7 @@ npm run test:e2e
 | `*.e2e.ts`        | The scenarios                                                                                       |
 
 - **Nothing of who runs it changes**: each scenario has its own home folder, variables, `PATH` and screen, and no network. GitHub is a bare repository on the disk, that the git of the scenario reaches with `insteadOf` and a script in the place of `ssh`.
-- **On Windows**, no variable moves the folder of the settings: the tests erase it, so they refuse to start unless `CI` is set. The scenarios with a native dialog or git are left out (`onLinuxOnly`). On macOS, the web view has no WebDriver.
+- **On Windows**, no variable moves the folder of the settings: the tests erase it, so they refuse to start unless `CI` is set. The scenarios with a native dialog or git are left out (`onLinuxOnly`). WebView2 refuses to be driven in a program that runs as an administrator, as those of the CI do: gsudo takes these rights away. Its driver must have the version of WebView2, not the one of Edge. On macOS, the web view has no WebDriver.
 - **At the end of each scenario**, the page must have blocked nothing (content security policy) and left no error. The test listens once the window is displayed: what happens before is not seen.
 - **A scenario that fails** leaves `test-results/<its name>/`: the page, the whole screen, what the application wrote. The CI keeps it with the run. There is no second try.
 
@@ -203,3 +203,21 @@ To add a scenario, write what the user does and wait for what the user sees (`se
 - The question of a native window is asked again when it is accepted in less than a second: `answer` takes this time.
 - On Linux, the web view does not see the end of a key that opened a native window, and gives the next press of the same key as a repeat, which `ds-trigger` ignores. After a native window, click.
 - On Linux, `type` presses the keys of a French keyboard, which has no capital letter with an accent and no typographic apostrophe: xdotool changes the keyboard for a letter that is missing, and may lose it.
+
+## Releases
+
+`.github/workflows/release.yml` makes them. When `main` has a version without a release, it builds the installers, installs and starts each one, and makes a **draft** with them, their checksums and the notes of `CHANGELOG.md`. The owner tries an installer, then publishes the draft: this makes the tag. A draft thrown away is made again with "Run workflow".
+
+1. Change the version in its five files (a test compares them), and write its notes in `CHANGELOG.md`, under `## <version> (<a few words>)`.
+2. Do what [security.md](security.md#before-a-release) asks.
+3. Merge the pull request, try the draft, publish it.
+
+| System  | Installer                                                  | Good to know                                                                                             |
+| ------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Windows | NSIS, for one user, without the rights of an administrator | Downloads WebView2 when the computer does not have it                                                    |
+| macOS   | `.dmg`, for both processors                                | Signed without an identity (`-`): macOS starts nothing unsigned on its own processors                    |
+| Linux   | `.deb`                                                     | Built on Ubuntu 24.04, whose libc it asks for. The sound comes from the GStreamer packages it depends on |
+
+- **Nothing is signed by a known publisher**, which needs a paid certificate: Windows and macOS ask the user to confirm the first start.
+- **No AppImage**: it would have to contain GStreamer and its codecs, or the music would depend on those of the system by chance.
+- **`npm run desktop:release`** adds `LICENSES.txt`, which `scripts/licences.mjs` writes from the packages of npm and Cargo. `desktop:build` does not need it.

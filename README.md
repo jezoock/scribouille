@@ -41,6 +41,10 @@ Par exemple, avec [LLM](https://llm.datasette.io) (`llm`), les trois arguments s
 
 L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https://stenciljs.com/), [dot-stash](https://github.com/jezoock/dot-stash), [k-meleon](https://github.com/jezoock/k-meleon) et [mPlay3r](https://github.com/jezoock/mPlay3r). Leur assemblage est décrit dans [docs/architecture.md](docs/architecture.md) (en anglais).
 
+## Installer
+
+Les installeurs pour Windows, macOS et Linux (Debian, Ubuntu) sont dans la [dernière version](https://github.com/jezoock/scribouille/releases/latest), avec la marche à suivre pour chacun. Le reste de cette page sert à construire l'application soi-même.
+
 ## Prérequis
 
 - Node.js 22 ou plus récent, avec npm
@@ -60,7 +64,7 @@ L'application est faite avec [Tauri 2](https://v2.tauri.app/), [Stencil](https:/
 ```sh
 npm ci                  # installer les dépendances
 npm run desktop:dev     # l'application de bureau, rechargée à chaque modification
-npm run desktop:build   # l'application et ses installeurs, dans src-tauri/target/release/
+npm run desktop:build   # l'application et son installeur, dans src-tauri/target/release/
 npm start               # l'interface seule, dans un navigateur : http://localhost:3333
 ```
 
@@ -83,4 +87,4 @@ cargo test --features tauri/custom-protocol
 
 ## Licence
 
-Le code de Scribouille est sous licence [MIT](LICENSE). mPlay3r, que l'application inclut, est sous licence [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) : l'application dans son ensemble est donc réservée à un usage non commercial.
+Le code de Scribouille est sous licence [MIT](LICENSE). mPlay3r, que l'application inclut, est sous licence [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) : l'application dans son ensemble est donc réservée à un usage non commercial. Les installeurs contiennent les licences de tout ce qu'ils installent (`LICENSES.txt`).

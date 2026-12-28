@@ -22,6 +22,10 @@ declare global {
   interface Window {
     /** What the page refused or did not catch, since the test listens. */
     problems: string[];
+    /** What the user and the page did with the keyboard, the last ones: this says why a text did not get it. */
+    steps: string[];
+    /** When the keyboard went to another element. */
+    movedAt: number;
   }
 }
 
@@ -147,6 +151,21 @@ export class Application {
       );
       window.addEventListener('error', event => window.problems.push(`Not caught: ${event.message}`));
       window.addEventListener('unhandledrejection', event => window.problems.push(`Not caught: ${event.reason?.stack ?? event.reason}`));
+      window.steps = [];
+      window.movedAt = 0;
+      window.addEventListener('focusin', () => (window.movedAt = performance.now()), true);
+      const name = (element: unknown) => (element instanceof Element ? `${element.localName}.${element.className} ${element.getAttribute('data-key') ?? ''}` : String(element));
+      const note = (step: string) => (window.steps = [...window.steps.slice(-39), `${Math.round(performance.now())} ${step}, keyboard on ${name(document.activeElement)}`]);
+      for (const type of ['pointerdown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
+        window.addEventListener(type, ({ target }) => note(`${type} ${name(target)}`), true);
+      const { focus } = HTMLElement.prototype;
+      HTMLElement.prototype.focus = function (options) {
+        const isHidden = (element: Element | null) => !!element && getComputedStyle(element).visibility === 'hidden';
+        let hiding: Element | null = isHidden(this) ? this : null;
+        while (isHidden(hiding?.parentElement ?? null)) hiding = hiding!.parentElement;
+        note(`focus() ${name(this)}${hiding ? `, hidden by ${name(hiding)}` : ''}`);
+        focus.call(this, options);
+      };
     });
   }
 
@@ -226,7 +245,7 @@ export class Application {
     await this.canWrite(name);
   }
 
-  /** The text of this document is in front, with the keyboard. */
+  /** The text of this document is in front, with the keyboard. The editor puts its selection back 20 ms after it gets the keyboard. */
   canWrite(name: string) {
     return this.until(
       `the keyboard in the text of “${name}”`,
@@ -236,6 +255,7 @@ export class Application {
         return (
           !!content &&
           content === document.activeElement &&
+          performance.now() - window.movedAt > 50 &&
           !!anchorNode &&
           content.contains(anchorNode) &&
           !!document.querySelector('.sc-tab [aria-selected="true"]')?.textContent?.includes(part)
@@ -287,8 +307,15 @@ export class Application {
       image => writeFile(join(folder, 'page.png'), image),
       () => undefined,
     );
-    const problems = await this.run(() => window.problems).catch(() => []);
-    if (problems?.length) await writeFile(join(folder, 'problems.txt'), problems.join('\n'));
+    const state = await this.run(() => ({
+      problems: window.problems,
+      steps: window.steps,
+      hasFocus: document.hasFocus(),
+      keyboard: document.activeElement?.outerHTML.slice(0, 200),
+      selection: getSelection()?.anchorNode?.parentElement?.outerHTML.slice(0, 200),
+      text: document.body.innerText.slice(0, 2000),
+    })).catch(String);
+    await writeFile(join(folder, 'page.json'), JSON.stringify(state, null, 2));
   }
 
   /** At the end of a scenario, when the user did not close the window. */
@@ -338,8 +365,11 @@ export const scenario = (name: string, run: (computer: Computer) => Promise<void
       await computer.check();
     } catch (error) {
       const folder = await computer.report(name);
-      if (error instanceof Error) error.message += `\nScreenshot and log: ${folder}`;
-      throw error;
+      // An error of its own: the message of some, such as the end of a delay, cannot change.
+      // The log of the CI is easier to reach than its files.
+      const [page, log] = await Promise.all(['page.json', 'application.log'].map(file => readFile(join(folder, file), 'utf8').catch(() => '')));
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`${message}\nIn ${folder}:\n${page}\n${log.slice(-2000)}`, { cause: error });
     } finally {
       await computer.end();
     }

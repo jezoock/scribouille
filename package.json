@@ -1,6 +1,6 @@
 {
   "name": "scribouille",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "A distraction-free writing app (code name), built with Tauri, Stencil, dot-stash and k-meleon.",
   "repository": {
@@ -21,6 +21,7 @@
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
+    "desktop:release": "node scripts/licences.mjs && tauri build --config src-tauri/release.conf.json",
     "test": "vitest run --project unit --project node",
     "test:watch": "vitest --project unit --project node",
     "test:browser": "vitest run --project browser",
