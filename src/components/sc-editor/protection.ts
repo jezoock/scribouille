@@ -1,7 +1,6 @@
 // What keeps a document whole. `<km-editor>` gives back the text it was given until the first edit, and then writes the whole
 // document again in its own way: see docs/editor.md.
 import type { DocumentType } from '../../backend/generated';
-import { textTypes } from '../../plugins';
 import { firstRealChange } from './rewriting';
 
 /** A document in three parts: the editor only gets the body, and the two others go back to the file as they were. */
@@ -64,15 +63,7 @@ export const loadRewrite = (): Promise<Rewrite> =>
       import('k-meleon/dist/collection/types/markdown/index.js'),
       import('k-meleon/dist/collection/types/screenplay/index.js'),
     ]);
-    // TRIAL (T26): the build has no screenplay, a plugin gives it.
-    const types = {
-      markdown,
-      screenplay:
-        screenplay ??
-        (await textTypes()
-          ?.load('screenplay')
-          .catch(() => undefined)),
-    };
+    const types = { markdown, screenplay };
     // Plain text is written as it is read, line by line.
     return (type, text) => (type === 'plain' ? text : writeValue(types[type], readValue(types[type], text)));
   })());

@@ -1,6 +1,6 @@
 # Architecture
 
-What Scribouille is made of, and the choices that are not visible in the code. The plan and the decisions about the product are in the [roadmap](roadmap.md) (in French).
+What Scribouille is made of, and the choices that are not visible in the code. The plan and the decisions about the product are in the [roadmap](roadmap.md) (in French). How plugins will extend it is in [plugins.md](plugins.md).
 
 ## Layers
 

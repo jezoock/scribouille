@@ -10,7 +10,6 @@ pub mod llm;
 pub mod machine;
 pub mod page;
 pub mod path;
-pub mod plugins;
 pub mod process;
 pub mod project_file;
 pub mod projects;
@@ -30,19 +29,15 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 /// Runs the application until its window closes.
 pub fn run() {
     // Before any thread starts: on Linux, it changes the environment. On the builder: its protocol comes before the window.
-    let plugins = plugins::Plugins::default();
     let builder = tauri::Builder::default()
-        .plugin(plugins::Gated {
-            plugin: tauri_plugin_mplay3r::init(),
-            plugins: plugins.clone(),
-        })
+        .plugin(tauri_plugin_mplay3r::init())
         .plugin(page::guard());
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(closing::menu::build)
         .on_menu_event(closing::menu::on_event);
     builder
-        .invoke_handler(plugins::gate(&plugins, ipc::handler()))
+        .invoke_handler(ipc::handler())
         .on_window_event(closing::on_window_event)
         .setup(|app| {
             projects::setup(app.handle())?;
@@ -51,7 +46,7 @@ pub fn run() {
             closing::setup(app.handle())?;
             Ok(())
         })
-        .run(plugins::serve_with(context(), &plugins))
+        .run(context())
         .expect("error while running Scribouille");
 }
 

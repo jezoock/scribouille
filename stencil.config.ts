@@ -30,15 +30,7 @@ const sass = (): Plugin => ({
   },
 });
 
-/** TRIAL (T26): the types of text that the application does not have, which only plugins give. */
-const withoutTextTypes = {
-  name: 'without-text-types',
-  resolveId: (source: string) => (/types\/(screenplay|html|rtf)(\/index\.js)?$/.test(source) ? '\0no-text-type' : null),
-  load: (id: string) => (id === '\0no-text-type' ? 'export const screenplay = undefined;' : null),
-};
-
 export const config: Config = {
-  rollupPlugins: { before: [withoutTextTypes] },
   namespace: 'scribouille',
   srcDir: './src',
   // tsconfig.json without the tests: the build compiles every TypeScript file of the program it gets.

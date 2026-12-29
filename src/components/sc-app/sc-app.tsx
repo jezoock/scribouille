@@ -1,10 +1,9 @@
-import { Component, Element, Host, Listen, Method, Prop, State, h } from '@stencil/core';
+import { Component, Element, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
 import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/generated';
 import { loadBackend } from '../../backend/load';
 import { fr as texts } from '../../i18n/fr';
-import { readPlugins, type Plugin } from '../../plugins';
 import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
@@ -46,9 +45,6 @@ export class ScApp {
   /** What had the keyboard when the settings opened. */
   private settingsFrom?: Element | null;
   private closing = false;
-  private plugins: Plugin[] = [];
-  private viewElement?: HTMLElement;
-  private unmountView?: () => void;
   private stopListening?: () => void;
   private readonly mac = isMac();
 
@@ -79,20 +75,10 @@ export class ScApp {
   @State() waiting = 0;
   /** The window was displayed once: the player can start. */
   @State() displayed = false;
-  /** The view of a plugin that is in the place of the workspace. */
-  @State() view?: string;
 
   async componentWillLoad() {
     this.panels = loadPanels();
     this.backend ??= await loadBackend();
-    this.plugins = await readPlugins({
-      backend: this.backend,
-      project: () => this.project!.id,
-      open: path => {
-        this.closeView();
-        this.openDocument({ path });
-      },
-    });
     this.stopListening = await this.backend.window.onCloseRequest(() => this.closeWindow());
     let last: ProjectId | null = null;
     try {
@@ -129,25 +115,6 @@ export class ScApp {
 
   private isOpen(side: Side) {
     return !this.focusMode && (this.narrow ? this.overlay === side : this.panels[side].open);
-  }
-
-  private async openView(plugin: Plugin, view: string) {
-    if (!(await this.save())) return;
-    this.view = view;
-    this.unmountView = await plugin.mount(view, this.viewElement!);
-  }
-
-  private closeView() {
-    this.unmountView?.();
-    this.unmountView = undefined;
-    this.view = undefined;
-  }
-
-  /** TRIAL (T26): what the settings will do. */
-  @Method()
-  async stopPlugins() {
-    this.closeView();
-    this.plugins.forEach(plugin => plugin.stop());
   }
 
   private async reopen(id: ProjectId) {
@@ -448,14 +415,6 @@ export class ScApp {
                 onMouseDown={keepFocus}
                 onClick={() => this.openSettings()}
               />
-              {project &&
-                this.plugins.flatMap(plugin =>
-                  (plugin.manifest.views ?? []).map(({ id, name }) => (
-                    <button type="button" data-view={id} onClick={() => (this.view ? this.closeView() : this.openView(plugin, id))}>
-                      {name}
-                    </button>
-                  )),
-                )}
               {project && this.renderFocusButton()}
               {project && this.renderPanelButton('right')}
             </div>
@@ -490,7 +449,7 @@ export class ScApp {
         )}
         {/* Always there, with the same children in the same places: an element that is moved loses the focus, and what plays in the
             right panel would stop. */}
-        <div key="workspace" class="sc-app__workspace" hidden={!project || !!this.view}>
+        <div key="workspace" class="sc-app__workspace" hidden={!project}>
           <aside
             key="left"
             id={panelTexts.left.id}
@@ -562,8 +521,6 @@ export class ScApp {
           </aside>
           {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
         </div>
-        {/* Filled by the plugin: Stencil never renders anything in it. */}
-        <div key="view" class="sc-app__view" hidden={!project || !this.view} ref={element => (this.viewElement = element)} />
         {this.settingsOpen && (
           <sc-settings
             key="settings"
