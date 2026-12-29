@@ -134,7 +134,7 @@ describe('a plugin on the disk', () => {
     const app = await computer.start();
     await app.sees('.sc-welcome__name');
     const base = '/plugins/essai/1.0.0';
-    expect(await get(app, `${base}/main.js`)).toMatch(/^200 text\/javascript \/\/ the plugin/);
+    expect(await get(app, `${base}/main.js`)).toMatch(/^200 text\/javascript \/\* global/);
     expect(await get(app, `${base}/style.css`)).toMatch(/^200 text\/css/);
     const others = [
       `${base}/changed.js`,
