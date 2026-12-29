@@ -2,7 +2,7 @@
 
 Une application de bureau pour écrire, et ne faire que cela. Scribouille est un nom de code, jusqu'à la v1.
 
-Écrire dans des fichiers ordinaires, écouter de la musique, se faire relire par un LLM : trois fonctions, pas plus.
+On y écrit dans des fichiers ordinaires, on y écoute sa musique, et on peut s'y faire relire par un LLM.
 
 - [Le site](https://jezoock.github.io/scribouille/) présente l'application et mène au téléchargement.
 - [Le guide](https://jezoock.github.io/scribouille/guide/index.html) explique tout ce qu'elle sait faire : les textes, la synchronisation avec GitHub, la musique, la relecture (et où va le texte), les réglages, les raccourcis.

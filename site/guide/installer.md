@@ -27,7 +27,7 @@ L'application est ensuite dans le menu de votre bureau. Pour la retirer : `sudo 
 
 ## macOS
 
-Il n'y a pas encore d'installeur. L'application fonctionne sur macOS 13.3 ou plus récent, mais il faut la [construire à partir du code](https://github.com/jezoock/scribouille#readme), ce qui demande quelques outils de développeur.
+Il n'y a pas encore d'installeur. Sur macOS 13.3 ou plus récent, on peut [construire l'application à partir du code](https://github.com/jezoock/scribouille#readme), ce qui demande quelques outils de développeur. Elle y a été moins essayée que sur Windows et Linux.
 
 ## Vérifier le fichier
 
