@@ -96,6 +96,19 @@ export const fr = {
   noRecentProject: 'Aucun projet récent.',
   closeProject: 'Fermer le projet',
 
+  projects: {
+    title: 'Changer de projet',
+    switcher: (name: string) => `${name}\u00a0: changer de projet`,
+    search: 'Chercher un projet',
+    list: 'Projets et actions',
+    others: 'Autres actions',
+    none: 'Aucun projet de ce nom.',
+    create: 'Nouveau projet…',
+    createTitle: 'Nouveau projet',
+    back: 'Retour',
+    opened: (name: string) => `Projet «\u00a0${name}\u00a0» ouvert.`,
+  },
+
   documents: 'Documents',
   documentsWidth: 'Largeur du panneau des documents',
   panelWidth: (pixels: number) => `${pixels}\u00a0pixels`,
@@ -259,7 +272,13 @@ export const fr = {
     /** By what they do: the names of the commands are those of shortcut-list.ts. */
     shortcuts: {
       titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', screenplay: 'Mise en forme d’un scénario', music: 'Musique', ai: 'IA' },
-      window: { settings: 'Ouvrir les réglages', focusMode: 'Mode concentration', documents: 'Afficher ou masquer les documents', music: 'Afficher ou masquer la musique' },
+      window: {
+        projects: 'Changer de projet',
+        settings: 'Ouvrir les réglages',
+        focusMode: 'Mode concentration',
+        documents: 'Afficher ou masquer les documents',
+        music: 'Afficher ou masquer la musique',
+      },
       tabs: { save: 'Enregistrer tout de suite', close: 'Fermer le document', next: 'Document suivant', previous: 'Document précédent' },
       text: { 'undo': 'Annuler', 'redo': 'Rétablir', 'select-all': 'Tout sélectionner' },
       textNote: 'Dans une liste ou un scénario, Tab sert à écrire. Pour quitter le texte au clavier\u00a0: Échap, puis Tab. Alt+F10 mène à la barre de mise en forme.',

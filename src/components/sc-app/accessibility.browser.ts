@@ -90,8 +90,28 @@ const run = async (script: Parameters<Simulation['controls']['scriptNextRun']>[0
 const states: Record<string, () => Promise<unknown>> = {
   'the welcome screen': async () => {
     await mount();
-    await click(`button[aria-label="${texts.closeProject}"]`);
+    await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}');
+    await click('#sc-projects-close');
     await appears('.sc-welcome__project');
+  },
+  'the chooser of the projects': async () => {
+    await mount();
+    backend.controls.chooseFolder('Roman', {});
+    const [{ id }] = await backend.projects.recent();
+    await backend.projects.open();
+    await backend.projects.reopen(id);
+    await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}');
+    await appears('.sc-projects__location');
+  },
+  'no project of the name typed': async () => {
+    await states['the chooser of the projects']();
+    await userEvent.keyboard('zzz');
+    await expect.poll(() => query('.sc-projects__none')?.textContent).toBe(texts.projects.none);
+  },
+  'the name of a new project, in the chooser': async () => {
+    await states['the chooser of the projects']();
+    await click('#sc-projects-create');
+    await appears('.sc-projects__create input');
   },
   'a clone': async () => {
     await states['the welcome screen']();

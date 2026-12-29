@@ -70,6 +70,7 @@ const listed = <Name extends string>(names: Record<Name, string>, keys: Record<N
   (Object.keys(names) as Name[]).map(name => ({ label: names[name], keys: keys[name] }));
 
 const windowChords = {
+  projects: [windowKeys.projects],
   settings: [windowKeys.settings],
   focusMode: [windowKeys.focusMode],
   documents: [windowKeys.documents],

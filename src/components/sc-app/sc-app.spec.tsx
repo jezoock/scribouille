@@ -7,6 +7,7 @@ import '../sc-documents/sc-documents';
 import '../sc-editor/sc-editor';
 import '../sc-github/sc-github';
 import '../sc-music/sc-music';
+import '../sc-projects/sc-projects';
 import '../sc-settings/sc-settings';
 import '../sc-settings-appearance/sc-settings-appearance';
 import '../sc-splitter/sc-splitter';
@@ -45,12 +46,17 @@ const mount = async (backend: Simulation = createSimulation()) => {
     await settle();
   };
   const shortcut = (key: string) => press(key, { ctrlKey: true, shiftKey: true });
-  return { root, backend, find, panel, button, notice, click, press, shortcut, settle };
+  /** Takes an option of the chooser of the projects, by its id. */
+  const choose = async (option: string) => {
+    await shortcut('O');
+    await click(find(`#sc-projects-${option}`)!);
+  };
+  return { root, backend, find, panel, button, notice, click, press, shortcut, choose, settle };
 };
 
 const closed = async () => {
   const app = await mount();
-  await app.click(app.button(texts.closeProject));
+  await app.choose('close');
   return app;
 };
 
@@ -100,7 +106,7 @@ describe('sc-app', () => {
   it('hides the message once the user dismissed it, and shows the next one', async () => {
     const backend = createSimulation();
     backend.controls.failNext({ code: 'diskFailed', detail: 'boom' });
-    const { find, notice, button, click, settle } = await mount(backend);
+    const { find, notice, click, settle } = await mount(backend);
     expect(notice()).toContain(texts.settingsUnread);
     find('ds-alert')!.dispatchEvent(new CustomEvent('alertDismissed'));
     await settle();
@@ -108,22 +114,22 @@ describe('sc-app', () => {
     vi.spyOn(backend.projects, 'open').mockRejectedValue(new BackendError({ code: 'accessDenied', path: 'x' }));
     await click(find('sc-welcome ds-trigger')!);
     expect(notice()).toBe(errorText(new BackendError({ code: 'accessDenied', path: 'x' })));
-    expect(button(texts.closeProject)).toBeNull();
+    expect(find('.sc-app__switcher')).toBeNull();
   });
 
   it('closes the project once the text is saved, and shows the welcome screen', async () => {
-    const { backend, find, button, click } = await mount();
+    const { backend, find, choose } = await mount();
     const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(true);
-    await click(button(texts.closeProject));
+    await choose('close');
     expect(save).toHaveBeenCalledOnce();
     expect(find('sc-welcome')).not.toBeNull();
     expect((await backend.settings.read()).lastProject).toBeNull();
   });
 
   it('keeps the project when the text cannot be saved', async () => {
-    const { backend, find, button, click } = await mount();
+    const { backend, find, choose } = await mount();
     vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
-    await click(button(texts.closeProject));
+    await choose('close');
     expect(find('sc-welcome')).toBeNull();
     expect((await backend.settings.read()).lastProject).not.toBeNull();
   });
@@ -154,9 +160,9 @@ describe('sc-app', () => {
   });
 
   it('gives new documents and a new text to each project, and keeps the music', async () => {
-    const { find, click, button } = await mount();
+    const { find, click, choose } = await mount();
     const [documents, editor, music] = [find('sc-documents'), find('sc-editor'), find('sc-music')];
-    await click(button(texts.closeProject));
+    await choose('close');
     expect(find('sc-music')).toBe(music);
     await click(find('.sc-welcome__project')!);
     expect(find('sc-documents')).not.toBe(documents);
@@ -283,9 +289,9 @@ describe('sc-app', () => {
   });
 
   it('has the line of the player in the bar, with or without a project', async () => {
-    const { find, button, click } = await mount();
+    const { find, choose } = await mount();
     expect(find('header mp-mini')).not.toBeNull();
-    await click(button(texts.closeProject));
+    await choose('close');
     expect(find('header mp-mini')!.getAttribute('target')).toBe(`#${find('mplay3r-app')!.id}`);
   });
 
@@ -355,10 +361,10 @@ describe('sc-app', () => {
   });
 
   it('keeps the synchronisation under the documents, a new one for each project', async () => {
-    const { panel, button, click, find } = await mount();
+    const { panel, click, find, choose } = await mount();
     const github = find('sc-github')!;
-    expect(Array.from(panel('left').children).map(child => child.tagName.toLowerCase())).toEqual(['sc-documents', 'sc-github']);
-    await click(button(texts.closeProject));
+    expect(Array.from(panel('left').children).map(child => child.tagName.toLowerCase())).toEqual(['button', 'sc-documents', 'sc-github']);
+    await choose('close');
     expect(find('sc-github')).toBeNull();
     await click(find('.sc-welcome__project')!);
     expect(find('sc-github')).not.toBe(github);
@@ -403,5 +409,104 @@ describe('sc-app', () => {
     expect(button(texts.leaveFocusMode).dataset.waiting).toBe('true');
     await waiting(0);
     expect(button(texts.leaveFocusMode).hasAttribute('data-waiting')).toBe(false);
+  });
+
+  describe('the chooser of the projects', () => {
+    /** The sample project, open, and another one in the recent projects. */
+    const twoProjects = async () => {
+      const backend = createSimulation();
+      const [sample] = await backend.projects.recent();
+      backend.controls.chooseFolder('Roman', { 'Notes.md': '# Notes\n' });
+      const roman = (await backend.projects.open())!;
+      await backend.projects.reopen(sample.id);
+      storage.set(`sc-tabs:${sample.id}`, JSON.stringify({ paths: ['Notes/Personnages.md'], front: 'Notes/Personnages.md' }));
+      const app = await mount(backend);
+      const tabs = () => Array.from(app.root.querySelectorAll('[role="tab"]')).map(tab => tab.getAttribute('title'));
+      const name = () => app.find('h1')!.textContent;
+      return { ...app, sample, roman, tabs, name };
+    };
+
+    it('opens from the name above the tree, and from anywhere with its shortcut, also in the focus mode', async () => {
+      const { find, click, shortcut, choose } = await twoProjects();
+      await click(find('.sc-app__switcher')!);
+      expect(find('sc-projects')).not.toBeNull();
+      find('sc-projects')!.dispatchEvent(new CustomEvent('scProjectsClose'));
+      await choose('close');
+      expect(find('sc-welcome')).not.toBeNull();
+      // Nothing to choose from there.
+      await shortcut('O');
+      expect(find('sc-projects')).toBeNull();
+      await click(find('.sc-welcome__project')!);
+      await shortcut('F');
+      await shortcut('O');
+      expect(find('sc-projects')).not.toBeNull();
+    });
+
+    it('goes to another project without closing, and each one finds its tabs again', async () => {
+      const { backend, find, choose, tabs, name, roman, sample } = await twoProjects();
+      const close = vi.spyOn(backend.projects, 'close');
+      const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save');
+      const music = find('sc-music');
+      await choose(roman.id);
+      expect(save).toHaveBeenCalled();
+      expect([name(), tabs()]).toEqual(['Roman', []]);
+      expect(find('sc-projects')).toBeNull();
+      expect(find('sc-music')).toBe(music);
+      expect((await backend.settings.read()).lastProject).toBe(roman.id);
+      await choose(sample.id);
+      expect([name(), tabs()]).toEqual(['Le dernier train', ['Notes/Personnages.md']]);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('keeps the project when the text cannot be saved', async () => {
+      const { backend, find, choose, name, tabs, roman } = await twoProjects();
+      const editor = find<HTMLScEditorElement>('sc-editor')!;
+      vi.spyOn(editor, 'save').mockResolvedValue(false);
+      const reopen = vi.spyOn(backend.projects, 'reopen');
+      await choose(roman.id);
+      expect(reopen).not.toHaveBeenCalled();
+      expect([name(), tabs()]).toEqual(['Le dernier train', ['Notes/Personnages.md']]);
+      expect(find('sc-editor')).toBe(editor);
+      expect(find('sc-projects')).toBeNull();
+    });
+
+    it('keeps the project and its tabs when the folder of the other one is gone, and says why', async () => {
+      const { backend, find, choose, notice, tabs, roman } = await twoProjects();
+      const [editor, documents] = [find('sc-editor'), find('sc-documents')];
+      vi.spyOn(backend.projects, 'reopen').mockRejectedValueOnce(new BackendError({ code: 'projectMissing' }));
+      await choose(roman.id);
+      expect(notice()).toBe(`${texts.reopenFailed('Roman')} ${errorText(new BackendError({ code: 'projectMissing' }))}`);
+      expect([find('sc-editor'), find('sc-documents')]).toEqual([editor, documents]);
+      expect(tabs()).toEqual(['Notes/Personnages.md']);
+      expect(find('sc-projects')).toBeNull();
+    });
+
+    it('stays when the user gives up in the dialog of the system, and only closes for the folder that is open', async () => {
+      const { backend, find, choose, click, name } = await twoProjects();
+      const editor = find('sc-editor');
+      backend.controls.cancelNextDialog();
+      await choose('open');
+      expect(find('sc-projects')).not.toBeNull();
+      vi.spyOn(backend.projects, 'open').mockImplementation(async () => (await backend.projects.recent())[0]);
+      await click(find('#sc-projects-open')!);
+      expect(find('sc-projects')).toBeNull();
+      expect(find('sc-editor')).toBe(editor);
+      expect(name()).toBe('Le dernier train');
+    });
+
+    it('does not listen to the zones of the project that was left', async () => {
+      const { root, find, choose, settle, button, click, roman } = await twoProjects();
+      const [documents, github] = [find('sc-documents')!, find('sc-github')!];
+      const editor = find('sc-editor')!;
+      await choose(roman.id);
+      await click(button(texts.documents));
+      github.dispatchEvent(new CustomEvent('scChoicesWaiting', { detail: 2 }));
+      documents.dispatchEvent(new CustomEvent('scError', { detail: { reason: new BackendError({ code: 'diskFailed', detail: 'x' }) } }));
+      editor.dispatchEvent(new CustomEvent('scCurrentDocument', { detail: 'Notes.md' }));
+      await settle();
+      expect(button(texts.documents).hasAttribute('data-waiting')).toBe(false);
+      expect(root.querySelector<HTMLElement>('ds-alert')!.hidden).toBe(true);
+      expect(find<HTMLScDocumentsElement>('sc-documents')!.current).toBeUndefined();
+    });
   });
 });
