@@ -42,7 +42,7 @@ impl DocumentType {
 }
 
 /// A folder or a file of the project. The hidden ones, whose name starts with a dot, the links and the names that are not an
-/// `EntryPath` are left out.
+/// `EntryPath` are left out. A document and the folder of the same name beside it are one entry: a `file` with `children`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -56,7 +56,27 @@ pub enum Entry {
         /// Null: the application shows the file but cannot edit it.
         #[serde(rename = "type")]
         document_type: Option<DocumentType>,
+        /// Where its children go: the folder of its name, that exists or not. Null: it cannot have any.
+        folder: Option<EntryPath>,
+        /// What `folder` holds. Null: the folder does not exist.
+        children: Option<Vec<Entry>>,
     },
+}
+
+/// A place in the order of a folder: just before or after another of its entries.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Beside {
+    pub path: EntryPath,
+    pub side: Side,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Side {
+    Before,
+    After,
 }
 
 /// Names what a document holds, to know whether it changed. Two revisions of a document are equal when its bytes are the same,
@@ -177,6 +197,8 @@ fn children(folder: &Path, parent: Option<&EntryPath>, depth: usize) -> io::Resu
             entries.push(Entry::File {
                 document_type: DocumentType::of(&path),
                 path,
+                folder: None,
+                children: None,
             });
         } else if file_type.is_dir() && depth < DEEPEST_FOLDER {
             // A folder that cannot be read does not hide the others.
@@ -209,7 +231,13 @@ fn free_place(folder: &Folder, path: &EntryPath) -> Result<Place> {
     }
 }
 
-pub fn rename<R: Runtime>(app: &AppHandle<R>, project: ProjectId, from: EntryPath, to: EntryPath) -> Result<()> {
+pub fn rename<R: Runtime>(
+    app: &AppHandle<R>,
+    project: ProjectId,
+    from: EntryPath,
+    to: EntryPath,
+    _beside: Option<Beside>,
+) -> Result<()> {
     let folder = &opened(app, &project)?.folder;
     folder.check(move_entry(folder, &from, &to))
 }

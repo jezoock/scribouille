@@ -9,6 +9,7 @@ What the page can ask to Rust, and what both sides can rely on. The signatures a
 | The list of commands, the source of truth       | `src-tauri/src/commands.rs`                                                           |
 | Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm/`, `git/`, `settings.rs`, `closing.rs` |
 | Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                              |
+| Pairs, and the order of the entries             | `pairs.rs`, `order.rs`                                                                |
 | The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                                |
 | Between the two: arguments, threads, handler    | `ipc.rs`                                                                              |
 | The interface                                   | `src/backend/backend.ts` (`Backend`)                                                  |
@@ -35,7 +36,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 
 - **PRJ-1** A project is a folder that the user chose in a native dialog, or a recent one. The page only knows its id, its name, and its location to show.
 - **PRJ-2** One project is open at a time: opening another one closes it. A command about another project is refused (`projectNotOpen`), so a late save never lands in the wrong folder.
-- **PRJ-3** Opening a project writes nothing in it. `.scribouille/` is created with the first tag.
+- **PRJ-3** Opening a project writes nothing in it. `.scribouille/` is created with the first tag, or the first move that gives an order.
 - **PRJ-4** The recent projects are listed the last one first, once each. The id of a folder never changes.
 - **PRJ-5** `lastProject` is the project that was open last, and null once the user has closed it.
 - **PRJ-6** `project_create` takes a name, a path of one segment, and never uses a folder that exists.
@@ -44,16 +45,33 @@ The tests have the same names. A test on the Rust side starts with the name of i
 ### Documents
 
 - **DOC-1** Every path is an `EntryPath`: see [Paths](security.md#paths). Another one is refused (`invalidPath`) before anything is done.
-- **DOC-2** The tree has the folders and the files, without the hidden ones (a name that starts with a dot). The type of a file comes from its extension, in the only list there is: `DocumentType::EXTENSIONS`. A file without a type is shown and cannot be opened.
+- **DOC-2** The tree has the folders and the files, without the hidden ones (a name that starts with a dot). A document and its folder are one entry (PAR-1). The type of a file comes from its extension, in the only list there is: `DocumentType::EXTENSIONS`. A file without a type is shown and cannot be opened.
 - **DOC-3** The page gets a text without byte order mark, with `\n` at the end of its lines. Writing the same text leaves the file as it is, to the byte.
 - **DOC-4** A write gives the file its own byte order mark and ends of lines back. A file that ended with a newline still does; a file that did not still does not, whatever the text ends with. The format is the one of the revision `base`, so it survives a save of an empty document. A file that mixes both ends of lines gets the one it has most, when its text changes.
 - **DOC-5** A write starts from a revision. When the file is no longer the one of this revision, the write is a `conflict`, or `notFound` when the file is gone, and nothing is written. There is no forced write: read again, then write.
 - **DOC-6** A revision stands for the bytes of the file, not for its date or its path: the same bytes are the same revision, also after a move. Its content is private to the backend.
 - **DOC-7** A document that is not UTF-8 is refused (`notUtf8`), and what has no type is `notEditable`. Neither is ever written.
-- **DOC-8** A creation never replaces anything, and its folder must exist. A new document has `\n`, no byte order mark, and a final newline unless it is empty.
+- **DOC-8** A creation never replaces anything, and its folder must exist, or be the one of a document (PAR-4). A new document has `\n`, no byte order mark, and a final newline unless it is empty.
 - **DOC-9** A move never replaces anything, except to change the case of the same name. It takes a folder with all it holds, and not into itself (`invalidPath`).
 - **DOC-10** `entry_trash` uses the trash of the system. Without one, it fails (`trashUnavailable`) and deletes nothing.
 - **DOC-11** A file of more than 100 MiB is not read (`tooLarge`), nor written: a document, or `project.json`. The application could not show it, and one from elsewhere could take all the memory.
+
+### Pairs
+
+A document can have children, as a card of Gingko Writer does, with ordinary files only.
+
+- **PAR-1** A document and a folder of the same name in the same folder (`Chapitre 1.md` and `Chapitre 1/`) are one entry, a pair, whose path is the one of the document. `folder` is where the children of a document go, whether it exists or not; `children` is null when it does not. The names are the same to the byte: neither another case nor another writing of the accents makes a pair. When several documents have the name, the first extension of `DocumentType::EXTENSIONS` makes the pair, and the others are entries without children, with a null `folder`. A link is not a folder.
+- **PAR-2** `entry_move` and `entry_trash` take both parts, with the tags and the order. The path of the folder names the pair too. When one part of a move fails, the other is put back and nothing has changed. If it cannot be put back, or when the document cannot follow its folder in the trash, the error says where each part is (`moveIncomplete`, `trashIncomplete`), and `project-changed` tells what did change. Nothing is ever deleted.
+- **PAR-3** A move never makes a pair nor breaks one. It is refused as for a name that exists (`alreadyExists`) when an entry would become the document or the folder of another one, and `notEditable` when a document that has a folder would no longer be a document. Another extension keeps the pair. A creation makes a pair on purpose: this is how a folder gets a text. It never takes the folder of another document (`alreadyExists`).
+- **PAR-4** What is created in the folder of a document, or moved there, makes this folder when it does not exist. A folder that becomes empty stays.
+- **PAR-5** Another application, or a synchronisation, can make and break pairs: the tree says what the disk has. The two parts may then both have tags: the pair has those of both, and the next `tag_assign` puts them on the document. In the same way, a pair whose document has no rank has the one of its folder.
+
+### Order
+
+- **ORD-1** `tree_read` gives the entries of each folder in their order: those that have a rank, then the others as when nobody has moved anything, that is the folders, then the files and the pairs, by name as a French reader sorts them (2 before 10). Two equal ranks are in the order of the names, always the same. Without a `project.json` that can be read, the order is the one of the names.
+- **ORD-2** `entry_move` with `beside` puts the entry before or after another one of the folder it goes to. With `from` equal to `to`, only the order changes. No file is ever renamed for the order. When the other one is not there, it is `notFound` and nothing is moved.
+- **ORD-3** A move changes the rank of the entry, and gives one to those before it that have none. It changes the others only when two ranks are equal or when there is no more room between them. In a folder without any rank, a place that is already the one of the name writes nothing. Without `beside`, an entry keeps its rank in its folder, and loses it in another one: it is then with those that have none.
+- **ORD-4** What is not a rank (see [Files](#files)) is the same as none: it is ignored, and kept until the entry gets a rank.
 
 ### Tags
 
@@ -63,7 +81,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 - **TAG-4** What another application moves or removes leaves its tags at the old path: they come back with the entry, for example after a change of branch.
 - **TAG-5** `project.json` keeps the fields that the application does not know.
 - **TAG-6** A `project.json` that is not valid (`projectFileInvalid`) or from a newer version (`projectFileTooRecent`) is never replaced. The documents can still be read and written; moving or trashing an entry fails, since its tags could not follow.
-- **TAG-7** A change of `project.json` by another hand has `tags: true`, and is not in `paths`.
+- **TAG-7** A change of `project.json` by another hand has `tags: true`, and is not in `paths`. The order may have changed too.
 
 ### LLM
 
@@ -110,7 +128,7 @@ What `sc-editor` does with these commands, for each open document ([editor.md](e
 4. **Failure**: the text stays in the editor, still to be saved. Never close the tab.
 5. **Conflict**, from a write: stop the autosave of this document and let the user choose. _Keep mine_: read again, then write the text with this new revision. _Take theirs_: read again and replace the text. _Keep both_: `document_create` under another name.
 6. **Change on the disk** (`project-changed` with the path, a folder above it, or no path at all): read again. The same revision: nothing to do. Another one: replace the text when everything was saved, else it is a conflict. `notFound`: keep the text, and offer to create the document again.
-7. **Move**, from the application: save, move, then go on with the new path and the same revision. The type may change with the extension.
+7. **Move**, from the application: save, move, then go on with the new path and the same revision. So do the documents under a folder that moves, the one of a pair included. The type may change with the extension.
 
 ## Files
 
@@ -120,9 +138,11 @@ What `sc-editor` does with these commands, for each open document ([editor.md](e
 {
   "version": 1,
   "tags": { "0b1e…": { "name": "À relire", "color": "orange" } },
-  "entries": { "Chapitres/01.md": { "tags": ["0b1e…"] } }
+  "entries": { "Chapitres/01.md": { "tags": ["0b1e…"], "rank": "i" } }
 }
 ```
+
+`rank` is the place of an entry in its folder: 1 to 64 characters of `0-9a-z`, the last one not a `0`, compared as texts. Between two ranks there is always another one, so moving an entry changes only its own, and two computers rarely change the same line. Version 0.1.0 ignores this field and keeps it, moves included, so `version` is still 1: an entry that 0.1.0 moved to another folder has a rank that means nothing there, which only gives it a place.
 
 `settings.json`, in the configuration folder of the application (`settings.rs`): the settings, and the folders of the recent projects, which the page never gets. When it cannot be read, a copy is kept and the application starts with the default settings.
 

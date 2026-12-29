@@ -22,7 +22,7 @@ impl Opened {
     }
 
     fn rename(&self, from: &str, to: &str) -> Result<()> {
-        rename(self.app(), self.id(), path(from), path(to))
+        rename(self.app(), self.id(), path(from), path(to), None)
     }
 
     fn trash(&self, at: &str) -> Result<()> {
@@ -83,23 +83,29 @@ fn doc_2_the_tree_has_the_folders_and_the_files_with_their_type() {
     entries.sort_by_key(|entry| match entry {
         Entry::Folder { path, .. } | Entry::File { path, .. } => path.to_string(),
     });
-    let file = |at: &str, document_type| Entry::File {
+    let file = |at: &str, document_type, folder: Option<&str>| Entry::File {
         path: path(at),
         document_type,
+        folder: folder.map(path),
+        children: None,
     };
     assert_eq!(
         entries,
         [
             Entry::Folder {
                 path: path("Chapitres"),
-                children: vec![file("Chapitres/01.md", Some(DocumentType::Markdown))]
+                children: vec![file(
+                    "Chapitres/01.md",
+                    Some(DocumentType::Markdown),
+                    Some("Chapitres/01")
+                )]
             },
             Entry::Folder {
                 path: path("Vide"),
                 children: vec![]
             },
-            file("carte.png", None),
-            file("notes.TXT", Some(DocumentType::Plain)),
+            file("carte.png", None, None),
+            file("notes.TXT", Some(DocumentType::Plain), Some("notes")),
         ]
     );
 }

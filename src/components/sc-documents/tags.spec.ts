@@ -3,7 +3,7 @@ import type { Entry, ProjectTags, Tag } from '../../backend/generated';
 import { sortEntries, toNodes } from './nodes';
 import { defaultColor, filterEntries, sameName, tagsByPath } from './tags';
 
-const file = (path: string): Entry => ({ kind: 'file', path, type: 'markdown' });
+const file = (path: string): Entry => ({ kind: 'file', path, type: 'markdown', folder: path.slice(0, -3), children: null });
 const folder = (path: string, ...children: Entry[]): Entry => ({ kind: 'folder', path, children });
 
 const tag = (id: string, name: string): Tag => ({ id, name, color: 'blue' });

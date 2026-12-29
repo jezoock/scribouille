@@ -222,10 +222,10 @@ describe('sc-documents', () => {
       app.backend.controls.writeFile('a.md', '');
       await app.settle();
       app.backend.controls.writeFile('b.md', '');
-      answers[0]([{ kind: 'file', path: 'a.md', type: 'markdown' }]);
+      answers[0]([{ kind: 'file', path: 'a.md', type: 'markdown', folder: 'a', children: null }]);
       await app.settle();
       expect(app.top()).toHaveLength(4);
-      answers[1]([{ kind: 'file', path: 'b.md', type: 'markdown' }]);
+      answers[1]([{ kind: 'file', path: 'b.md', type: 'markdown', folder: 'b', children: null }]);
       await app.settle();
       expect(app.top()).toEqual(['b.md']);
       expect(reads).toHaveBeenCalledTimes(2);

@@ -147,6 +147,13 @@ mod tests {
             }],
         };
 
+        let file = |at: &str, document_type, folder: Option<&str>| Entry::File {
+            path: path(at),
+            document_type,
+            folder: folder.map(path),
+            children: None,
+        };
+
         let mut lines = Vec::new();
         // The type of the variable is the one of the command: a sample cannot be the result of another one.
         macro_rules! results {
@@ -164,11 +171,16 @@ mod tests {
             tree_read: [vec![
                 Entry::Folder {
                     path: path("Chapitres"),
-                    children: vec![Entry::File { path: path("Chapitres/01.md"), document_type: Some(DocumentType::Markdown) }],
+                    children: vec![file("Chapitres/01.md", Some(DocumentType::Markdown), Some("Chapitres/01"))],
                 },
-                Entry::File { path: path("notes.txt"), document_type: Some(DocumentType::Plain) },
-                Entry::File { path: path("film.fountain"), document_type: Some(DocumentType::Screenplay) },
-                Entry::File { path: path("carte.png"), document_type: None },
+                Entry::File {
+                    path: path("notes.txt"),
+                    document_type: Some(DocumentType::Plain),
+                    folder: Some(path("notes")),
+                    children: Some(vec![file("notes/idée.txt", Some(DocumentType::Plain), Some("notes/idée"))]),
+                },
+                file("film.fountain", Some(DocumentType::Screenplay), Some("film")),
+                file("carte.png", None, None),
             ]],
             folder_create: [()],
             entry_move: [()],
@@ -311,6 +323,11 @@ mod tests {
             Error::TooLarge { path: path() },
             Error::AccessDenied { path: path() },
             Error::TrashUnavailable { path: path() },
+            Error::MoveIncomplete {
+                path: path(),
+                folder: "Chapitres/Un".into(),
+            },
+            Error::TrashIncomplete { path: path() },
             Error::DiskFailed { detail: detail() },
             Error::ProjectNotOpen,
             Error::ProjectMissing,

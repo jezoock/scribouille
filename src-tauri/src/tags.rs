@@ -41,7 +41,7 @@ pub struct Tag {
 ///
 /// They belong to a path. `entry_move` moves those of a document, or of a folder and all it holds, to the new path; `entry_trash`
 /// removes them. What another application moves or removes keeps its tags at the old path: they are not lost, and come back with
-/// the entry. Read them again after both commands.
+/// the entry. Those of the folder of a document are at the path of the document. Read them again after both commands.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ProjectTags {

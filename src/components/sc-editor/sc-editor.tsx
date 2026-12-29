@@ -29,7 +29,7 @@ const countAfter = 500;
 let lastId = 0;
 
 /** The paths of all the documents of a tree. */
-const pathsOf = (entries: Entry[]): EntryPath[] => entries.flatMap(entry => (entry.kind === 'folder' ? pathsOf(entry.children) : [entry.path]));
+const pathsOf = (entries: Entry[]): EntryPath[] => entries.flatMap(entry => [...(entry.kind === 'file' ? [entry.path] : []), ...pathsOf(entry.children ?? [])]);
 
 /**
  * The middle: the open documents of a project, in tabs. Each has an `OpenDocument`, which reads and saves it, and once it was shown

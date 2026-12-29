@@ -3,7 +3,7 @@ import type { Entry } from '../../backend/generated';
 import { splitName, typeOfName } from '../../names';
 import { ancestorsOf, countFiles, draftKey, indexEntries, labelsOf, listFolders, newName, remap, renamedTo, sortEntries, toNodes, type TreeNode } from './nodes';
 
-const file = (path: string, type: 'markdown' | 'plain' | 'screenplay' | null = typeOfName(path)): Entry => ({ kind: 'file', path, type });
+const file = (path: string): Entry => ({ kind: 'file', path, type: typeOfName(path), folder: typeOfName(path) && splitName(path)[0], children: null });
 const folder = (path: string, ...children: Entry[]): Entry => ({ kind: 'folder', path, children });
 
 const labels = (nodes: TreeNode[]) => nodes.map(node => node.label);

@@ -44,6 +44,9 @@ const errors: ErrorTexts = {
   tooLarge: ({ path }) => `«\u00a0${path}\u00a0» dépasse 100\u00a0Mo. C’est trop pour Scribouille, qui le laisse tel quel.`,
   accessDenied: ({ path }) => `L’accès à «\u00a0${path}\u00a0» est refusé.`,
   trashUnavailable: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas aller à la corbeille. Il n’a pas été supprimé.`,
+  moveIncomplete: ({ path, folder }) =>
+    `«\u00a0${path}\u00a0» n’a pas pu suivre ce qu’il contient, qui est maintenant dans «\u00a0${folder}\u00a0». Rien n’est perdu, mais les deux sont séparés.`,
+  trashIncomplete: ({ path }) => `Ce que contenait «\u00a0${path}\u00a0» est à la corbeille, mais pas son texte, qui est resté à sa place.`,
   diskFailed: ({ detail }) => `Le disque a renvoyé une erreur\u00a0: ${detail}`,
 
   projectNotOpen: () => 'Ce projet n’est pas ouvert.',
