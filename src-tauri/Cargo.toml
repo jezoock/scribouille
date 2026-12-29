@@ -24,6 +24,8 @@ thiserror = "2"
 
 # Projects, documents and settings.
 dunce = "1"
+# Already there for the addresses of Tauri.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 notify = "9"
 same-file = "1"
 sha2 = "0.11"

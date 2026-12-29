@@ -6,9 +6,12 @@ use std::collections::BTreeMap;
 use tauri::{AppHandle, Runtime};
 
 use crate::error::{Error, Result};
+use crate::order::NameKey;
+use crate::pairs::{node_at, Node};
 use crate::path::EntryPath;
 use crate::project_file::{self, ProjectFile, TagDefinition};
 use crate::projects::{opened, ProjectId};
+use crate::watch::Folder;
 
 /// Names a tag, which keeps it when its name changes. Made by the backend.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -53,7 +56,7 @@ pub struct ProjectTags {
 
 pub fn list<R: Runtime>(app: &AppHandle<R>, project: ProjectId) -> Result<ProjectTags> {
     let folder = &opened(app, &project)?.folder;
-    folder.check(project_file::load(folder).map(tags_of))
+    folder.check(project_file::load(folder).map(|file| tags_of(folder, file)))
 }
 
 pub fn create<R: Runtime>(app: &AppHandle<R>, project: ProjectId, name: String, color: TagColor) -> Result<Tag> {
@@ -91,7 +94,7 @@ pub fn delete<R: Runtime>(app: &AppHandle<R>, project: ProjectId, tag: TagId) ->
             let had = entry.tags.len();
             entry.tags.retain(|other| *other != tag);
             // An entry that only had this tag has nothing left to say.
-            entry.tags.len() == had || !entry.tags.is_empty() || !entry.other.is_empty()
+            entry.tags.len() == had || !entry.is_empty()
         });
         Ok(())
     })
@@ -103,7 +106,15 @@ pub fn assign<R: Runtime>(app: &AppHandle<R>, project: ProjectId, path: EntryPat
         // Held while the entry is looked at, so that no move comes in between.
         let mut change = folder.change();
         folder.root.entry(&path)?;
-        project_file::update(folder, &mut change, |file| set_tags(file, &path, &tags))
+        let node = node_at(folder, &path);
+        let path = node.as_ref().map_or(&path, |node| &node.path);
+        project_file::update(folder, &mut change, |file| {
+            // Those of a pair are on its document.
+            if let Some(pair) = node.as_ref().and_then(Node::pair) {
+                set_tags(file, pair, &[])?;
+            }
+            set_tags(file, path, &tags)
+        })
     };
     folder.check(assign())
 }
@@ -131,7 +142,7 @@ fn set_tags(file: &mut ProjectFile, path: &EntryPath, tags: &[TagId]) -> Result<
     }
     let mut entry = file.entries.remove(path.as_str()).unwrap_or_default();
     entry.tags = unique;
-    if !entry.tags.is_empty() || !entry.other.is_empty() {
+    if !entry.is_empty() {
         file.entries.insert(path.to_string(), entry);
     }
     Ok(())
@@ -151,8 +162,8 @@ fn check_name(file: &ProjectFile, name: &str, tag: Option<&TagId>) -> Result<()>
     Ok(())
 }
 
-/// The tags by name, and the paths that have some.
-fn tags_of(file: ProjectFile) -> ProjectTags {
+/// The tags by name, and the paths that have some. Those of the folder of a pair are with those of its document, which come first.
+fn tags_of(folder: &Folder, file: ProjectFile) -> ProjectTags {
     let mut tags: Vec<Tag> = file
         .tags
         .into_iter()
@@ -162,34 +173,29 @@ fn tags_of(file: ProjectFile) -> ProjectTags {
             color: definition.color,
         })
         .collect();
-    tags.sort_by_cached_key(|tag| (sort_key(&tag.name), tag.name.clone(), tag.id.clone()));
-    let assigned = file
+    tags.sort_by_cached_key(|tag| (NameKey::new(&tag.name), tag.name.clone(), tag.id.clone()));
+    let mut assigned: BTreeMap<_, _> = file
         .entries
         .into_iter()
         .filter(|(_, entry)| !entry.tags.is_empty())
         .filter_map(|(path, entry)| Some((EntryPath::try_from(path).ok()?, entry.tags)))
         .collect();
-    ProjectTags { tags, assigned }
-}
-
-/// The name without its case nor the accents of French, so that "Été" comes before "Fini".
-fn sort_key(name: &str) -> String {
-    let mut key = String::with_capacity(name.len());
-    for letter in name.to_lowercase().chars() {
-        match letter {
-            'à' | 'â' | 'ä' => key.push('a'),
-            'ç' => key.push('c'),
-            'é' | 'è' | 'ê' | 'ë' => key.push('e'),
-            'î' | 'ï' => key.push('i'),
-            'ô' | 'ö' => key.push('o'),
-            'ù' | 'û' | 'ü' => key.push('u'),
-            'ÿ' => key.push('y'),
-            'œ' => key.push_str("oe"),
-            'æ' => key.push_str("ae"),
-            other => key.push(other),
+    let paired = |path: &EntryPath| {
+        // Few paths with tags are folders: the others cost nothing more.
+        let is_folder = folder.root.join(path.as_str()).is_dir();
+        let node = is_folder.then(|| node_at(folder, path))??;
+        (node.path != *path).then_some((path.clone(), node.path))
+    };
+    for (path, document) in assigned.keys().filter_map(paired).collect::<Vec<_>>() {
+        let tags = assigned.remove(&path).unwrap_or_default();
+        let kept: &mut Vec<TagId> = assigned.entry(document).or_default();
+        for tag in tags {
+            if !kept.contains(&tag) {
+                kept.push(tag);
+            }
         }
     }
-    key
+    ProjectTags { tags, assigned }
 }
 
 #[cfg(test)]

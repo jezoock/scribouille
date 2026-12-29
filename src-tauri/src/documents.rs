@@ -8,10 +8,12 @@ use tauri::{AppHandle, Runtime};
 
 use crate::disk::{failure, is_same_entry, read_file, rename_new, rename_same, Draft, Place};
 use crate::error::{Error, Result};
+use crate::order;
+use crate::pairs::{node_at, Kind, Names, Node};
 use crate::path::EntryPath;
-use crate::project_file;
+use crate::project_file::{self, ProjectFile};
 use crate::projects::{opened, send_to_trash, ProjectId};
-use crate::watch::{hash, Folder, Hash};
+use crate::watch::{hash, Change, Folder, Hash};
 
 /// What a document is written in: the types of k-meleon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,11 +35,15 @@ impl DocumentType {
 
     /// The type of a document, from its extension in any case. None: the application cannot edit it.
     pub fn of(path: &EntryPath) -> Option<Self> {
-        let (_, extension) = path.name().rsplit_once('.')?;
-        Self::EXTENSIONS
-            .iter()
-            .find(|(known, _)| known.eq_ignore_ascii_case(extension))
-            .map(|(_, document_type)| *document_type)
+        let (_, extension) = Self::split(path.name())?;
+        Some(Self::EXTENSIONS[extension].1)
+    }
+
+    /// The name of a document without its extension, and the place of this one in the list.
+    pub fn split(name: &str) -> Option<(&str, usize)> {
+        let (stem, extension) = name.rsplit_once('.')?;
+        let is_known = |(known, _): &(&str, Self)| known.eq_ignore_ascii_case(extension);
+        Some((stem, Self::EXTENSIONS.iter().position(is_known)?))
     }
 }
 
@@ -179,55 +185,123 @@ const DEEPEST_FOLDER: usize = 100;
 
 pub fn tree<R: Runtime>(app: &AppHandle<R>, project: ProjectId) -> Result<Vec<Entry>> {
     let folder = &opened(app, &project)?.folder;
-    folder.check(children(folder.root.path(), None, 0).map_err(|error| failure(error, folder.root.name())))
+    // Without a file that can be read, the documents still can.
+    let file = project_file::load(folder).unwrap_or_default();
+    let entries = children(&file, folder.root.path(), None, 0);
+    folder.check(entries.map_err(|error| failure(error, folder.root.name())))
 }
 
-fn children(folder: &Path, parent: Option<&EntryPath>, depth: usize) -> io::Result<Vec<Entry>> {
-    let mut entries = Vec::new();
-    // An entry that goes away in the meantime is left out.
-    for entry in fs::read_dir(folder)?.flatten() {
-        let (Ok(file_type), Some(name)) = (entry.file_type(), entry.file_name().to_str().map(String::from)) else {
-            continue;
-        };
-        let path = parent.map_or(name.clone(), |parent| format!("{parent}/{name}"));
-        let Ok(path) = EntryPath::try_from(path) else {
-            continue;
-        };
-        if file_type.is_file() {
-            entries.push(Entry::File {
-                document_type: DocumentType::of(&path),
-                path,
-                folder: None,
-                children: None,
+fn children(file: &ProjectFile, folder: &Path, parent: Option<&EntryPath>, depth: usize) -> io::Result<Vec<Entry>> {
+    let mut nodes = Names::read(folder)?.nodes(parent);
+    order::sort(&mut nodes, file);
+    let inside = |path: &EntryPath| {
+        // A folder that cannot be read does not hide the others.
+        let children = || children(file, &folder.join(path.name()), Some(path), depth + 1).unwrap_or_default();
+        (depth < DEEPEST_FOLDER).then(children)
+    };
+    let entry = |node: Node| {
+        if node.is_folder {
+            let children = inside(&node.path)?;
+            return Some(Entry::Folder {
+                path: node.path,
+                children,
             });
-        } else if file_type.is_dir() && depth < DEEPEST_FOLDER {
-            // A folder that cannot be read does not hide the others.
-            let children = children(&entry.path(), Some(&path), depth + 1).unwrap_or_default();
-            entries.push(Entry::Folder { path, children });
         }
-    }
-    Ok(entries)
+        Some(Entry::File {
+            document_type: DocumentType::of(&node.path),
+            children: node.pair().and_then(inside),
+            path: node.path,
+            folder: node.folder,
+        })
+    };
+    Ok(nodes.into_iter().filter_map(entry).collect())
 }
 
 pub fn create_folder<R: Runtime>(app: &AppHandle<R>, project: ProjectId, path: EntryPath) -> Result<()> {
     let folder = &opened(app, &project)?.folder;
     let create = || {
         let mut change = folder.change();
-        let place = free_place(folder, &path)?;
-        fs::create_dir(&place.path).map_err(|error| failure(error, &path))?;
-        change.known.created_folder(&folder.root, &place.key);
-        Ok(())
+        let room = Room::free(folder, &path)?;
+        room.fill(folder, &mut change, |change| {
+            fs::create_dir(&room.place.path).map_err(|error| failure(error, &path))?;
+            change.known.created_folder(&folder.root, &room.place.key);
+            Ok(())
+        })
     };
     folder.check(create())
 }
 
-/// The place of an entry to create, whose folder exists.
-fn free_place(folder: &Folder, path: &EntryPath) -> Result<Place> {
-    let place = folder.root.place(path);
-    // The simplest reason first: something has this name.
-    match place {
-        Ok(place) if fs::symlink_metadata(&place.path).is_ok() => Err(Error::AlreadyExists { path: path.to_string() }),
-        place => place,
+/// Where an entry is to go.
+struct Room {
+    place: Place,
+    /// Its folder, when it is the one of a document that has none yet: it is made with the first entry.
+    missing: Option<(EntryPath, Place)>,
+}
+
+impl Room {
+    fn of(folder: &Folder, path: &EntryPath) -> Result<Self> {
+        let error = match folder.root.place(path) {
+            Ok(place) => return Ok(Self { place, missing: None }),
+            Err(error) => error,
+        };
+        let missing = path.parent().and_then(|parent| {
+            let place = folder.root.place(&parent).ok()?;
+            let is_missing = fs::symlink_metadata(&place.path).is_err();
+            let names = Names::read(place.path.parent()?).ok()?;
+            (is_missing && names.document_of(parent.name()).is_some()).then_some((parent, place))
+        });
+        let Some((parent, folder)) = missing else {
+            return Err(error);
+        };
+        let place = Place {
+            path: folder.path.join(path.name()),
+            key: format!("{}/{}", folder.key, path.name()),
+        };
+        Ok(Self {
+            place,
+            missing: Some((parent, folder)),
+        })
+    }
+
+    /// The room of an entry to create.
+    fn free(folder: &Folder, path: &EntryPath) -> Result<Self> {
+        let room = Self::of(folder, path);
+        // The simplest reason first: something has this name.
+        match room {
+            Ok(room) if fs::symlink_metadata(&room.place.path).is_ok() => {
+                Err(Error::AlreadyExists { path: path.to_string() })
+            }
+            room => room,
+        }
+    }
+
+    /// What is in the folder.
+    fn names(&self) -> io::Result<Names> {
+        match (&self.missing, self.place.path.parent()) {
+            (None, Some(folder)) => Names::read(folder),
+            _ => Ok(Names::default()),
+        }
+    }
+
+    /// Puts something there. A folder that was made for it does not stay without it.
+    fn fill<'a, T>(
+        &self,
+        folder: &Folder,
+        change: &mut Change<'a>,
+        work: impl FnOnce(&mut Change<'a>) -> Result<T>,
+    ) -> Result<T> {
+        let Some((path, missing)) = &self.missing else {
+            return work(change);
+        };
+        fs::create_dir(&missing.path).map_err(|error| failure(error, path))?;
+        let result = work(change);
+        if result.is_ok() {
+            change.known.created_folder(&folder.root, &missing.key);
+        } else {
+            // Refused when something is there.
+            let _ = fs::remove_dir(&missing.path);
+        }
+        result
     }
 }
 
@@ -236,47 +310,189 @@ pub fn rename<R: Runtime>(
     project: ProjectId,
     from: EntryPath,
     to: EntryPath,
-    _beside: Option<Beside>,
+    beside: Option<Beside>,
 ) -> Result<()> {
     let folder = &opened(app, &project)?.folder;
-    folder.check(move_entry(folder, &from, &to))
+    folder.check(move_entry(folder, from, to, beside.as_ref()))
 }
 
-fn move_entry(folder: &Folder, from: &EntryPath, to: &EntryPath) -> Result<()> {
+/// One of the two parts of a pair, or an entry by itself.
+struct Move {
+    from: EntryPath,
+    to: EntryPath,
+    source: Place,
+    target: Place,
+    /// Another writing of the same name, for the disk.
+    is_same: bool,
+}
+
+impl Move {
+    fn new(folder: &Folder, room: &Room, from: EntryPath, to: EntryPath) -> Result<Self> {
+        let source = folder.root.entry(&from)?;
+        let target = room.place.beside(to.name());
+        if target.path.starts_with(&source.path) && target.path != source.path {
+            return Err(Error::InvalidPath { path: to.into() });
+        }
+        let is_same = is_same_entry(&source.path, &target.path);
+        if !is_same && from != to && fs::symlink_metadata(&target.path).is_ok() {
+            return Err(Error::AlreadyExists { path: to.into() });
+        }
+        Ok(Self {
+            from,
+            to,
+            source,
+            target,
+            is_same,
+        })
+    }
+
+    fn rename(&self, from: &Place, to: &Place) -> io::Result<()> {
+        let rename = if self.is_same { rename_same } else { rename_new };
+        rename(&from.path, &to.path)
+    }
+}
+
+/// Puts the parts back where they were, the last one first, and gives how many could not be.
+fn put_back(parts: &[Move]) -> usize {
+    let is_back = |part: &&Move| part.rename(&part.target, &part.source).is_ok();
+    parts.len() - parts.iter().rev().take_while(is_back).count()
+}
+
+/// What is told when the parts of a pair could not all be moved nor all put back: the folder is the first one.
+fn separated(parts: &[Move]) -> Error {
+    let path =
+        |part: Option<&Move>, at: fn(&Move) -> &EntryPath| part.map(|part| at(part).to_string()).unwrap_or_default();
+    Error::MoveIncomplete {
+        path: path(parts.last(), |part| &part.from),
+        folder: path(parts.first(), |part| &part.to),
+    }
+}
+
+fn move_entry(folder: &Folder, from: EntryPath, to: EntryPath, beside: Option<&Beside>) -> Result<()> {
     let mut change = folder.change();
-    let source = folder.root.entry(from)?;
-    if from == to {
+    folder.root.entry(&from)?;
+    let node = node_at(folder, &from);
+    // The folder of a pair names its document.
+    let (from, to) = match &node {
+        Some(node) if node.path != from => {
+            let extension = &node.path.as_str()[from.as_str().len()..];
+            let to = format!("{to}{extension}");
+            let to = EntryPath::try_from(to.clone()).map_err(|_| Error::InvalidPath { path: to })?;
+            (node.path.clone(), to)
+        }
+        _ => (from, to),
+    };
+    if from == to && beside.is_none() {
         return Ok(());
     }
-    let into_itself = || Error::InvalidPath { path: to.to_string() };
-    if to.below(from).is_some() {
-        return Err(into_itself());
+    // The folder that a document does not have yet counts too: the document would be its own child.
+    let own = node.as_ref().and_then(|node| node.folder.as_ref());
+    if to.below(&from).is_some() || own.is_some_and(|own| to.below(own).is_some()) {
+        return Err(Error::InvalidPath { path: to.into() });
     }
-    let target = folder.root.place(to)?;
-    if target.path.starts_with(&source.path) && target.path != source.path {
-        return Err(into_itself());
+
+    let room = Room::of(folder, &to)?;
+    // The folder first: on Windows, a file that is open in it stops everything before anything has moved.
+    let mut parts = Vec::new();
+    if let Some(pair) = node.as_ref().and_then(Node::pair) {
+        if DocumentType::of(&to).is_none() {
+            return Err(Error::NotEditable { path: to.into() });
+        }
+        let name = to.without_extension();
+        let name = name.ok_or_else(|| Error::InvalidPath { path: to.to_string() })?;
+        parts.push(Move::new(folder, &room, pair.clone(), name)?);
     }
-    let is_same = is_same_entry(&source.path, &target.path);
-    if !is_same && fs::symlink_metadata(&target.path).is_ok() {
-        return Err(Error::AlreadyExists { path: to.to_string() });
+    let is_pair = !parts.is_empty();
+    parts.push(Move::new(folder, &room, from.clone(), to.clone())?);
+    let nodes = nodes_after(&room, &parts, is_pair)?;
+    if let Some(beside) = beside {
+        if !nodes.iter().any(|node| node.path != to && node.is(&beside.path)) {
+            return Err(Error::NotFound {
+                path: beside.path.to_string(),
+            });
+        }
     }
     // Before the move: with a file that cannot be read, the tags could not follow.
     project_file::load(folder)?;
 
-    let rename = if is_same { rename_same } else { rename_new };
-    rename(&source.path, &target.path).map_err(|error| failure_of_move(error, from, to))?;
-    let tags = project_file::update(folder, &mut change, |file| {
-        file.relocate(from, Some(to));
-        Ok(())
-    });
-    if let Err(error) = tags {
-        if rename(&target.path, &source.path).is_ok() {
-            return Err(error);
+    parts.retain(|part| part.from != part.to);
+    room.fill(folder, &mut change, |change| {
+        for (at, part) in parts.iter().enumerate() {
+            if let Err(error) = part.rename(&part.source, &part.target) {
+                let is_back = put_back(&parts[..at]) == 0;
+                return Err(if is_back {
+                    failure_of_move(error, &part.from, &part.to)
+                } else {
+                    separated(&parts)
+                });
+            }
         }
-        // The entry is at its new path, and its tags at the old one, as after a move by another application.
+        let written = project_file::update(folder, change, |file| {
+            for part in &parts {
+                file.relocate(&part.from, Some(&part.to));
+            }
+            let Some(node) = nodes.iter().find(|node| node.path == to) else {
+                return Ok(());
+            };
+            // A rank has no meaning in another folder.
+            if from.parent() != to.parent() {
+                order::set_rank(file, node, None);
+            }
+            if let Some(beside) = beside {
+                order::put_beside(file, &nodes, &to, beside);
+            }
+            Ok(())
+        });
+        if let Err(error) = written {
+            match put_back(&parts) {
+                0 => return Err(error),
+                // The entry is at its new path, and its tags at the old one, as after a move by another application.
+                left if left == parts.len() => (),
+                _ => return Err(separated(&parts)),
+            }
+        }
+        for part in &parts {
+            change.known.moved(&folder.root, &part.source.key, &part.target.key);
+        }
+        Ok(())
+    })
+}
+
+/// The entries of the folder once these parts are there. Refused when a document would get the folder of another one, or lose its own.
+fn nodes_after(room: &Room, parts: &[Move], is_pair: bool) -> Result<Vec<Node>> {
+    let failed = |error| failure(error, &parts[0].to);
+    let mut names = room.names().map_err(failed)?;
+    let mut kinds = Vec::new();
+    for part in parts {
+        let metadata = fs::symlink_metadata(&part.source.path).map_err(|error| failure(error, &part.from))?;
+        kinds.push(Kind::from(metadata.file_type()));
+        if part.source.path.parent() == part.target.path.parent() {
+            names.remove(part.from.name());
+        }
     }
-    change.known.moved(&folder.root, &source.key, &target.key);
-    Ok(())
+    for (part, kind) in parts.iter().zip(&kinds) {
+        names.insert(part.to.name(), *kind);
+    }
+    let to = &parts[parts.len() - 1].to;
+    let parent = to.parent();
+    let nodes = names.nodes(parent.as_ref());
+    let has_folder = nodes.iter().any(|node| node.path == *to && node.has_folder);
+    let is_taken = kinds.last() == Some(&Kind::Folder) && names.document_of(to.name()).is_some();
+    if has_folder == is_pair && !is_taken {
+        return Ok(nodes);
+    }
+    // The folder of the new name, or the document that has it.
+    let other = if has_folder {
+        to.without_extension()
+    } else {
+        let folder = &parts[0].to;
+        names.document_of(folder.name()).and_then(|name| {
+            let path = parent.map_or(name.into(), |parent| format!("{parent}/{name}"));
+            path.try_into().ok()
+        })
+    };
+    let path = other.as_ref().unwrap_or(to).to_string();
+    Err(Error::AlreadyExists { path })
 }
 
 fn failure_of_move(error: io::Error, from: &EntryPath, to: &EntryPath) -> Error {
@@ -288,15 +504,34 @@ pub fn trash<R: Runtime>(app: &AppHandle<R>, project: ProjectId, path: EntryPath
     let folder = &opened(app, &project)?.folder;
     let trash = || {
         let mut change = folder.change();
-        let place = folder.root.entry(&path)?;
+        folder.root.entry(&path)?;
+        let node = node_at(folder, &path);
+        // The folder of a pair first, since a file that is open in it stops it on Windows. Nothing comes back from the trash of the
+        // three systems: when the document cannot follow, each part is whole where it is.
+        let pair = node.as_ref().and_then(Node::pair);
+        let document = node.as_ref().map_or(&path, |node| &node.path);
+        let parts: Vec<_> = pair.into_iter().chain([document]).collect();
+        let places = parts.iter().map(|part| folder.root.entry(part));
+        let places = places.collect::<Result<Vec<_>>>()?;
         project_file::load(folder)?;
-        if !send_to_trash(app, &place.path)? {
-            return Err(Error::TrashUnavailable { path: path.to_string() });
+        for (at, place) in places.iter().enumerate() {
+            if !send_to_trash(app, &place.path)? {
+                let path = document.to_string();
+                return Err(if at == 0 {
+                    Error::TrashUnavailable { path }
+                } else {
+                    Error::TrashIncomplete { path }
+                });
+            }
         }
-        change.known.trashed(&place.key);
+        for place in &places {
+            change.known.trashed(&place.key);
+        }
         // The entry is in the trash, whatever happens to its tags: at worst they stay, as when another application removes it.
         let _ = project_file::update(folder, &mut change, |file| {
-            file.relocate(&path, None);
+            for part in &parts {
+                file.relocate(part, None);
+            }
             Ok(())
         });
         Ok(())
@@ -369,6 +604,25 @@ fn write_document(folder: &Folder, path: &EntryPath, text: &str, base: &Revision
     Ok(Revision::new(&new_hash, format))
 }
 
+/// A new document may become the text of a folder, but not take it from another document.
+fn refuse_folder_of_another(room: &Room, path: &EntryPath) -> Result<()> {
+    let mut names = room.names().map_err(|error| failure(error, path))?;
+    let Some((folder, _)) = DocumentType::split(path.name()).filter(|(folder, _)| names.has_folder(folder)) else {
+        return Ok(());
+    };
+    let Some(other) = names.document_of(folder).map(String::from) else {
+        return Ok(());
+    };
+    names.insert(path.name(), Kind::File);
+    if names.document_of(folder) == Some(&other) {
+        return Ok(());
+    }
+    let path = path
+        .parent()
+        .map_or(other.clone(), |parent| format!("{parent}/{other}"));
+    Err(Error::AlreadyExists { path })
+}
+
 pub fn create<R: Runtime>(app: &AppHandle<R>, project: ProjectId, path: EntryPath, text: String) -> Result<Revision> {
     let folder = &opened(app, &project)?.folder;
     let create = || {
@@ -376,12 +630,17 @@ pub fn create<R: Runtime>(app: &AppHandle<R>, project: ProjectId, path: EntryPat
             return Err(Error::NotEditable { path: path.to_string() });
         }
         let mut change = folder.change();
-        let place = free_place(folder, &path)?;
+        let room = Room::free(folder, &path)?;
+        refuse_folder_of_another(&room, &path)?;
         let content = Format::NEW.encode(&text);
-        let created = Draft::new(&place.path, &content).and_then(|draft| draft.create(&place.path));
-        created.map_err(|error| failure(error, &path))?;
         let hash = hash(&content);
-        change.known.wrote(&place.key, hash);
+        room.fill(folder, &mut change, |change| {
+            let target = &room.place.path;
+            let created = Draft::new(target, &content).and_then(|draft| draft.create(target));
+            created.map_err(|error| failure(error, &path))?;
+            change.known.wrote(&room.place.key, hash);
+            Ok(())
+        })?;
         Ok(Revision::new(&hash, Format::NEW))
     };
     folder.check(create())

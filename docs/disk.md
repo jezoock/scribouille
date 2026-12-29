@@ -25,6 +25,22 @@ What changes in a project runs one at a time (`Folder::change`), the watch inclu
 
 A move to a name that exists is allowed when it is the same entry under another writing: another case, or other accents (NFC, NFD) on a disk that ignores them.
 
+## Pairs
+
+`pairs.rs` reads the names of a folder and gives the entries that the tree shows, a document and its folder as one. `order.rs` sorts them. There is nothing else on the disk: no index, no hidden link between both.
+
+The system has no way to move two entries in one step. `move_entry` checks everything it can first: the name of each part, what the pair would become beside its new neighbours, and `project.json`, which has to be readable. Then:
+
+1. The folder is renamed, first because it is the one that Windows refuses when a file is open in it.
+2. The document is renamed. If this fails, the folder is put back.
+3. `project.json` is written once, with the tags and the order of both. If this fails, both are put back.
+
+If a part cannot be put back, because another program took its place or the disk went away, nothing more is tried: `moveIncomplete` says where both are. A crash between 1 and 2 leaves the folder with its new name and the document with the old one, both whole, as two entries. After 2, the entries are at their new place and their tags at the old one, as after a move by another application. Nothing is repaired at the next start: it could not be told from what the user did elsewhere.
+
+**The trash** takes the folder, then the document. If the folder is refused, nothing has moved (`trashUnavailable`). If only the document is refused, the folder stays in the trash, where the user can restore it: `trashIncomplete` says so. The application does not put it back: the trash does not say where it went on every system. In the trash, the two parts are two elements, to restore one after the other.
+
+The folder that a document gets with its first child is made just before it, and removed, only if it is empty, when the child cannot be put there.
+
 ## Watching
 
 A thread per open project (`Watch`) gets the events of the system (crate `notify`), groups those that come within 100 ms, and tells them with `project-changed`.

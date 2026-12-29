@@ -43,6 +43,8 @@ struct Person {
     folders: Arc<Mutex<VecDeque<Option<PathBuf>>>>,
     files: Arc<Mutex<VecDeque<Option<PathBuf>>>>,
     has_no_trash: Arc<AtomicBool>,
+    /// The name of the entry that cannot go to the trash.
+    kept: Arc<Mutex<Option<String>>>,
     refuses: Arc<AtomicBool>,
     questions: Arc<Mutex<Vec<String>>>,
 }
@@ -62,7 +64,8 @@ impl Native for Person {
     }
 
     fn trash(&self, path: &Path) -> bool {
-        !self.has_no_trash.load(Ordering::Relaxed) && {
+        let is_kept = lock(&self.kept).as_deref() == path.file_name().and_then(|name| name.to_str());
+        !is_kept && !self.has_no_trash.load(Ordering::Relaxed) && {
             let trash = path
                 .ancestors()
                 .find(|folder| folder.join("trash").is_dir())
@@ -134,6 +137,16 @@ impl Computer {
 
     pub fn remove_trash(&self) {
         self.person.has_no_trash.store(true, Ordering::Relaxed);
+    }
+
+    /// The entry of this name cannot go to the trash.
+    pub fn keep_from_trash(&self, name: &str) {
+        *lock(&self.person.kept) = Some(name.into());
+    }
+
+    /// How many entries are in the trash.
+    pub fn trashed(&self) -> usize {
+        fs::read_dir(self.disk.path().join("trash")).expect("the trash").count()
     }
 
     /// Where the projects of the test are.

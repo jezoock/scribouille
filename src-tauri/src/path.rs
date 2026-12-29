@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::documents::DocumentType;
+
 /// The path of a document or of a folder, relative to the project, with `/` between its segments: `Chapitres/01.md`.
 ///
 /// A value of this type is safe to add to the folder of the project, as far as its text can tell. It has no `..`, no absolute
@@ -31,6 +33,12 @@ impl EntryPath {
     /// The folder that holds it. None: the project itself.
     pub fn parent(&self) -> Option<Self> {
         self.0.rsplit_once('/').map(|(parent, _)| Self(parent.into()))
+    }
+
+    /// The path of a document without its extension: the one of the folder that its children go in.
+    pub fn without_extension(&self) -> Option<Self> {
+        let (stem, _) = DocumentType::split(self.name())?;
+        Self::try_from(self.0[..self.0.len() - self.name().len() + stem.len()].to_string()).ok()
     }
 
     /// The path below a folder: `01.md` in `Chapitres` for `Chapitres/01.md`.

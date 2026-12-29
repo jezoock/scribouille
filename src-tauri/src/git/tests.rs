@@ -1466,6 +1466,75 @@ fn git_6_the_tags_of_both_sides_are_kept() {
 }
 
 #[test]
+fn git_6_two_computers_order_the_same_folder() {
+    use documents::{Beside, Entry, Side};
+    let world = World::new();
+    let names = ["a.md", "b.md", "c.md", "d.md", "e.md"];
+    let (first, mine, second, theirs) = shared(&world, &names.map(|name| (name, name.as_bytes())));
+    let put = |project: &Opened, entry: &str, side: Side, other: &str| {
+        let beside = Beside {
+            path: path(other),
+            side,
+        };
+        documents::rename(project.app(), project.id(), path(entry), path(entry), Some(beside)).expect("moved");
+    };
+    let order = |project: &Opened| -> String {
+        let entries = documents::tree(project.app(), project.id()).expect("the tree");
+        let name = |entry: &Entry| match entry {
+            Entry::File { path, .. } | Entry::Folder { path, .. } => path.as_str()[..1].to_string(),
+        };
+        entries.iter().map(name).collect()
+    };
+    let sync = || {
+        second.settle();
+        theirs.sync_all();
+        first.settle();
+        mine.sync_all();
+        second.settle();
+        theirs.sync_all();
+        assert_eq!(order(&mine), order(&theirs));
+        order(&mine)
+    };
+    // The first move of the folder, on both sides: the two ranks are the same, and the names decide.
+    put(&mine, "e.md", Side::Before, "a.md");
+    put(&theirs, "d.md", Side::Before, "a.md");
+    assert_eq!(sync(), "deabc");
+    let file = mine.text(PROJECT_FILE);
+    assert_eq!(file.matches("\"rank\"").count(), 2, "{file}");
+    // Between two equal ranks.
+    put(&mine, "a.md", Side::After, "d.md");
+    assert_eq!(sync(), "daebc");
+
+    // Two different entries: both moves are kept.
+    put(&mine, "e.md", Side::Before, "d.md");
+    put(&theirs, "b.md", Side::After, "d.md");
+    assert_eq!(sync(), "edbac");
+    // The same one: the computer that synchronises last decides, for both.
+    put(&mine, "c.md", Side::Before, "e.md");
+    put(&theirs, "c.md", Side::After, "d.md");
+    assert_eq!(sync(), "cedba");
+    // Moved here to another folder, ordered there.
+    documents::create_folder(mine.app(), mine.id(), path("f")).expect("created");
+    documents::rename(mine.app(), mine.id(), path("b.md"), path("f/b.md"), None).expect("moved");
+    put(&theirs, "b.md", Side::Before, "c.md");
+    assert_eq!(sync(), "cedaf");
+    assert_eq!(theirs.files(), mine.files());
+    assert_eq!(mine.text("f/b.md"), "b.md");
+}
+
+#[test]
+fn git_6_a_pair_that_moves_here_and_gets_a_child_there() {
+    let world = World::new();
+    let (first, mine, _second, theirs) = shared(&world, &[("Un.md", b"un\n"), ("Un/a.md", b"a\n")]);
+    documents::rename(mine.app(), mine.id(), path("Un.md"), path("Deux.md"), None).expect("moved");
+    theirs.write_file("Un/b.md", b"b\n");
+    theirs.sync_all();
+    first.settle();
+    mine.sync_all();
+    assert_eq!(mine.files(), ["Deux.md", "Deux/a.md", "Un/b.md"]);
+}
+
+#[test]
 fn git_7_one_thing_at_a_time_that_ends_with_the_project() {
     let world = World::new();
     let computer = world.computer();

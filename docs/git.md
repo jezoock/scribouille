@@ -43,6 +43,8 @@ An end at any point leaves a repository that works. In the middle of 4, the file
 
 **A merge that waits** is in `.git/scribouille.json`: the commit of the other side, the documents in conflict, and the versions that the user refused. The branch stays at the version of the user, so that git shows an ordinary repository, and a merge made with git ends this one. To show the other side, `git_other_version` writes its file in a folder of `.git`, as a synchronisation would, and reads it there.
 
+**The order of the documents** is merged as the other fields of `project.json`, entry by entry: two computers that move two entries of a folder keep both moves. For the same entry, the place given by the computer that merges is kept. Two entries that got the same rank are in the order of their names, on both computers, until one of them moves.
+
 Without `user.name`, the author is « Scribouille »; without `user.email`, there is no address. Git would make one from the names of the session and of the computer, and GitHub shows them.
 
 ## Limits
@@ -51,6 +53,6 @@ Without `user.name`, the author is « Scribouille »; without `user.email`, ther
 - A branch that needs signed commits or a review refuses the synchronisation (`gitFailed`, with the message of GitHub).
 - The documents of another repository inside the project are not sent.
 - Names that differ only by the form of their accents (NFC, NFD) are not separated.
-- A document that is moved counts as two changes.
+- A document that is moved counts as two changes. A document and its folder that move here while the other computer adds something in the folder make two entries again: the folder of the old name comes back with what was added.
 - On Windows, a repository that has a name that Windows cannot write is refused (`invalidPath`).
 - The repository is never packed (`gc`): git does it when it is used in a terminal.

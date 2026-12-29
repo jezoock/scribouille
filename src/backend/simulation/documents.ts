@@ -132,8 +132,9 @@ export const simulateDocuments = (state: State): Documents => {
 
       updateFile(folder, file => {
         changes.forEach(([before, after]) => relocate(file, before, after));
+        // A rank has no meaning in another folder.
+        if (parentOf(target) !== parentOf(node.path)) setRank(file, next!);
         if (beside) putBeside(file, nodes, next!, beside);
-        else if (parentOf(target) !== parentOf(node.path)) setRank(file, next!);
       });
       disk.addFolder(parentOf(target));
       changes.forEach(([before, after]) => disk.move(before, after));

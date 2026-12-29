@@ -2555,6 +2555,7 @@ name = "scribouille"
 version = "0.1.0"
 dependencies = [
  "dunce",
+ "icu_normalizer",
  "notify",
  "process-wrap",
  "rustix",

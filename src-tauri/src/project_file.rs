@@ -42,8 +42,16 @@ pub struct TagDefinition {
 pub struct EntryData {
     #[serde(default)]
     pub tags: Vec<TagId>,
+    /// With its `rank`, which may be anything in a file from elsewhere: see `order.rs`.
     #[serde(flatten)]
     pub other: Map<String, Value>,
+}
+
+impl EntryData {
+    /// Whether nothing is known of the entry any more.
+    pub fn is_empty(&self) -> bool {
+        self.tags.is_empty() && self.other.is_empty()
+    }
 }
 
 impl ProjectFile {
@@ -254,16 +262,23 @@ mod tests {
     #[test]
     fn tag_3_the_tags_follow_what_the_page_moves_and_go_away_with_the_trash() {
         let computer = Computer::new();
-        let project = tagged(&computer, &["Notes", "Notes/a.md", "Notes 2/a.md", "Notes.md"]);
+        let project = tagged(&computer, &["Notes", "Notes/a.md", "Notes 2/a.md", "Notes bis.md"]);
 
         documents::rename(project.app(), project.id(), path("Notes"), path("Archives"), None).expect("moved");
         assert_eq!(
             entries(&project),
-            ["Archives", "Archives/a.md", "Notes 2/a.md", "Notes.md"]
+            ["Archives", "Archives/a.md", "Notes 2/a.md", "Notes bis.md"]
         );
-        documents::rename(project.app(), project.id(), path("Notes.md"), path("notes.md"), None).expect("moved");
+        documents::rename(
+            project.app(),
+            project.id(),
+            path("Notes bis.md"),
+            path("notes bis.md"),
+            None,
+        )
+        .expect("moved");
         documents::trash(project.app(), project.id(), path("Archives")).expect("in the trash");
-        assert_eq!(entries(&project), ["Notes 2/a.md", "notes.md"]);
+        assert_eq!(entries(&project), ["Notes 2/a.md", "notes bis.md"]);
     }
 
     #[test]
