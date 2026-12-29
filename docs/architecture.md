@@ -165,6 +165,7 @@ Stencil adds the styles of the components as `<style>` elements, which `style-sr
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm test`             | Components in a simulated DOM, the contract on the simulation, the theme compiled with Sass, the version equal in every file                                                                                                                |
 | `npm run test:browser` | The build (`www/`) in Chromium: the editor, the panels, the focus mode, the keyboard, a narrow window, the colors of both modes. `accessibility.browser.ts` checks WCAG 2.2 A and AA with axe-core on every state: add a line for a new one |
+| `npm run test:site`    | The website: see [below](#the-website)                                                                                                                                                                                                      |
 | `npm run test:e2e`     | The compiled application, on a real disk: see below                                                                                                                                                                                         |
 | `cargo test`           | The shell, its permissions, the generated types. `--features tauri/custom-protocol` embeds the page, without it its tests are left out                                                                                                      |
 
@@ -209,8 +210,9 @@ To add a scenario, write what the user does and wait for what the user sees (`se
 `.github/workflows/release.yml` makes them. When `main` has a version without a release, it builds the installers, installs and starts each one, and makes a **draft** with them, their checksums and the notes of `CHANGELOG.md`. The owner tries an installer, then publishes the draft: this makes the tag. A draft thrown away is made again with "Run workflow".
 
 1. Change the version in its five files (a test compares them), and write its notes in `CHANGELOG.md`, under `## <version> (<a few words>)`.
-2. Do what [security.md](security.md#before-a-release) asks.
-3. Merge the pull request, try the draft, publish it.
+2. Update the guide (`site/guide/`) for this version, and take its screenshots again (`npm run screenshots:site`): see [The website](#the-website).
+3. Do what [security.md](security.md#before-a-release) asks.
+4. Merge the pull request, try the draft, publish it.
 
 | System  | Installer                                                  | Good to know                                                                                             |
 | ------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -221,3 +223,21 @@ To add a scenario, write what the user does and wait for what the user sees (`se
 - **No installer for macOS for now**: the runners of GitHub for it were missing for the first release. `tauri.conf.json` keeps its settings, and the CI still compiles the application there. The job, which made a `.dmg` for both processors, is in `release.yml` at 364de72.
 - **No AppImage**: it would have to contain GStreamer and its codecs, or the music would depend on those of the system by chance.
 - **`npm run desktop:release`** adds `LICENSES.txt`, which `scripts/licences.mjs` writes from the packages of npm and Cargo. `desktop:build` does not need it.
+
+## The website
+
+`site/` is https://jezoock.github.io/scribouille/, which `.github/workflows/pages.yml` builds, tests and deploys from `main`. No framework: `build.mjs` writes plain pages in `site/dist/` with `marked` and Sass.
+
+| Where                          | What                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `landing.mjs`, `scribble.mjs`  | The first page, and its drawing                                                                                     |
+| `guide/*.md`                   | The user guide. `{{version}}` is the version of `package.json`, `![alt](name)` a screenshot of `images/`            |
+| `layout.mjs`, `site.scss`      | What every page has around its text, and the style, with the colors of `scss/_palette.scss`                         |
+| `build.mjs`                    | The pages and their order. It also renders `docs/*.md` and `CHANGELOG.md` where they are: a new doc is a line there |
+| `screenshots.mjs`, `novel.mjs` | The images, from the real page with its simulation, and the project they show                                       |
+| `test.mjs`                     | What a visitor gets, in Chromium                                                                                    |
+
+- **Links in Markdown are those of the repository**: `../../docs/git.md` becomes the page of the site, any other file its address on GitHub, and one that does not exist stops the build. The anchors are those of GitHub.
+- **No script, no other origin**: the content security policy of the pages allows nothing else than their style, fonts and images.
+- **The spaces and apostrophes of French** are put by the build, out of the code.
+- The typeface is Spectral, copied from `@fontsource/spectral` 6.0.1 with its license (`fonts/`).
