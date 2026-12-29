@@ -1,5 +1,6 @@
 # Build output and caches
 www/
+site/dist/
 .stencil/
 node_modules/
 package-lock.json
