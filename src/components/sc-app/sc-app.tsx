@@ -9,6 +9,7 @@ import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zo
 import { IconButton } from '../icon-button';
 import { isMac } from '../keys';
 import { enterProject, failedContext, type ProjectChoice } from '../projects';
+import type { ChooserChoice } from '../sc-projects/sc-projects';
 import type { SettingsTab } from '../sc-settings/tabs';
 import { fit, limits, loadPanels, maxWidth, narrowBelow, savePanels, sides, type Panels, type Side } from './layout';
 import { ariaShortcut, commandOf, shortcutLabel } from './shortcuts';
@@ -224,7 +225,7 @@ export class ScApp {
   private readonly save = async () => (await this.editor?.save()) ?? true;
 
   /** What the user chose in the chooser. The open project stays, with its tabs, until another one is there. */
-  private readonly leaveProject = async (choice: ProjectChoice | { kind: 'close' }) => {
+  private readonly leaveProject = async (choice: ChooserChoice) => {
     if (this.leaving || !this.project) return;
     this.leaving = true;
     try {

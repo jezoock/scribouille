@@ -8,6 +8,9 @@ import { untilSeen } from '../keyboard';
 import { NewProject, recentProjects, type ProjectChoice } from '../projects';
 import { matching } from './matching';
 
+/** What the user can do from the chooser. */
+export type ChooserChoice = ProjectChoice | { kind: 'close' };
+
 /** The space left around the chooser, in pixels. */
 const margin = 4;
 
@@ -37,7 +40,7 @@ export class ScProjects {
   /** What it opens under. Without one, it is at the top of the window. */
   @Prop() anchor?: HTMLElement;
   /** Does what the user chose: it stays busy until this is over. */
-  @Prop() choose!: (choice: ProjectChoice | { kind: 'close' }) => Promise<void>;
+  @Prop() choose!: (choice: ChooserChoice) => Promise<void>;
 
   /** Undefined until they are read. */
   @State() recent?: Project[];
@@ -84,7 +87,7 @@ export class ScProjects {
     dialog.style.maxHeight = box ? `calc(100vh - ${top! + margin}px)` : '';
   }
 
-  private async pick(choice: ProjectChoice | { kind: 'close' }) {
+  private async pick(choice: ChooserChoice) {
     if (this.busy) return;
     this.busy = true;
     try {
