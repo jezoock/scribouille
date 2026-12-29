@@ -1,5 +1,5 @@
 // The names of the entries of a project, as the user reads them. No state, no page.
-import { documentTypes, type DocumentType, type EntryPath } from './backend/generated';
+import { documentTypes, type DocumentType, type Entry, type EntryPath } from './backend/generated';
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
@@ -17,6 +17,9 @@ export const shortNameOf = (name: string) => {
   const [short] = splitName(name);
   return typeOfName(name) && short === short.trim() && !typeOfName(short) ? short : name;
 };
+
+/** The folder whose content the tree shows under an entry: its own path, the folder of a pair, or none. */
+export const contentsOf = (entry: Entry): EntryPath | null => (entry.kind === 'folder' ? entry.path : entry.children && entry.folder);
 
 const collator = new Intl.Collator('fr', { numeric: true });
 

@@ -58,16 +58,28 @@ describe('tags', () => {
     });
   });
 
+  it('goes through the documents that have children', () => {
+    const pair = (path: string, ...children: Entry[]) => ({ ...file(path), children }) as Entry;
+    const entries = [pair('Un.md', pair('Un/a.md', file('Un/a/x.md'))), pair('Deux.md', file('Deux/b.md'))];
+    const inside = filterEntries(entries, tags({ 'Un/a/x.md': ['r'] }), ['r']);
+    expect([[...inside.shown].sort(), inside.open]).toEqual([
+      ['Un.md', 'Un/a.md', 'Un/a/x.md'],
+      ['Un/a', 'Un'],
+    ]);
+    const whole = filterEntries(entries, tags({ 'Un.md': ['r'] }), ['r']);
+    expect([[...whole.shown].sort(), whole.open]).toEqual([['Un.md', 'Un/a.md', 'Un/a/x.md'], ['Un']]);
+  });
+
   it('sorts by the first tag of each entry, those without one last, folders first', () => {
     const entries = [file('a.md'), file('b.md'), file('c.md'), file('d.md'), folder('Z'), folder('Y')];
     const byPath = tags({ 'a.md': ['a10'], 'b.md': ['a10', 'r'], 'c.md': ['a2'], 'Z': ['r'] });
-    expect(sortEntries(entries, byPath).map(entry => entry.path)).toEqual(['Z', 'Y', 'b.md', 'c.md', 'a.md', 'd.md']);
-    expect(sortEntries(entries).map(entry => entry.path)).toEqual(['Y', 'Z', 'a.md', 'b.md', 'c.md', 'd.md']);
+    expect(sortEntries(entries, 'tag', byPath).map(entry => entry.path)).toEqual(['Z', 'Y', 'b.md', 'c.md', 'a.md', 'd.md']);
+    expect(sortEntries(entries, 'name').map(entry => entry.path)).toEqual(['Y', 'Z', 'a.md', 'b.md', 'c.md', 'd.md']);
   });
 
   it('gives the nodes their tags, after their names, and leaves out what a filter hides', () => {
     const byPath = tags({ 'Notes': ['r'], 'a.md': ['a2'] });
-    const nodes = toNodes(tree, { tags: byPath });
+    const nodes = toNodes(tree, { tags: byPath, order: 'name' });
     expect(nodes[1]).toMatchObject({ key: 'Notes', badges: [{ type: 'sc-tags' }, { label: 'À relire', type: 'tag-blue' }] });
     expect(nodes[0]).toMatchObject({ key: 'Actes', badges: [] });
     // A label says which of two files it is, even when a filter shows only one.
@@ -85,7 +97,7 @@ describe('tags', () => {
     const byPath = tags(assigned);
     const start = performance.now();
     const { shown } = filterEntries(folders, byPath, ['a2']);
-    toNodes(folders, { tags: byPath, byTag: true, shown });
+    toNodes(folders, { tags: byPath, order: 'tag', shown });
     const duration = performance.now() - start;
     console.info(`2,000 documents: ${duration.toFixed(0)} ms`);
     expect(shown.size).toBe(2040);
