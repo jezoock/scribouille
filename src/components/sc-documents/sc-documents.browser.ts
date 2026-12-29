@@ -258,7 +258,7 @@ describe('sc-documents', () => {
       await mount();
       await userEvent.click(header('folder'));
       await type('Brouillons');
-      await userEvent.click(find('.sc-app__project'));
+      await userEvent.click(find('.sc-app__bar'), { position: { x: 300, y: 10 } });
       await appears('Brouillons');
 
       await userEvent.click(label('Carte.png'));
@@ -450,7 +450,7 @@ describe('sc-documents', () => {
       await mount();
       await userEvent.click(row('Carte.png'), { button: 'right' });
       await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['tags', 'rename', 'move', 'trash']);
-      await userEvent.click(find('.sc-app__project'));
+      await userEvent.click(find('.sc-app__bar'), { position: { x: 300, y: 10 } });
       await gone('sc-menu');
 
       await page.viewport(1280, 260);

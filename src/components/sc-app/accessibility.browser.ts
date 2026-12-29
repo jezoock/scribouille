@@ -253,7 +253,11 @@ const states: Record<string, () => Promise<unknown>> = {
   },
 };
 
-const settled = () => Promise.all(document.getAnimations().map(animation => animation.effect?.getComputedTiming().iterations !== Infinity && animation.finished.catch(() => {})));
+const settled = async () => {
+  // A tooltip stays a moment once the pointer left it, over what is under its button.
+  await expect.poll(() => query('.ds-tooltip.--is-shown:not(:focus-within)')).toBeNull();
+  await Promise.all(document.getAnimations().map(animation => animation.effect?.getComputedTiming().iterations !== Infinity && animation.finished.catch(() => {})));
+};
 
 const describeNodes = ({ id, help, nodes }: Result) =>
   nodes

@@ -8,6 +8,8 @@ Trois fonctions sont prévues, pas plus : écrire dans des fichiers ordinaires, 
 
 On peut ouvrir un dossier, écrire dans ses documents, les ranger, leur donner des tags, les synchroniser avec GitHub, écouter de la musique, et faire relire ses textes par un LLM.
 
+Un seul projet est ouvert à la fois. Pour passer à un autre sans le fermer, on clique sur son nom au-dessus de l'arborescence, ou `Ctrl+Maj+O` (`Maj+Cmd+O` sur un Mac) de n'importe où, mode concentration compris : la liste des projets récents se filtre en tapant, et propose aussi d'ouvrir un dossier, de créer un projet ou de fermer celui-ci. Chaque projet retrouve ses onglets et ses dossiers ouverts.
+
 La musique est jouée par [mPlay3r](https://github.com/jezoock/mPlay3r), à partir des fichiers de l'ordinateur. Une ligne de la barre du haut suffit pour lire, mettre en pause ou changer de morceau sans quitter le texte. Le lecteur complet (liste de lecture, volume, égaliseur) est dans le panneau de droite, fermé au premier démarrage : `Ctrl+Maj+M`, ou `Maj+Cmd+M` sur un Mac. La musique continue quand le panneau est fermé, en mode concentration, et quand on change de projet. La liste est retrouvée au démarrage suivant. Le lecteur complet est en anglais, sans addons, et on y ajoute des fichiers avec ses boutons : les y déposer depuis un autre logiciel ne marche pas encore.
 
 ### La relecture par un LLM

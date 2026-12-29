@@ -57,11 +57,12 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 ## The window
 
-`sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project, the look, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
+`sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project and its choice, the look, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
 
 | Component       | What                                                   | Lives                                                  |
 | --------------- | ------------------------------------------------------ | ------------------------------------------------------ |
 | `sc-welcome`    | Without an open project: open, create, recent projects | While no project is open                               |
+| `sc-projects`   | The chooser of the projects, in a dialog               | While it is open                                       |
 | `sc-documents`  | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
 | `sc-editor`     | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
 | `sc-review`     | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                                       |
@@ -72,9 +73,11 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-settings-*` | A section of the settings: appearance, AI, sound, data | From the first time its tab is shown                   |
 
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
+- **One project at a time, without closing**: the name of the project above the tree (a button of `sc-app`), or Ctrl+Shift+O from anywhere, opens `sc-projects`. `sc-app` does what is chosen there: it saves every document, then opens the other project over the open one, which the shell closes by itself (PRJ-2) and keeps when the other cannot be opened. The zones of a project are keyed by its id, so nothing of one is left in the other, and what they still say once removed is not listened to. The chooser stays, modal, until this is done: nothing can be typed between the save and the change. Then the keyboard goes to the text when a tab is back, else to the tree (`sc-documents.focusTree`). The bar shows the name only when the tree does not.
+- **Shared with the welcome screen** (`components/projects.tsx`): the list of the recent projects, how one is opened, and the name of a new one.
 - **Panels**: at the first start, the documents are open and the music is closed. Their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
 - **Focus mode**: only the text and the button that leaves it. Not kept between two starts.
-- **Shortcuts** (`sc-app/shortcuts.ts`, read and named by `keys.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music; Ctrl+comma the settings, also without a project and in the focus mode; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types, and added to the list of the settings (`sc-settings/shortcut-list.ts`).
+- **Shortcuts** (`sc-app/shortcuts.ts`, read and named by `keys.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+O another project (not P, which prints in WebView2), Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music; Ctrl+comma the settings, also without a project and in the focus mode; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types, and added to the list of the settings (`sc-settings/shortcut-list.ts`).
 - **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus.
 
 ### Between the zones
@@ -84,12 +87,15 @@ The types of the details are in `src/zones.ts`.
 | From           | To         | How                                                                                           |
 | -------------- | ---------- | --------------------------------------------------------------------------------------------- |
 | `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                       |
+| `sc-app`       | documents  | `focusTree()` after a change of project without a document                                    |
+| `sc-app`       | the text   | `hasDocument()` after a change of project: whether the tabs of the last time have one         |
+| `sc-projects`  | `sc-app`   | property `choose(choice)`, waited for; event `scProjectsClose`                                |
 | `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                              |
 | `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                           |
 | `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash |
 | the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                 |
 | the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                  |
-| `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                   |
+| `sc-app`       | the text   | `save()` before the project closes or gives its place: false keeps the project                |
 | `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
 | `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
 | `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions   |

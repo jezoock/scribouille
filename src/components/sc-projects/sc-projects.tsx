@@ -9,7 +9,7 @@ import { NewProject, recentProjects, type ProjectChoice } from '../projects';
 import { matching } from './matching';
 
 /** The space left around the chooser, in pixels. */
-const margin = 8;
+const margin = 4;
 
 interface Option {
   id: string;
@@ -77,7 +77,7 @@ export class ScProjects {
     const dialog = this.host.querySelector('dialog');
     if (!dialog?.style) return;
     const box = this.anchor?.isConnected && this.anchor.checkVisibility?.() ? this.anchor.getBoundingClientRect() : undefined;
-    const top = box && box.bottom + margin / 2;
+    const top = box && box.bottom + margin;
     dialog.style.margin = box ? '0' : '';
     dialog.style.left = box ? `${Math.max(margin, Math.min(box.left, window.innerWidth - dialog.offsetWidth - margin))}px` : '';
     dialog.style.top = box ? `${top}px` : '';
