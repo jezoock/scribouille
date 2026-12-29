@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -116,7 +116,25 @@ impl Installed {
     }
 }
 
-pub type Plugins = Arc<OnceLock<Installed>>;
+#[derive(Default)]
+pub struct Shared {
+    folder: OnceLock<PathBuf>,
+    installed: RwLock<Installed>,
+}
+
+pub type Plugins = Arc<Shared>;
+
+impl Shared {
+    fn read_again(&self) {
+        if let Some(folder) = self.folder.get() {
+            *self.installed.write().expect("not poisoned") = Installed::read(folder);
+        }
+    }
+
+    fn sleeps(&self, command: &str) -> bool {
+        self.installed.read().expect("not poisoned").sleeps(command)
+    }
+}
 
 /// The page embedded in the application, and the files of the plugins under `/plugins/`: the same origin for both.
 struct AssetsWithPlugins<R: Runtime> {
@@ -129,13 +147,18 @@ impl<R: Runtime> Assets<R> for AssetsWithPlugins<R> {
     fn setup(&self, app: &App<R>) {
         self.embedded.setup(app);
         if let Ok(folder) = app.path().app_config_dir() {
-            let _ = self.plugins.set(Installed::read(&folder.join("plugins")));
+            let _ = self.plugins.folder.set(folder.join("plugins"));
+            self.plugins.read_again();
         }
     }
 
     fn get(&self, key: &AssetKey) -> Option<Cow<'_, [u8]>> {
         if key.as_ref().starts_with("/plugins/") {
-            return self.plugins.get()?.serve(key.as_ref()).map(Cow::Owned);
+            // The page starts, or starts again after an update.
+            if key.as_ref() == LIST {
+                self.plugins.read_again();
+            }
+            return self.plugins.installed.read().ok()?.serve(key.as_ref()).map(Cow::Owned);
         }
         self.embedded.get(key)
     }
@@ -180,10 +203,7 @@ pub fn gate<R: Runtime>(
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     let plugins = plugins.clone();
     move |invoke| {
-        if plugins
-            .get()
-            .is_some_and(|installed| installed.sleeps(invoke.message.command()))
-        {
+        if plugins.sleeps(invoke.message.command()) {
             invoke.resolver.reject("sleeps: no plugin asked for it");
             return true;
         }
@@ -223,11 +243,7 @@ impl<R: Runtime> Plugin<R> for Gated<R> {
         self.plugin.on_event(app, event)
     }
     fn extend_api(&mut self, invoke: Invoke<R>) -> bool {
-        if self
-            .plugins
-            .get()
-            .is_some_and(|installed| installed.sleeps(self.plugin.name()))
-        {
+        if self.plugins.sleeps(self.plugin.name()) {
             invoke.resolver.reject("sleeps: no plugin asked for it");
             return true;
         }

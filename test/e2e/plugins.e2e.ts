@@ -1,4 +1,5 @@
 // TRIAL (T26): see docs/plugins.md.
+import { rm } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { describe, expect } from 'vitest';
@@ -128,6 +129,33 @@ describe('a plugin on the disk', () => {
     await app.close();
   });
 
+  scenario('is updated, then removed, when the page loads again', async computer => {
+    await prepare(computer);
+    await installPlugin(folder(computer));
+    const app = await computer.start();
+    await app.click('.sc-welcome__project', 'Roman');
+    await app.open('Notes');
+    await app.click('[data-view="list"]');
+    await app.sees('essai-card');
+    // What the application will do after an update: it has saved everything, and the project opens again by itself.
+    const reload = async () => {
+      await app.run(() => location.reload());
+      await app.until('the new page', () => !('problems' in window) && document.readyState === 'complete');
+      await app.ready();
+    };
+    await installPlugin(folder(computer), { version: '1.1.0' });
+    await reload();
+    await app.click('[data-view="list"]');
+    await app.sees('essai-card');
+    expect(await app.run(() => [...document.querySelectorAll('link[href^="/plugins/"]')].map(link => link.getAttribute('href')))).toEqual(['/plugins/essai/1.1.0/style.css']);
+
+    await rm(folder(computer), { recursive: true });
+    await reload();
+    await app.canWrite('Notes');
+    await app.seesNo('[data-view="list"]');
+    await app.close();
+  });
+
   scenario('serves its own files only, and wakes up only what it asks for', async computer => {
     await prepare(computer);
     await installPlugin(folder(computer));
@@ -202,19 +230,27 @@ describe('a plugin on the disk', () => {
       console.log('page', fromPage, received);
       expect(received).toBe(0);
       console.log('worker', await fromWorker(), received);
-      const inFrame = await app.run(
-        url =>
-          new Promise<string>(resolve => {
-            document.body.append(Object.assign(document.createElement('iframe'), { src: `/plugins/essai/1.0.0/image.svg#${url}` }));
-            setTimeout(() => resolve(document.title), 2000);
-          }),
-        address,
-      );
-      console.log('frame', inFrame, received);
+      const fromFrame = () =>
+        app.run(
+          url =>
+            new Promise<string>(resolve => {
+              document.body.append(Object.assign(document.createElement('iframe'), { src: `/plugins/essai/1.0.0/image.svg#${url}` }));
+              setTimeout(() => resolve(document.title), 2000);
+            }),
+          address,
+        );
+      console.log('frame', await fromFrame(), received);
       const before = received;
       // The same page with one more line in its policy.
-      await app.run(() => document.head.append(Object.assign(document.createElement('meta'), { httpEquiv: 'Content-Security-Policy', content: "worker-src 'none'" })));
+      await app.run(() =>
+        document.head.append(Object.assign(document.createElement('meta'), { httpEquiv: 'Content-Security-Policy', content: "worker-src 'none'; frame-src 'none'" })),
+      );
       console.log('worker, with worker-src none', await fromWorker(), received);
+      await app.run(() => {
+        document.title = 'nothing';
+        document.querySelectorAll('iframe').forEach(frame => frame.remove());
+      });
+      console.log('frame, with frame-src none', await fromFrame(), received);
       expect(received).toBe(before);
       await app.run(() => (window.problems = []));
       await app.close();
