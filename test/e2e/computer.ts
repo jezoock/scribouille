@@ -36,6 +36,8 @@ declare global {
 export class Computer {
   display = '';
   readonly log: string;
+  /** More variables for the application. */
+  readonly environment: Record<string, string> = {};
   private readonly system = systemOf(process.platform);
   private readonly applications: Application[] = [];
   private shutDown?: () => Promise<void>;
@@ -173,6 +175,14 @@ export class Application {
         focus.call(this, options);
       };
     });
+  }
+
+  /** The page loads again after this, and the test listens to the new one. */
+  async reloads(act: () => Promise<void>) {
+    await this.checkProblems();
+    await act();
+    await this.until('the page that loads again', () => !window.problems);
+    await this.ready();
   }
 
   /** Runs a function in the page. It is sent as a text: it only knows its arguments, and what the page has. */

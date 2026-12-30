@@ -17,6 +17,9 @@ use crate::projects::{self, Native, Project, ProjectId, Projects};
 use crate::settings::SettingsStore;
 use crate::watch::{lock, Folder};
 
+/// Held by a test that changes the types of document: their list is the one of the whole process.
+pub static DOCUMENT_TYPES: Mutex<()> = Mutex::new(());
+
 /// A folder of its own, removed at the end of the test.
 pub struct TemporaryFolder(PathBuf);
 

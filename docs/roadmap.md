@@ -88,8 +88,8 @@ La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'o
 | T31 | Ordre libre, et paires document + dossier, dans l'arborescence                                                 | –             | terminée |
 | T27 | Contrat des plugins : ce qu'ils ajoutent, ce qu'ils peuvent demander                                           | T26           | terminée |
 | T41 | Un document ouvert, partagé entre les onglets et une vue : un seul enregistrement automatique, un seul conflit | T26           | terminée |
-| T28 | Catalogue, téléchargement, vérification, mise à jour, retrait                                                  | T27           | à faire  |
-| T29 | Fenêtre construite à partir des plugins installés, onglet « Plugins » des réglages                             | T27, T30      | à faire  |
+| T28 | Catalogue, téléchargement, vérification, mise à jour, retrait, onglet « Plugins » des réglages                 | T27           | terminée |
+| T29 | Fenêtre construite à partir des plugins installés                                                              | T27, T30      | terminée |
 | T32 | Plugin Scénario                                                                                                | T28, T29      | à faire  |
 | T33 | Plugin Musique                                                                                                 | T28, T29      | à faire  |
 | T34 | Plugin Relecture par un CLI                                                                                    | T28, T29      | à faire  |

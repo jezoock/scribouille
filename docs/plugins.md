@@ -2,31 +2,33 @@
 
 How a plugin extends the application: what is true now, then what is still a draft, with the task that builds it. The reasons and the measures come from the trial (T26), whose prototype is at commit [`743921f`](https://github.com/jezoock/scribouille/commit/743921f8c37f0bf0ed70a71175937732421868b2).
 
-**Now**: the application starts the signed plugins of a folder of the disk, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). There is no official plugin, no download (T28), and no key: a release starts no plugin.
+**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). There is no official plugin, no catalogue and no key: a release starts no plugin, and its catalogue is empty.
 
-| What                                                 | Where                                                                   |
-| ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| The folder, the refusals, what sleeps                | `src-tauri/src/plugins/mod.rs`                                          |
-| The manifest and its rules                           | `src-tauri/src/plugins/manifest.rs`                                     |
-| The public keys                                      | `src-tauri/src/plugins/keys.rs`                                         |
-| The files that the page gets                         | `src-tauri/src/plugins/assets.rs`                                       |
-| What a plugin exports and gets, for its authors      | `src/plugins/api.ts`                                                    |
-| A plugin that runs, and all those of the window      | `src/plugins/plugin.ts`, `src/plugins/host.ts`                          |
-| The shortcuts, and those that are refused            | `src/plugins/shortcuts.ts`                                              |
-| A start without plugins, after one that never ended  | `src/plugins/start.ts`                                                  |
-| A place of the window that a plugin fills            | `sc-plugin-zone`, in `src/components/`; `sc-app` has the places         |
-| The types of document, those of the plugins included | `DocumentType` in `src-tauri/src/documents.rs`, `src/document-types.ts` |
-| The build and the signature                          | `scripts/plugin.mjs`                                                    |
-| An example, that the tests use                       | `test/plugins/sample/`                                                  |
+| What                                                 | Where                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| The folder, the refusals, what sleeps                | `src-tauri/src/plugins/mod.rs`                                             |
+| The manifest and its rules                           | `src-tauri/src/plugins/manifest.rs`                                        |
+| The catalogue, the download, each change             | `catalogue.rs`, `download.rs` and `change.rs`, in `src-tauri/src/plugins/` |
+| Their settings                                       | `src/components/sc-settings-plugins/`                                      |
+| The public keys                                      | `src-tauri/src/plugins/keys.rs`                                            |
+| The files that the page gets                         | `src-tauri/src/plugins/assets.rs`                                          |
+| What a plugin exports and gets, for its authors      | `src/plugins/api.ts`                                                       |
+| A plugin that runs, and all those of the window      | `src/plugins/plugin.ts`, `src/plugins/host.ts`                             |
+| The shortcuts, and those that are refused            | `src/plugins/shortcuts.ts`                                                 |
+| A start without plugins, after one that never ended  | `src/plugins/start.ts`                                                     |
+| A place of the window that a plugin fills            | `sc-plugin-zone`, in `src/components/`; `sc-app` has the places            |
+| The types of document, those of the plugins included | `DocumentType` in `src-tauri/src/documents.rs`, `src/document-types.ts`    |
+| The build, the signature, the publication            | `scripts/plugin.mjs`, `scripts/catalogue.mjs`                              |
+| An example, that the tests use                       | `test/plugins/sample/`                                                     |
 
 ## The folder
 
 `plugins/`, in the local data folder of the application (`~/.local/share/io.github.jezoock.scribouille` on Linux, `%LOCALAPPDATA%\io.github.jezoock.scribouille` on Windows, `~/Library/Application Support/io.github.jezoock.scribouille` on macOS):
 
-- `installed.json` says which version of each plugin is in use, and whether it is on: `{ "version": 1, "plugins": { "columns": { "version": "1.0.0", "on": true } } }`. Without it, or when it cannot be read, there is no plugin;
+- `installed.json` says which version of each plugin is in use, and whether it is on, and the number of the last catalogue: `{ "version": 1, "catalogue": 4, "plugins": { "columns": { "version": "1.0.0", "on": true } } }`. Without it, or when it cannot be read, there is no plugin;
 - `<id>/<version>/` has `plugin.json`, its signature `plugin.json.sig`, and the files.
 
-Rust reads it once, when the application starts, and believes nothing of it: any program of the user can write there. `plugin_list` then says of each plugin whether it is `ready`, `off`, or `refused` with a reason. One that is refused changes nothing for the others.
+Rust reads it when the application starts and after each change, and believes nothing of it: any program of the user can write there. `plugin_list` then says of each plugin whether it is `ready`, `off`, or `refused` with a reason. One that is refused changes nothing for the others. At the start, Rust also removes what `installed.json` does not name: an installation that was cut short, and the old versions.
 
 | Reason        | When                                                                                   |
 | ------------- | -------------------------------------------------------------------------------------- |
@@ -131,7 +133,7 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 
 ### A start that never ends
 
-A plugin that stops the page at each start would lock the user out. So `sc-app` leaves a mark in `localStorage` (`sc-start`) before the plugins can run, and removes it 10 seconds after the first display, or when the window closes or loads again: a page that is stopped does none of these. When the mark is there at the next start, this one is without plugins and says so. The one after has them again.
+A plugin that stops the page at each start would lock the user out. So `sc-app` leaves a mark in `localStorage` (`sc-start`) before the plugins can run, and removes it 10 seconds after the first display, or when the window closes or loads again: a page that is stopped does none of these. When the mark is there at the next start, this one is without plugins and says so, and where one can be turned off or removed: the settings list them as usual. The one after has them again. The page that loads again after a change of the plugins ends its start as usual.
 
 Their documents are then plain texts, and what they kept is untouched. An application that is killed in its first 10 seconds also starts once without plugins: this costs nothing, and nothing can tell the two apart.
 
@@ -143,6 +145,23 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 - The tag of its own elements starts with its id: `columns-card`.
 - An element in Stencil has no `componentOnReady` in a plugin: to put the keyboard in one that was just made, give it a method that waits for its `componentDidLoad`, as `sample-card` does.
 - **The custom properties `--sc-*`** work in its CSS and follow the mode. They are a contract: renaming one breaks plugins.
+
+## Installing, updating, removing
+
+`Réglages > Plugins` shows what is installed. Nothing is asked to the network before the button of the catalogue, and the page only sends an id and a version, which must be in the catalogue it was given.
+
+| Step             | What happens                                                                                                                                                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Catalogue**    | One file, `catalogue.json`. Its signature is checked, and its number is not lower than the last one seen                                                                                                                                                                    |
+| **Install**      | Rust downloads the plugin in a hidden folder and checks it: the manifest is signed, has this id and this version, says the same `needs` as the catalogue, and each file has its SHA-256. The folder is then renamed, checked as at the start, and `installed.json` names it |
+| **Update**       | The same, only when the user asks. The old version stays in use until `installed.json` names the new one, and goes away at the next start. An update that needs more native code asks first                                                                                 |
+| **Turn on, off** | `installed.json` only                                                                                                                                                                                                                                                       |
+| **Remove**       | `installed.json`, then the folder. What the plugin kept with `api.storage` stays. No document is touched                                                                                                                                                                    |
+
+- **The page loads again after each change**, since it cannot forget a module: `sc-app` saves every text first (nothing changes when it cannot), and the settings open again on what was done (`sc-settings-plugins/change.ts`). This ends the music and a proposal that waits. A change is refused while a review or a synchronisation works.
+- **When something fails, nothing has changed.** Only the write of `installed.json` counts, and it is atomic. A second application that starts meanwhile removes what is being installed: the installation fails, and can be done again.
+- **The download** (`download.rs`): [where it connects](security.md#where-it-connects). `ureq` and the TLS of the system, less than `rustls` in the binary. No archive, so no code to unpack.
+- A plugin that this version of the application cannot have is in the catalogue, with the reason.
 
 ## Native code that sleeps
 
@@ -163,7 +182,45 @@ The folder has a `plugin.json` without `main`, `styles` nor `files`, an `index.t
 
 - The build refuses the components of dot-stash and of k-meleon, and a tag that does not start with the id.
 - The components have their own runtime of Stencil, cut down to what they use: 14 kB for a small one. Those of the application cannot be shared: it has the lazy runtime, under names that change with each build.
+- Without `--key`, it is not signed.
 - To try it, copy the folder in `plugins/`, write `installed.json`, and start an application that has the public key. With the key of the tests, that is `npm run desktop:test`, and `--key test/plugins/protects-nothing.key`.
+
+## Publishing
+
+The catalogue is the folder `catalogue/` of the branch `main`: GitHub gives its files as they are, so **merging is publishing**. There is none yet.
+
+```text
+catalogue/
+  catalogue.json                { "signed": "<the list, as a text>", "signature": "…" }
+  columns/1.0.0/plugin.json     and its signature, plugin.json.sig, and its files
+```
+
+1. **Build**, on any computer, without a key. It builds each version of `plugins/` that is not signed yet, and writes `catalogue/list.json`: the last version of each plugin, and the next number.
+
+   ```sh
+   node scripts/catalogue.mjs build
+   ```
+
+   Commit `catalogue/` on a branch, for the owner.
+
+2. **Sign**, on the computer of the owner, without a build (after `npm ci`). Look at what is signed: the `plugin.json` of each new version, and `list.json`. The password is asked for each.
+
+   ```sh
+   node scripts/catalogue.mjs sign --key "$HOME/scribouille-1.key"
+   ```
+
+   It does `npx tauri signer sign --private-key-path "$HOME/scribouille-1.key" <file>` for each file that it names, which also works by hand. `node scripts/catalogue.mjs sign`, without a key, then puts the list and its signature in `catalogue.json`.
+
+3. **Check, commit, merge.** A test of Rust installs the whole catalogue with the keys of `OWNER`, and fails when a file or a signature is wrong:
+
+   ```sh
+   cargo test --features tauri/custom-protocol the_catalogue_of_the_repository
+   ```
+
+- **A version that is signed never changes**: change the version in `plugins/<id>/plugin.json`. The old folders can go in a later publication.
+- To take a plugin out of the catalogue, remove its folder and do the three steps. Those who have it keep it.
+- **An application refuses a catalogue whose number is lower than the last one it saw.** So never publish an older `catalogue.json` again: publish a new one.
+- GitHub keeps a file for a few minutes: a new version is not there at once.
 
 ## Trust
 
@@ -176,11 +233,11 @@ The folder has a `plugin.json` without `main`, `styles` nor `files`, an `index.t
 
 ### The keys of the owner
 
-They are not made yet. Once, on the computer of the owner, out of the repository, each with its own password:
+They are not made yet. Once, on the computer of the owner, out of the repository, each with its own password. The commands are the same in PowerShell, where `npx.cmd` takes the place of `npx` when the system refuses to run a script:
 
 ```sh
-npx tauri signer generate -w ~/scribouille-1.key
-npx tauri signer generate -w ~/scribouille-2.key
+npx tauri signer generate -w "$HOME/scribouille-1.key"
+npx tauri signer generate -w "$HOME/scribouille-2.key"
 ```
 
 1. Put the content of the two `.pub` files in `OWNER`, in `src-tauri/src/plugins/keys.rs`, as two texts, and commit it.
@@ -189,7 +246,7 @@ npx tauri signer generate -w ~/scribouille-2.key
 
 ### The key of the tests
 
-`test/plugins/protects-nothing.key` is in the repository, without a password: **anyone can sign with it**. The application accepts it with the feature `test-plugin-key` of Cargo only, which `npm run desktop:test` sets for the end-to-end tests. Three things keep it out of a release: `desktop:release` does not set the feature, it fails when `scripts/release-keys.mjs` finds the key in the binary, and a scenario checks that this script finds it in the application of the tests.
+`test/plugins/protects-nothing.key` is in the repository, without a password: **anyone can sign with it**. The application accepts it with the feature `test-plugin-key` of Cargo only, which `npm run desktop:test` sets for the end-to-end tests. With this feature, `SCRIBOUILLE_TEST_CATALOGUE=<port>` also takes the catalogue from `http://127.0.0.1:<port>/`. Three things keep both out of a release: `desktop:release` does not set the feature, it fails when `scripts/release-keys.mjs` finds one of them in the binary, and a scenario checks that this script finds them in the application of the tests.
 
 ## Still a draft
 
@@ -218,19 +275,6 @@ interface PluginApi {
 - **`entries`** (T36).
 - **`registerEditorPanel`** (T34) also gives the document to `mount(element, document)`. The review reads the text or the selection, puts a proposal in the place of the text, and replaces it in one undo step.
 - **`needs`** gets `music` (T33: reads the audio files that the user chose) and `llmApi` (T38: sends a text to a service, with the key in Rust).
-
-### Installing them (T28)
-
-| Step        | What happens                                                                                                                      |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Install** | Rust downloads in a hidden folder, checks everything, then renames it, and writes `installed.json`                                |
-| **Update**  | Only when the user asks. The new version is installed beside, then the page loads again. The old one is removed at the next start |
-| **Remove**  | Save, stop, the folder goes away, the page loads again. Its settings stay, unless the user says otherwise. No document is touched |
-
-- **What Rust checks**: the signature of the catalogue, and that its number is not lower than the last one seen; the signature of the manifest, that its id and version are those asked for, not older than the installed one; the size and the SHA-256 of each file.
-- **The download**: `ureq` with `native-tls`, 0.48 MB in the binary, from an address that Rust makes, to `github.com` and `*.githubusercontent.com` only. `rustls` is 2.13 MB with its own list of authorities, and `curl` is not on every Linux. On Linux, `libssl3t64` is one more dependency of the `.deb`. No archive: a manifest and its few files, so no code to unpack. The page never gives an address.
-- The catalogue says each `needs` in plain words before the installation, and an update that asks for one more asks the user again. It says once what any plugin can do: read and write the documents of the open project.
-- Rust only reads the folder at the start: an installation has to make it read again, before the page loads again.
 
 ### Taking the first ones out (T32 to T35)
 

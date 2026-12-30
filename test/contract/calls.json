@@ -237,6 +237,26 @@
   "plugin_list": [
     {}
   ],
+  "plugin_catalogue": [
+    {}
+  ],
+  "plugin_install": [
+    {
+      "id": "columns",
+      "version": "1.0.0"
+    }
+  ],
+  "plugin_switch": [
+    {
+      "id": "columns",
+      "on": false
+    }
+  ],
+  "plugin_remove": [
+    {
+      "id": "columns"
+    }
+  ],
   "window_close": [
     {
       "saved": true

@@ -22,6 +22,7 @@ describe('the simulation', () => {
       receiveNextSync: controls.receiveNextSync,
       conflictNextSync: controls.conflictNextSync,
       setPlugins: controls.setPlugins,
+      setCatalogue: controls.setCatalogue,
       scriptNextRun: end => controls.scriptNextRun(end === 'done' ? {} : end === 'never' ? { endless: true } : { error: end }),
     };
   });

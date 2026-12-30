@@ -1,7 +1,6 @@
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import type { Backend } from '../../backend/backend';
 import type { Plugin, PluginManifest } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
@@ -75,7 +74,8 @@ const mount = async (plugins: [PluginManifest, Activate | undefined][], { backen
   const [project] = await backend.projects.recent();
   if (!localStorage.getItem(`sc-tabs:${project.id}`)) localStorage.setItem(`sc-tabs:${project.id}`, JSON.stringify({ paths: [first], front: first }));
   const app = document.createElement('sc-app');
-  app.backend = { ...backend, plugins: { ...backend.plugins, list: async () => installed } } as Backend;
+  backend.controls.setPlugins(installed);
+  app.backend = backend;
   const imports: string[] = [];
   app.pluginLoader = {
     importModule: async address => {
@@ -605,6 +605,82 @@ describe('a plugin that fails', () => {
     backend.controls.requestClose();
     await expect.poll(() => localStorage.getItem('sc-start')).toBeNull();
     await mount([cards()], { backend, ready: '#test-cards' });
+  });
+});
+
+describe('a change of the plugins', () => {
+  const plugins = texts.settings.plugins;
+
+  it('saves the view and the documents, then loads again on the settings, without what the plugin added', async () => {
+    const steps: string[] = [];
+    const [added, activate] = cards({ save: async () => steps.push('save') > 0 });
+    const withSection: [PluginManifest, Activate] = [
+      { ...added, settings: [{ id: 'main', label: 'Cartes' }] },
+      async api => {
+        await activate(api);
+        api.registerSettings('main', button('main'));
+      },
+    ];
+    const { app, backend } = await mount([withSection]);
+    const { write } = backend.documents;
+    backend.documents.write = (...args) => {
+      steps.push('write');
+      return write(...args);
+    };
+    app.reload = () => {
+      window.dispatchEvent(new Event('pagehide'));
+      steps.push(`reload ${localStorage.getItem('sc-start') ?? 'as usual'}`);
+    };
+    await shortcut('L');
+    await hasFocus('#test-cards');
+    (await find<HTMLScEditorElement>('sc-editor').store.use(first)).edit('Du haut de la carte.');
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-cards--main'));
+    await appears('#test-main');
+    await userEvent.click(find('#sc-settings-tab-plugins'));
+    await appears('[data-plugin="cards"] [data-action="remove"]');
+    await userEvent.click(find('[data-plugin="cards"] [data-action="remove"]'));
+    await appears('sc-settings-plugins [data-answer="confirm"]');
+    await userEvent.click(find('sc-settings-plugins [data-answer="confirm"]'));
+    await expect.poll(() => steps).toEqual(['save', 'write', 'reload as usual']);
+    expect(await backend.plugins.list()).toEqual([]);
+
+    await mount([], { backend, ready: 'sc-settings-plugins' });
+    await expect.poll(() => find('.sc-settings-plugins__news').textContent).toBe(plugins.wasRemoved('Plugin cards'));
+    expect(find('.sc-settings__tabs [aria-selected="true"]').id).toBe('sc-settings-tab-plugins');
+    expect([...document.querySelectorAll('.sc-settings__tabs [role="tab"]')].map(tab => tab.textContent)).toEqual(Object.values(texts.settings.tabs));
+    await userEvent.keyboard('{Escape}');
+    await appears(text);
+    expect(written()).toBe('Du haut de la carte.');
+  });
+
+  it('is refused while the view cannot be saved', async () => {
+    const { app, backend } = await mount([cards({ save: async () => false })]);
+    app.reload = vi.fn();
+    await shortcut('L');
+    await hasFocus('#test-cards');
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-plugins'));
+    await appears('[data-plugin="cards"] [role="switch"]');
+    await userEvent.click(find('[data-plugin="cards"] [role="switch"]'));
+    await expect.poll(() => find('[data-failure="installed-cards"]').textContent).toContain(plugins.unsaved);
+    expect(app.reload).not.toHaveBeenCalled();
+    expect((await backend.plugins.list())[0].state.kind).toBe('ready');
+  });
+
+  it('is possible after a start without them, which says where', async () => {
+    localStorage.setItem('sc-start', 'never ended');
+    const { app, backend, imports } = await mount([cards()]);
+    app.reload = vi.fn();
+    expect(notice()).toContain(`«\u00a0${texts.settings.tabs.plugins}\u00a0»`);
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-plugins'));
+    await appears('[data-plugin="cards"] [role="switch"]');
+    expect(visible('[data-plugin="cards"] [data-action="remove"]')).toBe(true);
+    await userEvent.click(find('[data-plugin="cards"] [role="switch"]'));
+    await expect.poll(() => vi.mocked(app.reload!).mock.calls.length).toBe(1);
+    expect((await backend.plugins.list())[0].state.kind).toBe('off');
+    expect(imports).toEqual([]);
   });
 });
 

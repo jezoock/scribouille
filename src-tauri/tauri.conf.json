@@ -57,7 +57,7 @@
     "linux": {
       "deb": {
         "section": "editors",
-        "depends": ["libc6 (>= 2.39)", "libwebkit2gtk-4.1-0 (>= 2.40)", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good"],
+        "depends": ["libc6 (>= 2.39)", "libwebkit2gtk-4.1-0 (>= 2.40)", "libssl3t64", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good"],
         "recommends": ["git (>= 1:2.38)", "gstreamer1.0-libav"]
       }
     }

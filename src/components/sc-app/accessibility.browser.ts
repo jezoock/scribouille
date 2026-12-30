@@ -1,6 +1,7 @@
 import axe, { type Result } from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import type { AvailablePlugin, Plugin, PluginManifest } from '../../backend/generated';
 import type { Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 
@@ -31,6 +32,19 @@ const press = async (selector: string) => {
 const node = (path: string) => `.ds-tree__item[data-key="${path}"]`;
 const dialog = 'dialog[open]';
 const text = 'sc-document:not([hidden]) .km-editor__content';
+
+const available: AvailablePlugin = { id: 'columns', version: '1.0.0', name: 'Colonnes', description: 'Des colonnes.', size: 12000, needs: [], refusal: null };
+const plugins = (): Plugin[] => {
+  const { id, version, name, description, needs } = available;
+  const manifest: PluginManifest = {
+    ...{ id, version, name, description, needs, api: 1, app: '0.1.0', main: 'main.js', styles: [], files: {} },
+    ...{ textTypes: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+  };
+  return [
+    { id, version, name, state: { kind: 'off', manifest } },
+    { id: 'late', version, name: null, state: { kind: 'refused', reason: { code: 'file', path: 'main.js' } } },
+  ];
+};
 
 let backend: Simulation;
 
@@ -191,6 +205,23 @@ const states: Record<string, () => Promise<unknown>> = {
   'the settings, AI': () => settings('ai'),
   'the settings, sound': () => settings('sound'),
   'the settings, data': () => settings('data'),
+  'the settings, plugins': async () => {
+    await mount();
+    backend.controls.setPlugins(plugins());
+    backend.controls.setCatalogue([
+      { ...available, version: '1.1.0', needs: ['llm'] },
+      { ...available, id: 'music' },
+    ]);
+    await click('[data-settings]');
+    await click('#sc-settings-tab-plugins');
+    await click('[data-action="catalogue"]');
+    await appears('[data-action="install"]');
+  },
+  'the settings, plugin to update': async () => {
+    await states['the settings, plugins']();
+    await click('[data-action="install"]');
+    await appears('sc-settings-plugins dialog[open]');
+  },
   'the settings, shortcuts': () => settings('shortcuts'),
   'the link to a repository': async () => {
     await mount();

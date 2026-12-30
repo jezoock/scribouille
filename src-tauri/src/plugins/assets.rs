@@ -36,7 +36,7 @@ impl<R: Runtime> Assets<R> for WithPlugins<R> {
             return self.embedded.get(key);
         }
         let plugins = self.app.get()?.try_state::<Plugins>()?;
-        plugins.installed.serve(key.as_ref()).map(Cow::Owned)
+        plugins.installed().serve(key.as_ref()).map(Cow::Owned)
     }
 
     fn iter(&self) -> Box<AssetsIter<'_>> {

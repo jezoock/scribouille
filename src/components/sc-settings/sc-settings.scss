@@ -105,7 +105,7 @@ sc-settings > .sc-dialog {
     border-block-end: 1px solid var(--sc-color-line);
     font-size: ds.ds-token(font-size, 100);
 
-    // All five fit in the narrowest window, on a second line with a font that is too wide.
+    // They go to a second line when the window is too narrow.
     button {
       padding: ds.ds-spacing(1);
       white-space: nowrap;

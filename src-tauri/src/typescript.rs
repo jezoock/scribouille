@@ -82,7 +82,7 @@ mod tests {
     use crate::llm::{Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
     use crate::plugins::manifest::Manifest;
-    use crate::plugins::{Need, Plugin, PluginState, Refusal};
+    use crate::plugins::{AvailablePlugin, Need, Plugin, PluginState, Refusal};
     use crate::projects::{Project, ProjectChange, ProjectId};
     use crate::settings::{CustomCommand, Preferences, Settings, TextFont, TextSize, Theme};
     use crate::tags::{ProjectTags, Tag, TagColor, TagId};
@@ -260,6 +260,13 @@ mod tests {
                 Plugin { id: "music".into(), version: "1.0.0".into(), name: Some("Musique".into()), state: PluginState::Off { manifest } },
                 Plugin { id: "other".into(), version: "1.0.0".into(), name: None, state: PluginState::Refused { reason: Refusal::Signature } },
             ], vec![]],
+            plugin_catalogue: [vec![
+                AvailablePlugin { id: "columns".into(), version: "1.1.0".into(), name: "Colonnes".into(), description: "Les documents, côte à côte".into(), size: 34_567, needs: vec![Need::Llm], refusal: None },
+                AvailablePlugin { id: "music".into(), version: "2.0.0".into(), name: "Musique".into(), description: "Un lecteur".into(), size: 227_000, needs: vec![], refusal: Some(Refusal::Application { version: "99.0.0".into() }) },
+            ], vec![]],
+            plugin_install: [vec![]],
+            plugin_switch: [vec![]],
+            plugin_remove: [vec![]],
             window_close: [()],
         }
         assert_eq!(lines.len(), COMMANDS.len(), "a command has no sample");
@@ -336,6 +343,12 @@ mod tests {
                 path: "../notes.md".into(),
             },
             Error::Asleep { need: Need::Llm },
+            Error::CatalogueInvalid,
+            Error::CatalogueOutdated,
+            Error::CatalogueTooRecent,
+            Error::PluginRefused {
+                reason: Refusal::Signature,
+            },
             Error::OutsideProject { path: path() },
             Error::NotFound { path: path() },
             Error::AlreadyExists { path: path() },

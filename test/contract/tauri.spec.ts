@@ -61,6 +61,10 @@ const callEverything = async () => {
     await settings.write({ theme: 'system', textSize: 'small', textFont: 'typewriter', provider: null }),
     await settings.chooseCommand(['--quiet']),
     await plugins.list(),
+    await plugins.catalogue(),
+    await plugins.install('columns', '1.0.0'),
+    await plugins.switch('columns', false),
+    await plugins.remove('columns'),
     await window.close(true),
     await window.close(false),
   ];
