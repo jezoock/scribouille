@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Documents } from '../../backend/backend';
-import { BackendError, toBackendError } from '../../backend/errors';
-import type { ProjectId } from '../../backend/generated';
-import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
+import type { Documents } from '../backend/backend';
+import { BackendError, toBackendError } from '../backend/errors';
+import type { ProjectId } from '../backend/generated';
+import { createSimulation, type Simulation } from '../backend/simulation/simulation';
 import { OpenDocument, pauses } from './open-document';
 
 type Access = keyof Documents;

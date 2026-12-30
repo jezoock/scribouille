@@ -6,7 +6,7 @@ import { fr } from '../../i18n/fr';
 import { nameOf, shortNameOf } from '../../names';
 import { countWords } from '../../words';
 import type { ErrorDetail } from '../../zones';
-import type { OpenDocument } from '../sc-editor/open-document';
+import type { OpenDocument } from '../../documents/open-document';
 import { loadRewrite } from '../sc-editor/protection';
 import { undoLabel } from '../sc-editor/shortcuts';
 import type { Answer } from '../sc-review-proposal/sc-review-proposal';

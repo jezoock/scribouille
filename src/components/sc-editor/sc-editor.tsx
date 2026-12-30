@@ -9,7 +9,7 @@ import { IconButton } from '../icon-button';
 import { untilSeen, watchKeyboard } from '../keyboard';
 import { isMac } from '../keys';
 import type { ReviewState } from '../sc-review/sc-review';
-import { OpenDocument } from './open-document';
+import { OpenDocument } from '../../documents/open-document';
 import { split } from './protection';
 import { ariaClose, ariaReview, closeLabel, editorCommandOf, reviewLabel } from './shortcuts';
 import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';

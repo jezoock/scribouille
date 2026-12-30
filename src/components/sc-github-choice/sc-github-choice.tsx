@@ -4,9 +4,8 @@ import { errorText, toBackendError } from '../../backend/errors';
 import type { Conflict, ConflictSide, EntryPath, GitStatus, OtherVersion, Project } from '../../backend/generated';
 import { differences, fold, type Block, type Line } from '../../differences';
 import { fr } from '../../i18n/fr';
-import { nameOf, shortNameOf, typeOfName } from '../../names';
+import { copyPaths, nameOf, shortNameOf, typeOfName } from '../../names';
 import type { EntryCreatedDetail } from '../../zones';
-import { copyPaths } from '../sc-editor/tabs';
 import { Dialog, openDialog } from '../dialog';
 import { dateText } from '../sc-github/words';
 

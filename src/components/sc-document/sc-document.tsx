@@ -4,11 +4,10 @@ import { fr as editorLabels } from 'k-meleon/labels/fr';
 import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
-import { nameOf } from '../../names';
+import { copyPaths, nameOf } from '../../names';
 import { isHidden, untilSeen, watchKeyboard } from '../keyboard';
-import type { OpenDocument } from '../sc-editor/open-document';
+import type { OpenDocument } from '../../documents/open-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
-import { copyPaths } from '../sc-editor/tabs';
 import type { Content } from '../sc-review/review';
 import { caretOf, follow, placeCaret } from './caret';
 

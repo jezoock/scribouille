@@ -52,9 +52,3 @@ export const saveTabs = (project: ProjectId, tabs: StoredTabs) => {
     // The project then opens without its tabs: nothing to tell the user.
   }
 };
-
-/** The paths next to a document where a copy of it can go, the first one first. `label` gives what is added to its name. */
-export function* copyPaths(path: EntryPath, label: (number: number) => string): Generator<EntryPath> {
-  const dot = path.lastIndexOf('.');
-  for (let number = 1; number < 1000; number++) yield `${path.slice(0, dot)} (${label(number)})${path.slice(dot)}`;
-}

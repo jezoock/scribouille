@@ -1,8 +1,8 @@
 // The life of an open document (docs/contracts.md), without the page: what is typed, what is on the disk, and what to do when
 // they differ. One instance per document. Everything it asks to the disk goes one at a time, in `work`.
-import type { Documents } from '../../backend/backend';
-import { toBackendError } from '../../backend/errors';
-import type { DocumentContent, DocumentType, EntryPath, ProjectId, Revision } from '../../backend/generated';
+import type { Documents } from '../backend/backend';
+import { toBackendError } from '../backend/errors';
+import type { DocumentContent, DocumentType, EntryPath, ProjectId, Revision } from '../backend/generated';
 
 /** The times, in milliseconds. */
 export const pauses = {
