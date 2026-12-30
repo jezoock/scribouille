@@ -502,10 +502,31 @@ fn nothing_else_of_the_disk_has_an_address() {
         "/plugins/columns/1.0.0/%2e%2e/1.0.0/main.js",
         "/plugins/columns/1.0.0/..%2f1.0.0%2fmain.js",
         "/plugins/columns/1.0.0/..%5c1.0.0%5cmain.js",
+        r"/plugins/columns/1.0.0/..\1.0.0\main.js",
         "/plugins/columns/1.0.0/MAIN.js",
-        "/plugins//columns/1.0.0/main.js",
+        // Other names of the same file for Windows.
+        "/plugins/columns/1.0.0/main.js.",
+        "/plugins/columns/1.0.0/main.js::$DATA",
+        "/C:/plugins/columns/1.0.0/main.js",
+        "/C:plugins/columns/1.0.0/main.js",
     ] {
         assert!(get(address).0.starts_with("<!DOCTYPE html>"), "{address}");
+    }
+    // On Windows, Tauri writes an address again from the components of its path: these are then the one of the listed file, which is
+    // checked as such.
+    for address in [
+        "/plugins//columns/1.0.0/main.js",
+        "/plugins/columns/./1.0.0/main.js",
+        "/plugins/columns/%2e/1.0.0/main.js",
+        r"/plugins\columns\1.0.0\main.js",
+        "/plugins/columns/1.0.0%5cmain.js",
+    ] {
+        let (content, mime_type) = get(address);
+        if cfg!(windows) {
+            assert_eq!((content, mime_type), served(MAIN, "text/javascript"), "{address}");
+        } else {
+            assert!(content.starts_with("<!DOCTYPE html>"), "{address}");
+        }
     }
 }
 
