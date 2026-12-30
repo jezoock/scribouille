@@ -224,6 +224,35 @@ describe('a view', () => {
     await hasFocus(text);
   });
 
+  it('has the keyboard when the application starts again in it', async () => {
+    const { backend } = await mount([cards()]);
+    await shortcut('L');
+    await hasFocus('#test-cards');
+    await mount([cards()], { backend, ready: view });
+    await hasFocus('#test-cards');
+    // A plugin that never takes it: it is on the view, and not lost.
+    await mount([cards({ focus: undefined })], { backend, ready: view });
+    await new Promise(done => setTimeout(done, 300));
+    expect(document.activeElement).toBe(find(view));
+  });
+
+  it('gets the keyboard when the window does, and nothing else has it', async () => {
+    await mount([cards()]);
+    /** As the system does when it gives the keyboard to the window. */
+    const windowGetsIt = async () => {
+      window.dispatchEvent(new Event('focus'));
+      await new Promise(done => setTimeout(done, 50));
+    };
+    await shortcut('L');
+    await hasFocus('#test-cards');
+    find('#test-cards').blur();
+    await windowGetsIt();
+    await hasFocus('#test-cards');
+    find('[data-settings]').focus();
+    await windowGetsIt();
+    await hasFocus('[data-settings]');
+  });
+
   it('gives its place back to a document that it released, and that has no other place', async () => {
     const { app } = await mount([cards()]);
     await shortcut('L');

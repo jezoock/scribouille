@@ -32,6 +32,19 @@ const openProject = async (computer: Computer) => {
   return app;
 };
 
+/** The code of a plugin that notes where the keyboard goes before the test can listen, for the report of a failure. */
+const witness = `
+  const name = element => element?.localName ? element.localName + '.' + element.className : String(element);
+  export const activate = api => {
+    api.registerBar('line', { mount: () => {} });
+    const notes = (window.witness = []);
+    const note = what => notes.push([Math.round(performance.now()), what, 'keyboard on ' + name(document.activeElement), document.hasFocus(), document.visibilityState, innerWidth + 'x' + innerHeight].join(', '));
+    note('start');
+    for (const type of ['focusin', 'focusout', 'visibilitychange']) document.addEventListener(type, event => note(type + ' ' + name(event.target)), true);
+    for (const type of ['focus', 'blur', 'resize']) window.addEventListener(type, event => event.target === window && note(type + ' of the window'));
+  };
+`;
+
 const showCards = 'Control+Shift+L';
 /** The keyboard is on the card of the plugin, in its view. */
 const onTheCard = (app: Application) => app.until('the keyboard on the card', () => !!document.activeElement?.closest('sample-card') && document.activeElement.checkVisibility());
@@ -165,8 +178,11 @@ describe('the plugins', () => {
     await app.click('[data-view="sample--card"]');
     await onTheCard(app);
     await app.close();
+    await writePlugin(computer.pluginsFolder, 'early', { 'main.js': witness }, { bar: [{ id: 'line', label: 'Témoin' }] });
+    await writeInstalled(computer.pluginsFolder, 'early', 'sample');
     const again = await computer.start();
     await onTheCard(again);
+    console.info(`The keyboard at this start:\n${(await again.run(() => window.witness!)).join('\n')}`);
     await again.sees('.sample-p', 'Penser au train de nuit.');
     await again.press(showCards);
     await again.canWrite('Notes');

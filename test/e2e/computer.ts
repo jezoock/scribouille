@@ -27,6 +27,7 @@ declare global {
     problems: string[];
     /** What the user and the page did with the keyboard, the last ones: this says why a text did not get it. */
     steps: string[];
+    witness?: string[];
     /** When the keyboard went to another element. */
     movedAt: number;
   }
@@ -174,6 +175,7 @@ export class Application {
       const note = (step: string) => (window.steps = [...window.steps.slice(-39), `${Math.round(performance.now())} ${step}, keyboard on ${name(document.activeElement)}`]);
       for (const type of ['pointerdown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
         window.addEventListener(type, ({ target }) => note(`${type} ${name(target)}`), true);
+      note(`the test listens, the window ${document.hasFocus() ? 'has' : 'does not have'} the keyboard and is ${document.visibilityState}`);
       const { focus } = HTMLElement.prototype;
       HTMLElement.prototype.focus = function (options) {
         const isHidden = (element: Element | null) => !!element && getComputedStyle(element).visibility === 'hidden';
@@ -342,6 +344,7 @@ export class Application {
     const state = await this.run(() => ({
       problems: window.problems,
       steps: window.steps,
+      witness: window.witness,
       hasFocus: document.hasFocus(),
       keyboard: document.activeElement?.outerHTML.slice(0, 200),
       selection: getSelection()?.anchorNode?.parentElement?.outerHTML.slice(0, 200),

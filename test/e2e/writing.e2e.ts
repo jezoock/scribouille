@@ -57,6 +57,11 @@ describe('writing', () => {
     await app.type('Il neigeait.');
     await app.closeAtOnce();
     expect(await computer.read(chapter)).toBe('\uFEFF# Le départ\r\n\r\nLe train partait à six heures. Jeanne aussi.\r\n\r\nIl neigeait.\r\n');
+
+    // The keyboard is in its text at the next start, without a click.
+    const again = await computer.start();
+    await again.canWrite('Chapitre');
+    await again.close();
   });
 
   scenario('goes from one project to another and back with the keyboard, and each text is in its own file', async computer => {
