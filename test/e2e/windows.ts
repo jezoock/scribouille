@@ -25,6 +25,7 @@ const keyCodes: Record<string, string> = {
 
 const identifier = 'io.github.jezoock.scribouille';
 const settingsFolder = () => join(process.env.APPDATA!, identifier);
+const dataFolder = () => join(process.env.LOCALAPPDATA!, identifier);
 const programsFolder = (computer: Computer) => join(computer.home, 'bin');
 
 /** The window through Edge WebDriver, whose keys come in the page as those of the keyboard. No native dialog can be answered. */
@@ -85,6 +86,7 @@ export const windows: System = {
   binary: 'scribouille.exe',
 
   settingsFolder,
+  pluginsFolder: () => join(dataFolder(), 'plugins'),
 
   async installProgram(computer, name, script) {
     await mkdir(programsFolder(computer), { recursive: true });
@@ -95,7 +97,7 @@ export const windows: System = {
     // The system gives the folder of the settings, and no variable moves it: these would be the real ones.
     if (!process.env.CI) throw new Error('On Windows, these tests erase the settings of Scribouille: they only run in the CI (CI=true)');
     const clean = async () => {
-      for (const folder of [settingsFolder(), join(process.env.LOCALAPPDATA!, identifier)]) await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      for (const folder of [settingsFolder(), dataFolder()]) await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     };
     await clean();
     return clean;

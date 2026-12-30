@@ -2,6 +2,7 @@ import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, St
 import type { Backend } from '../../backend/backend';
 import { BackendError, toBackendError } from '../../backend/errors';
 import type { Beside, Entry, EntryPath, Project, ProjectChange, ProjectTags, Tag, TagId } from '../../backend/generated';
+import { documentKinds } from '../../document-types';
 import { fr as texts } from '../../i18n/fr';
 import { contentsOf, isWithin, nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
@@ -15,7 +16,7 @@ import {
   ancestorsOf,
   countFiles,
   draftKey,
-  extensions,
+  extensionOf,
   folderOf,
   indexEntries,
   join,
@@ -54,10 +55,8 @@ interface Question {
   path: EntryPath;
 }
 
-const documentKinds = ['markdown', 'screenplay', 'plain'] as const;
-const newLabels: Record<NewKind, string> = { markdown: texts.newDocument, screenplay: texts.newScreenplay, plain: texts.newPlainText, folder: texts.newFolder };
-
-const newItems = (action: 'new' | 'new-root', kinds: readonly NewKind[]): MenuItem[] => kinds.map(kind => ({ id: `${action}:${kind}`, label: newLabels[kind] }));
+const newItems = (action: 'new' | 'new-root'): MenuItem[] => documentKinds().map(({ type, newLabel }) => ({ id: `${action}:${type}`, label: newLabel }));
+const newFolder: MenuItem = { id: 'new:folder', label: texts.newFolder };
 
 const unique = (paths: string[]) => [...new Set(paths)];
 
@@ -579,7 +578,7 @@ export class ScDocuments {
 
   /** Makes the document that a folder has not. */
   private giveText(folder: EntryPath) {
-    const path = folder + extensions.markdown;
+    const path = folder + extensionOf('markdown');
     this.note = '';
     this.operate(async () => {
       try {
@@ -863,11 +862,11 @@ export class ScDocuments {
     const changes: MenuItem[] = [{ id: 'rename', label: texts.renameEntry, hint: 'F2', shortcut: 'F2' }];
     if (this.destinations(path).length > 0) changes.push({ id: 'move', label: texts.moveEntry });
     const groups: MenuGroup[] = [{ items: this.tags ? [{ id: 'tags', label: texts.entryTags }, ...changes] : changes }];
-    if (entry.kind === 'folder') groups.unshift({ items: newItems('new', [...documentKinds, 'folder']) }, { items: [{ id: 'text', label: texts.giveText }] });
+    if (entry.kind === 'folder') groups.unshift({ items: [...newItems('new'), newFolder] }, { items: [{ id: 'text', label: texts.giveText }] });
     else if (entry.type) {
       const inside = entry.folder ? [{ id: 'new:markdown', label: texts.newInside }] : [];
       groups.unshift({ items: [{ id: 'open', label: texts.openEntry }, ...inside] });
-      groups.push({ label: texts.documentType, items: documentKinds.map(kind => ({ id: `type:${kind}`, label: texts.typeNames[kind], checked: entry.type === kind })) });
+      groups.push({ label: texts.documentType, items: documentKinds().map(({ type, label }) => ({ id: `type:${type}`, label, checked: entry.type === type })) });
     }
     const [hint, shortcut] = this.mac ? ['⌘⌫', 'Meta+Backspace'] : [texts.deleteKey, 'Delete'];
     groups.push({ items: [{ id: 'trash', label: texts.trashEntry, hint, shortcut }] });
@@ -876,12 +875,12 @@ export class ScDocuments {
 
   private openCreateMenu(folder: string, x: number, y: number, anchor?: HTMLElement) {
     const groups: MenuGroup[] = anchor
-      ? [{ items: newItems('new', documentKinds) }]
+      ? [{ items: newItems('new') }]
       : // Beside the nodes, not from a button: everything that can be created.
-        [{ items: newItems('new', [...documentKinds, 'folder']) }];
+        [{ items: [...newItems('new'), newFolder] }];
     if (folder) {
       groups[0].label = texts.insideFolder(nameOf(folder));
-      groups.push({ label: texts.atProjectRoot, items: newItems('new-root', documentKinds) });
+      groups.push({ label: texts.atProjectRoot, items: newItems('new-root') });
     }
     this.openMenu({ label: texts.newDocument, groups: () => groups, x, y, folder, anchor });
   }
@@ -916,7 +915,7 @@ export class ScDocuments {
     else if (action === 'open') this.activate(path);
     else if (action === 'rename') this.startRename(path);
     else if (action === 'move' || action === 'trash') this.ask(action, path);
-    else if (kind !== 'folder') this.relocate(path, join(parentOf(path), splitName(nameOf(path))[0] + extensions[kind]), this.focusedPath() === path);
+    else if (kind !== 'folder') this.relocate(path, join(parentOf(path), splitName(nameOf(path))[0] + extensionOf(kind)), this.focusedPath() === path);
   }
 
   // Questions.

@@ -1,6 +1,6 @@
 # Architecture
 
-What Scribouille is made of, and the choices that are not visible in the code. The plan and the decisions about the product are in the [roadmap](roadmap.md) (in French). How plugins will extend it is in [plugins.md](plugins.md).
+What Scribouille is made of, and the choices that are not visible in the code. The plan and the decisions about the product are in the [roadmap](roadmap.md) (in French). How plugins extend it is in [plugins.md](plugins.md).
 
 ## Layers
 
@@ -160,7 +160,7 @@ On macOS, the application has its own menu. The one of Tauri has a "Quit" that e
 
 ## Content security policy
 
-The policy is in `src-tauri/tauri.conf.json`: everything comes from the application, no inline script, no remote origin. `media-src` has the addresses that mPlay3r gives to the files of the user, all on this computer: `mplay3r:` on macOS, `http://mplay3r.localhost` on Windows, and `http://127.0.0.1:*` on Linux, where WebKitGTK only plays files that a server gives. `connect-src` has the two origins of the IPC of Tauri (`ipc:`, and `http://ipc.localhost` on Windows).
+The policy is in `src-tauri/tauri.conf.json`: everything comes from the application, no inline script, no remote origin, no worker and no frame. The files of the plugins have the origin of the page. `media-src` has the addresses that mPlay3r gives to the files of the user, all on this computer: `mplay3r:` on macOS, `http://mplay3r.localhost` on Windows, and `http://127.0.0.1:*` on Linux, where WebKitGTK only plays files that a server gives. `connect-src` has the two origins of the IPC of Tauri (`ipc:`, and `http://ipc.localhost` on Windows).
 
 Stencil adds the styles of the components as `<style>` elements, which `style-src 'self'` blocks. They are allowed by a nonce rather than by `'unsafe-inline'`: `src/index.html` has `<meta name="csp-nonce" content="__TAURI_STYLE_NONCE__">`, Tauri replaces this token with the nonce it adds to the policy when it serves the page, and Stencil sets the nonce on its styles. The token is internal to Tauri, so a Rust test (`src-tauri/src/lib.rs`) checks the result on the embedded page. A `style="…"` attribute in markup stays blocked; `element.style` is allowed.
 
@@ -185,11 +185,11 @@ Whatever takes the keyboard after a wait first looks whether the user went elsew
 `test/e2e/` starts the application as a user does, and does what a writer does: the page, the shell, the disk, git and an LLM program together.
 
 ```sh
-npm run desktop:build -- --no-bundle
+npm run desktop:test
 npm run test:e2e
 ```
 
-`SCRIBOUILLE_BINARY` gives another binary, such as the one of `cargo build --features tauri/custom-protocol` (after `npm run build`), which compiles faster. On Debian and Ubuntu, it needs `webkitgtk-webdriver` (`webkit2gtk-driver` before Ubuntu 26.04), `xvfb xdotool xclip x11-xkb-utils python3 git`, and `imagemagick` for the images of the whole screen.
+`desktop:test` compiles the application as a release, but it also accepts the plugins signed with the key of the tests: see [the key of the tests](plugins.md#the-key-of-the-tests). The CI compiles the application once in each job, this one. `SCRIBOUILLE_BINARY` gives another binary, such as the one of `cargo build --features tauri/custom-protocol,test-plugin-key` (after `npm run build`), which compiles faster. On Debian and Ubuntu, it needs `webkitgtk-webdriver` (`webkit2gtk-driver` before Ubuntu 26.04), `xvfb xdotool xclip x11-xkb-utils python3 git`, and `imagemagick` for the images of the whole screen.
 
 | File              | What                                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
@@ -231,7 +231,7 @@ To add a scenario, write what the user does and wait for what the user sees (`se
 - **Nothing is signed by a known publisher**, which needs a paid certificate: Windows asks the user to confirm the first start.
 - **No installer for macOS for now**: the runners of GitHub for it were missing for the first release. `tauri.conf.json` keeps its settings, and the CI still compiles the application there. The job, which made a `.dmg` for both processors, is in `release.yml` at 364de72.
 - **No AppImage**: it would have to contain GStreamer and its codecs, or the music would depend on those of the system by chance.
-- **`npm run desktop:release`** adds `LICENSES.txt`, which `scripts/licences.mjs` writes from the packages of npm and Cargo. `desktop:build` does not need it.
+- **`npm run desktop:release`** adds `LICENSES.txt`, which `scripts/licences.mjs` writes from the packages of npm and Cargo. `desktop:build` does not need it. It also fails when the application accepts the key of the tests.
 
 ## The website
 

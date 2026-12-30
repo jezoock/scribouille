@@ -32,6 +32,7 @@ export const results: { [Name in keyof Commands]: Commands[Name]['result'][] } =
   settings_read: [{"preferences":{"theme":"system","textSize":"normal","textFont":"serif","provider":null},"customCommand":null,"lastProject":null},{"preferences":{"theme":"dark","textSize":"large","textFont":"sansSerif","provider":"custom"},"customCommand":{"program":"/usr/bin/llm","arguments":["--quiet"]},"lastProject":"p1"}],
   settings_write: [null],
   settings_choose_command: [{"program":"/usr/bin/llm","arguments":[]},null],
+  plugin_list: [[{"id":"columns","version":"1.0.0","name":"Colonnes","state":{"kind":"ready","manifest":{"id":"columns","version":"1.0.0","api":1,"app":"0.2.0","name":"Colonnes","description":"Les documents, côte à côte","main":"main.js","styles":["style.css"],"needs":["llm"],"textTypes":[{"name":"script","extensions":["script"],"label":"Script","newLabel":"Nouveau script","icon":"doc"}],"views":[{"id":"columns","label":"Colonnes","icon":"list","shortcut":"Mod-Shift-l"}],"panels":[{"id":"notes","label":"Notes","icon":"doc","side":"left","under":true}],"bar":[{"id":"count","label":"Mots"}],"settings":[{"id":"columns","label":"Colonnes"}],"shortcuts":[{"id":"next","label":"Colonne suivante","keys":"Mod-Alt-n"}],"editorPanels":[{"id":"review","label":"Relecture","icon":"doc","shortcut":null}],"files":{"main.js":"0000000000000000000000000000000000000000000000000000000000000000","style.css":"0000000000000000000000000000000000000000000000000000000000000000"}}}},{"id":"music","version":"1.0.0","name":"Musique","state":{"kind":"off","manifest":{"id":"columns","version":"1.0.0","api":1,"app":"0.2.0","name":"Colonnes","description":"Les documents, côte à côte","main":"main.js","styles":["style.css"],"needs":["llm"],"textTypes":[{"name":"script","extensions":["script"],"label":"Script","newLabel":"Nouveau script","icon":"doc"}],"views":[{"id":"columns","label":"Colonnes","icon":"list","shortcut":"Mod-Shift-l"}],"panels":[{"id":"notes","label":"Notes","icon":"doc","side":"left","under":true}],"bar":[{"id":"count","label":"Mots"}],"settings":[{"id":"columns","label":"Colonnes"}],"shortcuts":[{"id":"next","label":"Colonne suivante","keys":"Mod-Alt-n"}],"editorPanels":[{"id":"review","label":"Relecture","icon":"doc","shortcut":null}],"files":{"main.js":"0000000000000000000000000000000000000000000000000000000000000000","style.css":"0000000000000000000000000000000000000000000000000000000000000000"}}}},{"id":"other","version":"1.0.0","name":null,"state":{"kind":"refused","reason":{"code":"signature"}}}],[]],
   window_close: [null],
 };
 
@@ -52,6 +53,7 @@ export const errors: CommandError[] = [
   {"code":"invalidArgument","name":"tag"},
   {"code":"internal","detail":"exit status: 1"},
   {"code":"invalidPath","path":"../notes.md"},
+  {"code":"asleep","need":"llm"},
   {"code":"outsideProject","path":"Chapitres/01.md"},
   {"code":"notFound","path":"Chapitres/01.md"},
   {"code":"alreadyExists","path":"Chapitres/01.md"},

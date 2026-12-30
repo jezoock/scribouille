@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Backend } from '../../src/backend/backend';
 import { BackendError, type ErrorCode } from '../../src/backend/errors';
-import type { CommandError, Entry, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
+import type { CommandError, Entry, Plugin, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
 import names from './names.json';
 import paths from './paths.json';
 
@@ -26,6 +26,8 @@ export interface Harness {
   receiveNextSync(files: Record<string, string>): void;
   /** Another computer has changed these documents of the open project too. */
   conflictNextSync(paths: string[]): void;
+  /** The application started with these plugins. */
+  setPlugins(plugins: Plugin[]): void;
   /** Makes `claude` available, and says how its next run ends: by itself, never, or with this error. */
   scriptNextRun(end: 'done' | 'never' | CommandError): void;
 }
@@ -871,6 +873,54 @@ export const describeSettings = (create: () => Harness) => {
   });
 };
 
+const plugin = (id: string, state: 'ready' | 'off', extension: string): Plugin => ({
+  id,
+  version: '1.0.0',
+  name: id,
+  state: {
+    kind: state,
+    manifest: {
+      ...{ id, version: '1.0.0', api: 1, app: '0.1.0', name: id, description: id, main: 'main.js', styles: [], files: {} },
+      ...{ needs: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+      textTypes: [{ name: id, extensions: [extension], label: id, newLabel: id, icon: 'doc' }],
+    },
+  },
+});
+
+export const describePlugins = (create: () => Harness) => {
+  describe('plugins', () => {
+    it('PLG-1: lists the plugins that are installed, those that are off or refused included', async () => {
+      const { backend, setPlugins } = create();
+      expect(await backend.plugins.list()).toEqual([]);
+      const plugins: Plugin[] = [
+        plugin('columns', 'ready', 'columns'),
+        { id: 'forged', version: '1.0.0', name: null, state: { kind: 'refused', reason: { code: 'signature' } } },
+        plugin('music', 'off', 'music'),
+      ];
+      setPlugins(plugins);
+      expect(await backend.plugins.list()).toEqual(plugins);
+    });
+
+    it('PLG-2: takes the types of the plugins that are ready for those of the application', async () => {
+      const { backend, openProject, setPlugins } = create();
+      setPlugins([plugin('sampling', 'ready', 'sampling'), plugin('sleeping', 'off', 'sleeping')]);
+      const { id } = await openProject('Roman', { 'a.sampling': 'a', 'a/b.md': 'b', 'c.sampling': 'c', 'c.md': 'c', 'c/d.md': 'd', 'e.sleeping': 'e' });
+      const entries = await backend.documents.tree(id);
+      expect(entries.map(entry => [entry.path, entry.kind === 'file' ? entry.type : null, !!entry.children])).toEqual([
+        ['a.sampling', 'sampling', true],
+        ['c.md', 'markdown', true],
+        ['c.sampling', 'sampling', false],
+        ['e.sleeping', null, false],
+      ]);
+      expect(await backend.documents.read(id, 'a.sampling')).toMatchObject({ type: 'sampling', text: 'a' });
+      await backend.documents.create(id, 'f.sampling', '');
+      expect(await refusal(backend.documents.read(id, 'e.sleeping'))).toBe('notEditable');
+      setPlugins([]);
+      expect(await refusal(backend.documents.read(id, 'a.sampling'))).toBe('notEditable');
+    });
+  });
+};
+
 export const describeWindow = (create: () => Harness) => {
   describe('window', () => {
     it('WIN-1: asks the page before it closes, and closes once everything is saved', async () => {
@@ -914,5 +964,6 @@ export const describeBackend = (create: () => Harness) => {
   describeLlm(create);
   describeGit(create);
   describeSettings(create);
+  describePlugins(create);
   describeWindow(create);
 };

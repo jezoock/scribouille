@@ -1,6 +1,7 @@
 // What the tree shows of the entries of a project, and the names and paths it asks the backend for. No state, no page.
 import type { Components } from 'dot-stash';
 import type { DocumentType, Entry, EntryPath, Tag } from '../../backend/generated';
+import { kindOf } from '../../document-types';
 import { fr as texts } from '../../i18n/fr';
 import { compareEntries, compareNames, contentsOf, isWithin, nameOf, shortNameOf, splitName, typeOfName } from '../../names';
 import { compareTags } from './tags';
@@ -21,9 +22,8 @@ export interface Draft {
   name?: string;
 }
 
-export const extensions: Record<DocumentType, string> = { markdown: '.md', screenplay: '.fountain', plain: '.txt' };
-
-const icons: Record<DocumentType, string> = { markdown: 'file-text', screenplay: 'screenplay', plain: 'doc' };
+/** The extension of the new documents of a type, with its dot. */
+export const extensionOf = (type: DocumentType) => `.${kindOf(type).extensions[0]}`;
 
 /** No entry has a hidden name: this one is free for the draft. */
 const draftName = '.new';
@@ -42,7 +42,7 @@ export const ancestorsOf = (path: string): string[] => {
 };
 
 /** The name of a new entry, from what the user typed: a document gets the extension of the type chosen, unless one was typed. */
-export const newName = (typed: string, kind: NewKind) => (kind === 'folder' || typeOfName(typed) ? typed : typed + extensions[kind]);
+export const newName = (typed: string, kind: NewKind) => (kind === 'folder' || typeOfName(typed) ? typed : typed + extensionOf(kind));
 
 /**
  * The name a file or a folder gets when the user types one in the place of its label. A document keeps its extension unless another
@@ -105,7 +105,7 @@ const badgesOf = (entry: Entry, current?: EntryPath, tags?: Tag[]): Badge[] => {
   const badges: Badge[] = [];
   if (entry.kind === 'file') {
     if (!entry.type) badges.push(mark('locked', texts.notEditableBadge));
-    else if (entry.type !== 'markdown') badges.push(mark('kind', texts.typeNames[entry.type].toLocaleLowerCase('fr')));
+    else if (entry.type !== 'markdown') badges.push(mark('kind', kindOf(entry.type).label.toLocaleLowerCase('fr')));
     if (entry.path === current) badges.push(mark('current', texts.currentBadge));
   }
   // Seen: a mark of their color. Their names are read, and shown on the row that has the keyboard.
@@ -116,7 +116,7 @@ const badgesOf = (entry: Entry, current?: EntryPath, tags?: Tag[]): Badge[] => {
 const draftNode = ({ folder, kind, name }: Draft): TreeNode => ({
   key: draftKey(folder),
   label: name ?? '',
-  icon: kind === 'folder' ? 'folder-empty' : icons[kind],
+  icon: kind === 'folder' ? 'folder-empty' : kindOf(kind).icon,
   disabled: name !== undefined,
   ...(kind === 'folder' && { children: [] }),
 });
@@ -146,7 +146,7 @@ export const toNodes = (entries: Entry[], { current, draft, tags, order = 'free'
     const nodes = visible.map((entry): TreeNode => ({
       key: entry.path,
       label: labels.get(entry.path)!,
-      icon: entry.kind === 'folder' ? 'folder-empty' : entry.type ? icons[entry.type] : 'file-other',
+      icon: entry.kind === 'folder' ? 'folder-empty' : entry.type ? kindOf(entry.type).icon : 'file-other',
       badges: badgesOf(entry, current, tags?.get(entry.path)),
       ...childrenOf(entry),
     }));

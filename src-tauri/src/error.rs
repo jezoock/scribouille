@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::git::GitLimit;
 use crate::llm::ProviderId;
+use crate::plugins::Need;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -19,6 +20,10 @@ pub enum Error {
     /// Anything unexpected.
     #[error("{detail}")]
     Internal { detail: String },
+
+    /// No plugin that is on asks for the native code of this command: see `plugins::check_awake`.
+    #[error("no plugin asks for {need:?}")]
+    Asleep { need: Need },
 
     /// The path is not one the application may use: see `EntryPath`.
     #[error("{path} is not a path the application may use")]

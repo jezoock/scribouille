@@ -1,7 +1,7 @@
 //! The disk, for the files of a project: which real place a path of the page names, and changes that never leave half a file.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
@@ -179,14 +179,27 @@ pub const LARGEST_FILE: u64 = 100 << 20;
 
 /// The content of an ordinary file. Another kind, such as a pipe, could make the application wait forever.
 pub fn read_file(path: &Path) -> io::Result<Vec<u8>> {
+    read_file_up_to(path, LARGEST_FILE)
+}
+
+/// The same, with another limit. It holds for a file that grows once it is measured.
+pub fn read_file_up_to(path: &Path, largest: u64) -> io::Result<Vec<u8>> {
     let metadata = fs::metadata(path)?;
     if !metadata.is_file() {
         return Err(ErrorKind::InvalidInput.into());
     }
-    if metadata.len() > LARGEST_FILE {
+    if metadata.len() > largest {
         return Err(ErrorKind::FileTooLarge.into());
     }
-    retry(|| fs::read(path))
+    let content = retry(|| {
+        let mut content = Vec::with_capacity(metadata.len() as usize);
+        File::open(path)?.take(largest + 1).read_to_end(&mut content)?;
+        Ok(content)
+    })?;
+    if content.len() as u64 > largest {
+        return Err(ErrorKind::FileTooLarge.into());
+    }
+    Ok(content)
 }
 
 /// The whole content of a file, written and flushed next to its place, under a hidden name. It is removed when it does not take this

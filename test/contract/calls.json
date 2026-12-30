@@ -234,6 +234,9 @@
       ]
     }
   ],
+  "plugin_list": [
+    {}
+  ],
   "window_close": [
     {
       "saved": true

@@ -7,6 +7,7 @@ import type {
   EntryPath,
   GitStatus,
   OtherVersion,
+  Plugin,
   Preferences,
   Project,
   ProjectChange,
@@ -36,6 +37,7 @@ export interface Backend {
   readonly llm: Llm;
   readonly git: Git;
   readonly settings: AppSettings;
+  readonly plugins: Plugins;
   readonly window: AppWindow;
 }
 
@@ -86,6 +88,10 @@ export interface AppSettings {
   read(): Promise<Settings>;
   write(preferences: Preferences): Promise<void>;
   chooseCommand(arguments_: string[]): Promise<CustomCommand | null>;
+}
+
+export interface Plugins {
+  list(): Promise<Plugin[]>;
 }
 
 export interface AppWindow {

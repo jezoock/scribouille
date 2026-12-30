@@ -86,7 +86,7 @@ export class ScDocument {
   }
 
   async componentWillLoad() {
-    this.rewrite = await loadRewrite();
+    this.rewrite = await loadRewrite(this.document.type);
     this.read();
     this.mode = this.isFree ? 'rich' : 'source';
   }

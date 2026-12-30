@@ -23,8 +23,9 @@
 //
 // Anything else is a real change, whether it matters or not: when in doubt, the document is protected (protection.ts).
 import type { DocumentType } from '../../backend/generated';
+import { textTypeOf } from '../../plugins/text-types';
 
-interface Line {
+export interface Line {
   text: string;
   /** Its number in the text, from 1. */
   number: number;
@@ -313,11 +314,13 @@ const screenplayLines = (source: string): Line[] => {
   return result;
 };
 
-const linesOf: Record<DocumentType, (source: string) => Line[]> = {
+const linesOf: Partial<Record<DocumentType, (source: string) => Line[]>> = {
   markdown: markdownLines,
   screenplay: screenplayLines,
-  plain: source => source.split('\n').map((text, index) => ({ text, number: index + 1 })),
 };
+
+/** Without any harmless rewrite. */
+const plainLines = (source: string): Line[] => source.split('\n').map((text, index) => ({ text, number: index + 1 }));
 
 /**
  * The number of the first line that `<km-editor>` really changes when it writes `source` as `written`. Undefined when both are the
@@ -325,8 +328,8 @@ const linesOf: Record<DocumentType, (source: string) => Line[]> = {
  */
 export const firstRealChange = (type: DocumentType, source: string, written: string): number | undefined => {
   if (source === written) return undefined;
-  const before = linesOf[type](source);
-  const after = linesOf[type](written);
+  const lines = linesOf[type] ?? textTypeOf(type)?.lines ?? plainLines;
+  const [before, after] = [lines(source), lines(written)];
   const index = before.findIndex(({ text }, position) => text !== after[position]?.text);
   if (index >= 0) return before[index].number;
   return after.length > before.length ? (before.at(-1)?.number ?? 1) : undefined;

@@ -14,10 +14,11 @@ use crate::error::{Error, Result};
 use crate::git::{ConflictSide, GitStatus, OtherVersion, Repository, SyncProgress};
 use crate::llm::{Provider, RunEvent, RunId, RunRequest};
 use crate::path::EntryPath;
+use crate::plugins::Plugin;
 use crate::projects::{Project, ProjectChange, ProjectId};
 use crate::settings::{CustomCommand, Preferences, Settings};
 use crate::tags::{ProjectTags, Tag, TagColor, TagId};
-use crate::{closing, documents, git, llm, projects, settings, tags};
+use crate::{closing, documents, git, llm, plugins, projects, settings, tags};
 
 /// The name of the event of [`project_changed`].
 pub const PROJECT_CHANGED: &str = "project-changed";
@@ -73,6 +74,7 @@ macro_rules! commands {
                 $($argument: Arg<$type>,)*
                 $($events: Channel<$event>)?
             ) -> Result<$result> {
+                plugins::check_awake(&app, stringify!($module))?;
                 run(move || $module::$function(&app, $($argument.0,)* $($events)?)).await
             }
         )*
@@ -244,6 +246,17 @@ mod tests {
             page.invoke("llm_run", json!({ "request": request, "events": "__CHANNEL__:1" })),
             Err(json!({ "code": "invalidArgument", "name": "request" }))
         );
+    }
+
+    #[test]
+    fn a_command_whose_domain_sleeps_is_refused_with_a_typed_error() {
+        let page = page("main", handler());
+        for (command, need) in [("llm_providers", "llm"), ("llm_cancel", "llm"), ("git_status", "git")] {
+            let answer = page.invoke(command, json!({ "run": "1", "project": "p1" }));
+            assert_eq!(answer, Err(json!({ "code": "asleep", "need": need })), "{command}");
+        }
+        let answer = page.invoke("tag_list", json!({ "project": "p1" }));
+        assert_ne!(answer.expect_err("nothing is set up")["code"], "asleep");
     }
 
     /// `calls.json` is written by the tests of the interface: what its client really sends for each command.

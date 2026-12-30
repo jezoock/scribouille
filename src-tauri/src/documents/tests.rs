@@ -77,6 +77,82 @@ fn the_extension_gives_the_type_of_a_document() {
     }
 }
 
+/// The list is the one of the whole application: only this test changes it, with an extension that no other test has.
+#[test]
+fn plg_2_a_type_of_a_plugin_is_one_like_the_others_while_the_plugin_is_there() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[("Un.sampling", b"a"), ("Un/Deux.md", b""), ("Un.fountain", b"")],
+    );
+    let entries = || {
+        let entries = tree(project.app(), project.id()).expect("the tree");
+        let entry = |entry| match entry {
+            Entry::File {
+                path,
+                document_type,
+                children,
+                ..
+            } => (path.to_string(), document_type, children.is_some()),
+            Entry::Folder { path, .. } => (path.to_string(), None, true),
+        };
+        entries.into_iter().map(entry).collect::<Vec<_>>()
+    };
+    let is_known = || serde_json::from_value::<DocumentType>("sample".into()).is_ok();
+    let created = |at: &str| create(project.app(), project.id(), path(at), String::new());
+    let without = [
+        ("Un.fountain".to_string(), Some(DocumentType::Screenplay), true),
+        ("Un.sampling".to_string(), None, false),
+    ];
+    assert_eq!(entries(), without);
+    assert!(!is_known());
+    assert_eq!(code(created("Trois.sampling")), "notEditable");
+
+    let sample = DocumentType::OfPlugin("sample".into());
+    DocumentType::add(vec![("sampling".into(), "sample".into())]);
+    assert!(is_known());
+    let content = read(project.app(), project.id(), path("Un.sampling")).expect("a document");
+    assert_eq!(content.document_type, sample);
+    created("Trois.sampling").expect("a new document");
+    // Those of the application come first: they keep their folder.
+    assert_eq!(
+        entries(),
+        [
+            ("Trois.sampling".to_string(), Some(sample.clone()), false),
+            ("Un.fountain".to_string(), Some(DocumentType::Screenplay), true),
+            ("Un.sampling".to_string(), Some(sample.clone()), false),
+        ]
+    );
+    trash(project.app(), project.id(), path("Trois.sampling")).expect("in the trash");
+    rename(
+        project.app(),
+        project.id(),
+        path("Un.fountain"),
+        path("Quatre.sampling"),
+        None,
+    )
+    .expect("another type");
+    assert_eq!(
+        project
+            .all_files()
+            .iter()
+            .filter(|path| path.starts_with("Quatre"))
+            .count(),
+        3
+    );
+    rename(
+        project.app(),
+        project.id(),
+        path("Quatre.sampling"),
+        path("Un.fountain"),
+        None,
+    )
+    .expect("back");
+
+    DocumentType::add(Vec::new());
+    assert_eq!(entries(), without);
+}
+
 #[test]
 fn doc_2_the_tree_has_the_folders_and_the_files_with_their_type() {
     let computer = Computer::new();

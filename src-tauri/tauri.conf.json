@@ -29,6 +29,8 @@
         "connect-src": "'self' ipc: http://ipc.localhost",
         "media-src": "'self' mplay3r: http://mplay3r.localhost http://127.0.0.1:*",
         "object-src": "'none'",
+        "worker-src": "'none'",
+        "frame-src": "'none'",
         "base-uri": "'none'",
         "form-action": "'none'",
         "frame-ancestors": "'none'"

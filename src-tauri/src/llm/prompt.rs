@@ -134,9 +134,10 @@ pub fn write(request: &RunRequest, guard: Guard) -> Prompt {
             "Write in the language of the document, unless the user asks for another one.",
         ),
     };
-    let syntax = match request.document_type {
+    let syntax = match &request.document_type {
         DocumentType::Markdown => MARKDOWN,
-        DocumentType::Plain => PLAIN,
+        // Nothing is known here of the syntax of a plugin.
+        DocumentType::Plain | DocumentType::OfPlugin(_) => PLAIN,
         DocumentType::Screenplay => SCREENPLAY,
     };
     let document = guard.apply(&request.text, mark);

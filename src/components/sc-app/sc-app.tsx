@@ -5,6 +5,7 @@ import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/g
 import { loadBackend } from '../../backend/load';
 import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
+import { PluginHost } from '../../plugins/host';
 import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
@@ -63,6 +64,7 @@ export class ScApp {
   /** The project is being closed, or left for another one. */
   private leaving = false;
   private stopListening?: () => void;
+  private plugins?: PluginHost;
   /** The live documents of the open project. */
   private store?: DocumentStore;
   private readonly mac = isMac();
@@ -109,6 +111,9 @@ export class ScApp {
     } catch (reason) {
       this.report({ reason, context: texts.settingsUnread });
     }
+    // Before a project: they add types of document.
+    this.plugins = new PluginHost({ backend: this.backend, announce: text => (this.announcement = text), report: detail => this.report(detail) });
+    await this.plugins.load().catch(reason => this.report({ reason, context: texts.pluginsUnread }));
     if (last) await this.reopen(last);
   }
 
@@ -143,6 +148,7 @@ export class ScApp {
     this.store?.close();
     this.store = project && new DocumentStore(this.backend!, project.id);
     this.project = project;
+    this.plugins?.setProject(project ?? null);
   }
 
   private async reopen(id: ProjectId) {

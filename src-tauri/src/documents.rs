@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
+use std::sync::{PoisonError, RwLock};
 use tauri::{AppHandle, Runtime};
 
 use crate::disk::{failure, is_same_entry, read_file, rename_new, rename_same, Draft, Place};
@@ -15,18 +16,24 @@ use crate::project_file::{self, ProjectFile};
 use crate::projects::{opened, send_to_trash, ProjectId};
 use crate::watch::{hash, Change, Folder, Hash};
 
-/// What a document is written in: the types of k-meleon.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What a document is written in: a text type of k-meleon. A type of a plugin is a name that a manifest gives, never the page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, ts(type = "'markdown' | 'plain' | 'screenplay' | (string & {})"))]
+#[serde(try_from = "String", into = "String")]
 pub enum DocumentType {
     Markdown,
     Plain,
     Screenplay,
+    OfPlugin(String),
 }
 
+/// The types of the plugins that are ready, by extension.
+static OF_PLUGINS: RwLock<Vec<(String, DocumentType)>> = RwLock::new(Vec::new());
+
 impl DocumentType {
-    /// The only list of the extensions the application edits. The interface reads it in `src/backend/generated.ts`.
+    /// The extensions the application edits by itself, the first ones of the list. The interface reads them in
+    /// `src/backend/generated.ts`, and those of the plugins in their manifests.
     pub const EXTENSIONS: &[(&str, Self)] = &[
         ("md", Self::Markdown),
         ("txt", Self::Plain),
@@ -35,15 +42,74 @@ impl DocumentType {
 
     /// The type of a document, from its extension in any case. None: the application cannot edit it.
     pub fn of(path: &EntryPath) -> Option<Self> {
-        let (_, extension) = Self::split(path.name())?;
-        Some(Self::EXTENSIONS[extension].1)
+        Self::find(path.name()).map(|(_, _, document_type)| document_type)
     }
 
     /// The name of a document without its extension, and the place of this one in the list.
     pub fn split(name: &str) -> Option<(&str, usize)> {
+        Self::find(name).map(|(stem, place, _)| (stem, place))
+    }
+
+    fn find(name: &str) -> Option<(&str, usize, Self)> {
         let (stem, extension) = name.rsplit_once('.')?;
-        let is_known = |(known, _): &(&str, Self)| known.eq_ignore_ascii_case(extension);
-        Some((stem, Self::EXTENSIONS.iter().position(is_known)?))
+        let of_plugins = OF_PLUGINS.read().unwrap_or_else(PoisonError::into_inner);
+        let all = Self::EXTENSIONS
+            .iter()
+            .map(|(known, document_type)| (*known, document_type));
+        let all = all.chain(
+            of_plugins
+                .iter()
+                .map(|(known, document_type)| (known.as_str(), document_type)),
+        );
+        let mut places = all.enumerate();
+        let (place, (_, document_type)) = places.find(|(_, (known, _))| known.eq_ignore_ascii_case(extension))?;
+        Some((stem, place, document_type.clone()))
+    }
+
+    /// Adds the types of the plugins (an extension, a name), in the place of those that were added before.
+    pub fn add(types: Vec<(String, String)>) {
+        let types = types
+            .into_iter()
+            .map(|(extension, name)| (extension, Self::OfPlugin(name)));
+        *OF_PLUGINS.write().unwrap_or_else(PoisonError::into_inner) = types.collect();
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Self::Markdown => "markdown",
+            Self::Plain => "plain",
+            Self::Screenplay => "screenplay",
+            Self::OfPlugin(name) => name,
+        }
+    }
+
+    /// The type of the application that has this name.
+    pub fn of_the_application(name: &str) -> Option<Self> {
+        let mut types = Self::EXTENSIONS.iter().map(|(_, document_type)| document_type);
+        types.find(|known| known.name() == name).cloned()
+    }
+}
+
+/// Not a type of the application, nor of a plugin that is ready.
+#[derive(Debug, thiserror::Error)]
+#[error("not a type of document")]
+pub struct UnknownType;
+
+impl TryFrom<String> for DocumentType {
+    type Error = UnknownType;
+
+    fn try_from(name: String) -> std::result::Result<Self, UnknownType> {
+        let of_plugins = OF_PLUGINS.read().unwrap_or_else(PoisonError::into_inner);
+        let mut of_plugins = of_plugins.iter().map(|(_, document_type)| document_type);
+        Self::of_the_application(&name)
+            .or_else(|| of_plugins.find(|document_type| document_type.name() == name).cloned())
+            .ok_or(UnknownType)
+    }
+}
+
+impl From<DocumentType> for String {
+    fn from(document_type: DocumentType) -> Self {
+        document_type.name().into()
     }
 }
 

@@ -7,6 +7,8 @@ export interface System {
   binary: string;
   /** Where the application keeps its settings on this computer. */
   settingsFolder(computer: Computer): string;
+  /** Where the application looks for its plugins. */
+  pluginsFolder(computer: Computer): string;
   /** Makes a program of a command line, in the folder that is searched first. */
   installProgram(computer: Computer, name: string, script: string): Promise<void>;
   /** Gets the computer ready before the application starts, and gives what ends it. */

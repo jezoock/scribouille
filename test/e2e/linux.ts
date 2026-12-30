@@ -170,6 +170,7 @@ export const linux: System = {
   binary: 'scribouille',
 
   settingsFolder: ({ home }) => join(home, '.config/io.github.jezoock.scribouille'),
+  pluginsFolder: ({ home }) => join(home, '.local/share/io.github.jezoock.scribouille/plugins'),
 
   async installProgram({ home }, name, script) {
     const folder = join(home, '.local/bin');

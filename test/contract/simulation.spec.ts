@@ -21,6 +21,7 @@ describe('the simulation', () => {
       isWindowClosed: controls.isWindowClosed,
       receiveNextSync: controls.receiveNextSync,
       conflictNextSync: controls.conflictNextSync,
+      setPlugins: controls.setPlugins,
       scriptNextRun: end => controls.scriptNextRun(end === 'done' ? {} : end === 'never' ? { endless: true } : { error: end }),
     };
   });
