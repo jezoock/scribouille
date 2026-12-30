@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::git::GitLimit;
 use crate::llm::ProviderId;
-use crate::plugins::Need;
+use crate::plugins::{Need, Refusal};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -24,6 +24,18 @@ pub enum Error {
     /// No plugin that is on asks for the native code of this command: see `plugins::check_awake`.
     #[error("no plugin asks for {need:?}")]
     Asleep { need: Need },
+
+    /// The catalogue has no signature of a key of the application, or is not one.
+    #[error("the catalogue is not signed, or not whole")]
+    CatalogueInvalid,
+    /// The number of the catalogue is lower than the last one.
+    #[error("the catalogue is older than the last one")]
+    CatalogueOutdated,
+    #[error("the catalogue is for a later version of the application")]
+    CatalogueTooRecent,
+    /// The plugin was not installed, and nothing changed.
+    #[error("the plugin is refused: {reason:?}")]
+    PluginRefused { reason: Refusal },
 
     /// The path is not one the application may use: see `EntryPath`.
     #[error("{path} is not a path the application may use")]

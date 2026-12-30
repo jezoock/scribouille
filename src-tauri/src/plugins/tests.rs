@@ -8,35 +8,28 @@ use super::*;
 use crate::testing::{link, write, TemporaryFolder};
 
 /// A key of an owner, as `tauri signer` writes it and signs with it.
-struct Key(KeyPair);
+pub struct Key(KeyPair);
 
 impl Key {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self(KeyPair::generate_unencrypted_keypair().expect("a key"))
     }
 
-    fn public(&self) -> String {
+    pub fn public(&self) -> String {
         BASE64_STANDARD.encode(self.0.pk.to_box().expect("a public key").into_string())
     }
 
-    fn sign(&self, content: &[u8]) -> String {
+    pub fn sign(&self, content: &[u8]) -> String {
         let signature = sign(None, &self.0.sk, content, None, None).expect("a signature");
         BASE64_STANDARD.encode(signature.into_string())
     }
 }
 
-fn sha256(content: &str) -> String {
-    hash(content.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-const MAIN: &str = "export const activate = () => {};";
-const STYLE: &str = ".card { margin: 0; }";
+pub const MAIN: &str = "export const activate = () => {};";
+pub const STYLE: &str = ".card { margin: 0; }";
 
 /// The folder of the plugins, and the key of the application.
-struct Disk {
+pub struct Disk {
     folder: TemporaryFolder,
     key: Key,
     installed: Value,
@@ -53,7 +46,7 @@ impl Disk {
     }
 
     /// A manifest that keeps the rules, with these fields in the place of its own.
-    fn manifest(id: &str, changes: Value) -> Value {
+    pub fn manifest(id: &str, changes: Value) -> Value {
         let mut manifest = json!({
             "id": id,
             "version": "1.0.0",
@@ -63,7 +56,7 @@ impl Disk {
             "description": "Les documents, côte à côte",
             "main": "main.js",
             "styles": ["styles/style.css"],
-            "files": { "main.js": sha256(MAIN), "styles/style.css": sha256(STYLE) },
+            "files": { "main.js": sha256(MAIN.as_bytes()), "styles/style.css": sha256(STYLE.as_bytes()) },
             "fromLater": true,
         });
         for (field, value) in changes.as_object().expect("fields") {
@@ -98,7 +91,7 @@ impl Disk {
 
     fn read(&self) -> Installed {
         write(self.folder.path(), INSTALLED, self.installed.to_string().as_bytes());
-        Installed::read(self.folder.path(), &[&Key::new().public(), &self.key.public()])
+        read_folder(self.folder.path(), &[&Key::new().public(), &self.key.public()])
     }
 
     /// Why each plugin is refused, by id. Null: it is ready.
@@ -113,6 +106,19 @@ impl Disk {
             .map(refusal)
             .collect::<serde_json::Map<_, _>>()
             .into()
+    }
+}
+
+fn read_folder(folder: &Path, keys: &[&str]) -> Installed {
+    let file = InstalledFile::load(folder).expect("the list");
+    Installed::read(folder, &file.unwrap_or_default(), keys)
+}
+
+/// The plugins of this folder, in an application that uses these domains by itself.
+fn plugins(folder: &Path, key: &Key, always_awake: &'static [Need]) -> Plugins {
+    Plugins {
+        always_awake,
+        ..Plugins::new(folder.into(), vec![key.public().leak()], Source::on_this_computer(1))
     }
 }
 
@@ -159,11 +165,9 @@ fn plg_1_one_that_is_off_is_checked_and_gives_nothing() {
 #[test]
 fn without_a_folder_or_a_list_that_can_be_read_there_is_no_plugin() {
     let mut disk = Disk::new();
-    assert!(Installed::read(&disk.folder.path().join("missing"), &[])
-        .plugins
-        .is_empty());
+    assert!(read_folder(&disk.folder.path().join("missing"), &[]).plugins.is_empty());
     disk.install("columns", json!({}));
-    assert!(Installed::read(disk.folder.path(), &[]).plugins.is_empty());
+    assert!(read_folder(disk.folder.path(), &[]).plugins.is_empty());
     for (field, value) in [("version", json!(2)), ("plugins", json!([]))] {
         let before = disk.installed.clone();
         disk.installed[field] = value;
@@ -249,7 +253,7 @@ fn a_file_that_is_missing_or_changed_is_refused() {
     let missing = disk.install("missing", json!({}));
     fs::remove_file(missing.join("styles/style.css")).expect("the file");
     let large = "a".repeat(LARGEST_FILE as usize + 1);
-    let files = json!({ "main.js": sha256(MAIN), "large.js": sha256(&large) });
+    let files = json!({ "main.js": sha256(MAIN.as_bytes()), "large.js": sha256(large.as_bytes()) });
     let folder = disk.install("large", json!({ "styles": [], "files": files }));
     write(&folder, "large.js", large.as_bytes());
     assert_eq!(
@@ -313,7 +317,7 @@ fn a_manifest_for_another_version_of_the_application_says_so_first() {
 
 #[test]
 fn a_manifest_that_breaks_a_rule_is_refused() {
-    let hash = sha256(MAIN);
+    let hash = sha256(MAIN.as_bytes());
     let view = |changes: Value| {
         let mut view = json!({ "id": "columns", "label": "Colonnes", "icon": "list", "shortcut": "Mod-Shift-l" });
         for (field, value) in changes.as_object().expect("fields") {
@@ -325,7 +329,7 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         refusal(json!({ "views": [view(json!({ "shortcut": null }))] })),
         Value::Null
     );
-    let files = |path: &str| json!({ "main.js": hash, "styles/style.css": sha256(STYLE), path: hash });
+    let files = |path: &str| json!({ "main.js": hash, "styles/style.css": sha256(STYLE.as_bytes()), path: hash });
     for changes in [
         json!({ "api": "1" }),
         json!({ "api": null }),
@@ -352,7 +356,7 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         json!({ "files": files("%2e%2e/b.js") }),
         json!({ "files": files(".hidden/b.js") }),
         json!({ "files": files("nul.js") }),
-        json!({ "files": { "main.js": hash.to_uppercase(), "styles/style.css": sha256(STYLE) } }),
+        json!({ "files": { "main.js": hash.to_uppercase(), "styles/style.css": sha256(STYLE.as_bytes()) } }),
         json!({ "files": (0..=100).map(|at| (format!("{at}.js"), json!(hash))).collect::<serde_json::Map<_, _>>() }),
         // The points.
         json!({ "views": [view(json!({})), view(json!({}))] }),
@@ -472,7 +476,8 @@ fn nothing_else_of_the_disk_has_an_address() {
     let mut app = tauri::test::mock_builder()
         .build(crate::context())
         .expect("the application builds");
-    app.manage(Plugins::new(disk.read(), &[]));
+    disk.read();
+    app.manage(plugins(disk.folder.path(), &disk.key, &[]));
     // Its first event sets the assets up.
     #[allow(deprecated)]
     app.run_iteration(|_, _| {});
@@ -544,13 +549,12 @@ fn a_domain_sleeps_until_a_plugin_that_is_on_asks_for_it() {
             Ok(()) => true,
         })
     };
-    assert_eq!(
-        awake(Plugins::new(Installed::default(), &[Need::Git])),
-        [false, true, true]
-    );
     let mut disk = Disk::new();
+    let nothing = disk.folder.path().join("nothing");
+    assert_eq!(awake(plugins(&nothing, &disk.key, &[Need::Git])), [false, true, true]);
     disk.install("review", json!({ "needs": ["llm"] }));
-    assert_eq!(awake(Plugins::new(disk.read(), &[])), [true, false, true]);
+    disk.read();
+    assert_eq!(awake(plugins(disk.folder.path(), &disk.key, &[])), [true, false, true]);
     // What the application still uses by itself.
-    assert_eq!(awake(Plugins::new(Installed::default(), ALWAYS_AWAKE)), [true; 3]);
+    assert_eq!(awake(plugins(&nothing, &disk.key, ALWAYS_AWAKE)), [true; 3]);
 }

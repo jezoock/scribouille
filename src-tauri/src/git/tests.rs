@@ -9,6 +9,7 @@ use tauri::ipc::InvokeResponseBody;
 
 use super::*;
 use crate::documents;
+use crate::plugins;
 use crate::project_file::PROJECT_FILE;
 use crate::projects;
 use crate::testing::{code, link as make_link, path, write, Computer, Opened, TemporaryFolder};
@@ -1545,6 +1546,7 @@ fn git_7_one_thing_at_a_time_that_ends_with_the_project() {
     let codes = busy.clone();
     let events = Channel::new(move |_| {
         lock(&codes).push(code(sync(&app, id.clone(), channel().0)));
+        lock(&codes).push(code(plugins::remove(&app, "columns".into())));
         // The state does not wait.
         assert!(status(&app, id.clone()).is_ok());
         projects::close(&app, id.clone())
@@ -1559,7 +1561,7 @@ fn git_7_one_thing_at_a_time_that_ends_with_the_project() {
         Ok(())
     });
     assert_eq!(sync(computer.app(), project.id(), events), Err(Error::ProjectNotOpen));
-    assert_eq!(*lock(&busy), ["gitBusy"]);
+    assert_eq!(*lock(&busy), ["gitBusy", "gitBusy"]);
     projects::reopen(computer.app(), project.id()).expect("open");
     project.sync_all();
 }

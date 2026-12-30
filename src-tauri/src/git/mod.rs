@@ -301,6 +301,12 @@ fn state<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, State>> {
         .ok_or_else(|| Error::internal("the repositories are not set up"))
 }
 
+/// Whether something is in progress for the page.
+pub fn is_busy<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let state = app.try_state::<State>();
+    state.is_some_and(|state| lock(&state.current).as_ref().is_some_and(|stop| !stop.is_requested()))
+}
+
 /// Without waiting for what is in progress, nor for a save.
 pub fn status<R: Runtime>(app: &AppHandle<R>, project: ProjectId) -> Result<GitStatus> {
     let folder = &opened(app, &project)?.folder;

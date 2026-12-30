@@ -6,6 +6,23 @@
 export type Action = { "kind": "clean" } | { "kind": "improve" } | { "kind": "modify", instruction: string, };
 
 /**
+ * A plugin that can be installed.
+ */
+export type AvailablePlugin = { id: string, version: string, name: string, description: string, 
+/**
+ * What is to download, in bytes: the manifest and its files.
+ */
+size: number, 
+/**
+ * The native code that it wakes up.
+ */
+needs: Array<PluginNeed>, 
+/**
+ * Why this version of the application cannot have it.
+ */
+refusal: PluginRefusal | null, };
+
+/**
  * A place in the order of a folder: just before or after another of its entries.
  */
 export type Beside = { path: EntryPath, side: Side, };
@@ -14,7 +31,7 @@ export type Beside = { path: EntryPath, side: Side, };
  * Why a command failed: a stable code, and what a message needs. `src/i18n/fr.ts` has a text for each code. The `detail` of a
  * technical error is in the language of the program that failed.
  */
-export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "asleep", need: PluginNeed, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
+export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "asleep", need: PluginNeed, } | { "code": "catalogueInvalid" } | { "code": "catalogueOutdated" } | { "code": "catalogueTooRecent" } | { "code": "pluginRefused", reason: PluginRefusal, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
 
 /**
  * A document that both sides changed, in ways that cannot be put together.
@@ -463,6 +480,16 @@ export interface Commands {
   settings_choose_command: { arguments: { arguments: Array<string>; }; events: never; result: CustomCommand | null };
   /** The plugins that are installed, by id, those that are off or refused included. */
   plugin_list: { arguments: { }; events: never; result: Array<Plugin> };
+  /** Asks GitHub for the plugins that can be installed. None when nothing is published yet, or when the application has no key to
+   * check them with: it then asks nothing. */
+  plugin_catalogue: { arguments: { }; events: never; result: Array<AvailablePlugin> };
+  /** Downloads a plugin of the catalogue that was read last, checks it, and puts it in the place of its older version. A new one is
+   * on. Gives the new list, as the commands below: the page then has to load again. */
+  plugin_install: { arguments: { id: string; version: string; }; events: never; result: Array<Plugin> };
+  /** Turns a plugin on or off. */
+  plugin_switch: { arguments: { id: string; on: boolean; }; events: never; result: Array<Plugin> };
+  /** Removes a plugin. No document is touched, and what it kept in the page stays. */
+  plugin_remove: { arguments: { id: string; }; events: never; result: Array<Plugin> };
   /** Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing
    * happens when the user is not closing the window. */
   window_close: { arguments: { saved: boolean; }; events: never; result: null };

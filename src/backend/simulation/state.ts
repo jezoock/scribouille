@@ -1,5 +1,5 @@
 import { BackendError } from '../errors';
-import type { CommandError, Conflict, CustomCommand, Plugin, Preferences, Project, ProjectChange } from '../generated';
+import type { AvailablePlugin, CommandError, Conflict, CustomCommand, Plugin, Preferences, Project, ProjectChange } from '../generated';
 import { Disk, type Content } from './disk';
 import { isEntryPath } from './paths';
 import { defaultPreferences } from '../../preferences';
@@ -40,6 +40,10 @@ export class State {
   preferences: Preferences = defaultPreferences;
   customCommand: CustomCommand | null = null;
   plugins: Plugin[] = [];
+  /** What the catalogue has, and what the page got of it. */
+  catalogue: AvailablePlugin[] = [];
+  /** A run of an LLM, a synchronisation: a change of the plugins would end them. */
+  busy: { llm?: boolean; git?: boolean } = {};
 
   /** `closing`: the user closes it, and the page has not answered yet. */
   readonly window = { listeners: new Set<() => void>(), closing: false, closed: false };

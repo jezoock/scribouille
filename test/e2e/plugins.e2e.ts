@@ -169,8 +169,8 @@ describe('the plugins', () => {
   });
 
   // The other way round, `desktop:release` checks that the application of a release does not have it.
-  it('are signed here with a key that `scripts/release-keys.mjs` finds in the application', async () => {
+  it('are here with a key and a catalogue that `scripts/release-keys.mjs` finds in the application', async () => {
     const script = resolve(import.meta.dirname, '../../scripts/release-keys.mjs');
-    await expect(promisify(execFile)(process.execPath, [script, binary])).rejects.toThrow('accepts the key of the tests');
+    await expect(promisify(execFile)(process.execPath, [script, binary])).rejects.toThrow('accepts the key of the tests and the catalogue of the tests');
   });
 });
