@@ -85,10 +85,11 @@ describe('the plugins', () => {
     await buildPlugin(sampleFolder, computer.pluginsFolder);
     await writePlugin(computer.pluginsFolder, 'idle', { 'main.js': 'export const activate = () => {};', 'style.css': '' }, { ...textTypes('idle'), styles: ['style.css'] });
     await writeInstalled(computer.pluginsFolder, 'idle', 'sample');
-    const app = await openProject(computer);
-    await app.open('Notes');
-    // The other one has a line in the bar.
+    const app = await computer.start();
+    // The other one has a line in the bar, which is there before a project.
     await app.sees('.sc-app__line', 'Essai en cours');
+    await app.click('.sc-welcome__project', 'Roman');
+    await app.open('Notes');
     expect(await app.run(() => document.querySelectorAll('link[href^="/plugins/idle/"]').length)).toBe(0);
 
     await app.open('Film');
