@@ -12,7 +12,6 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::Path;
-use std::sync::{PoisonError, RwLock};
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::disk::{read_file, Root};
@@ -294,21 +293,16 @@ fn claim(manifest: &Manifest, taken: &mut Claims) -> std::result::Result<(), Ref
 
 /// The plugins of the application that runs.
 pub struct Plugins {
-    installed: RwLock<Installed>,
+    installed: Installed,
     always_awake: &'static [Need],
 }
 
 impl Plugins {
     pub fn new(installed: Installed, always_awake: &'static [Need]) -> Self {
         Self {
-            installed: RwLock::new(installed),
+            installed,
             always_awake,
         }
-    }
-
-    /// Runs something with what is installed. Nothing panics while it changes, so a poisoned lock is still right.
-    fn with<T>(&self, action: impl FnOnce(&Installed) -> T) -> T {
-        action(&self.installed.read().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
@@ -329,7 +323,7 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Plugin>> {
     let plugins = app
         .try_state::<Plugins>()
         .ok_or_else(|| Error::internal("the plugins are not set up"))?;
-    Ok(plugins.with(|installed| installed.plugins.clone()))
+    Ok(plugins.installed.plugins.clone())
 }
 
 /// Refuses a command of a domain that no plugin asks for: less code to attack in an application without plugins. Any script of the page can
@@ -340,7 +334,7 @@ pub fn check_awake<R: Runtime>(app: &AppHandle<R>, domain: &str) -> Result<()> {
     };
     let is_awake = app
         .try_state::<Plugins>()
-        .is_some_and(|plugins| plugins.always_awake.contains(&need) || plugins.with(|installed| installed.needs(need)));
+        .is_some_and(|plugins| plugins.always_awake.contains(&need) || plugins.installed.needs(need));
     if is_awake {
         Ok(())
     } else {

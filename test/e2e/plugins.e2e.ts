@@ -122,7 +122,7 @@ describe('the plugins', () => {
     try {
       const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
       await prepare(computer, { 'Notes.md': 'Il pleut.\n' });
-      const worker = `onmessage = ({ data }) => fetch(data, { mode: 'no-cors' }).then(() => postMessage('sent'), String).then(postMessage);`;
+      const worker = `onmessage = ({ data }) => fetch(data, { mode: 'no-cors' }).then(() => 'sent', String).then(postMessage);`;
       await writePlugin(computer.pluginsFolder, 'network', { 'main.js': 'export const activate = () => {};', 'worker.js': worker });
       await writeInstalled(computer.pluginsFolder, 'network');
       const app = await openProject(computer);
@@ -154,8 +154,7 @@ describe('the plugins', () => {
         window.problems = [];
         return { inPage, inWorker, frames: blocked };
       }, address);
-      expect(answers).toEqual({ inPage: 'blocked', inWorker: 'blocked', frames: ['frame-src', 'frame-src'] });
-      expect(connections).toBe(0);
+      expect({ ...answers, connections }).toEqual({ inPage: 'blocked', inWorker: 'blocked', frames: ['frame-src', 'frame-src'], connections: 0 });
       await app.close();
     } finally {
       server.close();

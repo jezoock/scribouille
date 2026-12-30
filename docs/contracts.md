@@ -10,6 +10,7 @@ What the page can ask to Rust, and what both sides can rely on. The signatures a
 | Their types and their code, one file per domain | `projects.rs`, `documents.rs`, `tags.rs`, `llm/`, `git/`, `settings.rs`, `closing.rs` |
 | Paths, errors, `.scribouille/project.json`      | `path.rs`, `error.rs`, `project_file.rs`                                              |
 | Pairs, and the order of the entries             | `pairs.rs`, `order.rs`                                                                |
+| The plugins: signature, files, refusals         | `plugins/`, described in [plugins.md](plugins.md)                                     |
 | The disk: real paths, safe writes, watch        | `disk.rs`, `watch.rs`, described in [disk.md](disk.md)                                |
 | Between the two: arguments, threads, handler    | `ipc.rs`                                                                              |
 | The interface                                   | `src/backend/backend.ts` (`Backend`)                                                  |

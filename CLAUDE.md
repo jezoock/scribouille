@@ -9,6 +9,7 @@ npm ci
 npm start                    # the page in a browser, http://localhost:3333
 npm run desktop:dev          # the desktop app
 npm run desktop:build        # add `-- --no-bundle` to compile only
+npm run desktop:test         # for the e2e tests: it accepts the plugins signed with their key. Never a release
 npm run desktop:release      # with the licences: what release.yml builds. See "Releases" in docs/architecture.md
 
 npm run format               # Prettier; CI runs format:check
@@ -20,7 +21,9 @@ npm run test:browser         # needs the build; CHROMIUM_PATH=… for an install
 npm run start:site           # the website, http://localhost:4000/scribouille/
 npm run test:site            # builds it and opens every page: links, images, network, width, axe. CHROMIUM_PATH too
 npm run screenshots:site     # needs the build: takes its images again. Look at them, then commit them
-npm run test:e2e             # the compiled application, on Linux: needs `desktop:build -- --no-bundle` or SCRIBOUILLE_BINARY=…
+npm run test:e2e             # the compiled application, on Linux: needs `desktop:test` or SCRIBOUILLE_BINARY=…
+
+node scripts/plugin.mjs <folder> --key <private key>   # builds and signs a plugin: docs/plugins.md
 
 cd src-tauri                 # needs the build of the page
 cargo fmt
@@ -40,6 +43,7 @@ Add or update an npm package with npm 11 (`npx npm@11 install …`): npm 10 fail
 - `test/contract/`: the rules of `docs/contracts.md` as tests, and the files both languages check.
 - `test/e2e/`: what a writer does with the compiled application, on a home folder of its own.
 - `site/`: the website, on GitHub Pages. `guide/*.md` is the user guide, in French; `docs/` and `CHANGELOG.md` are rendered from where they are.
+- `src/plugins/`: what a plugin gets (`api.ts`), and the host. `test/plugins/sample/` is an example.
 - `src-tauri/src/commands.rs`: every command of the shell. A file per domain (`documents.rs`, `llm.rs`…) does the work. `src-tauri/capabilities/`: what the page may call.
 
 ## Rules
