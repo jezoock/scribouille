@@ -1,0 +1,756 @@
+// The style of the website. The colors are those of the application, from its palette.
+@use '../scss/palette';
+
+@mixin mode($colors) {
+  @each $role, $color in $colors {
+    --sc-color-#{$role}: #{$color};
+  }
+}
+
+@mixin face($style, $weight) {
+  @font-face {
+    font-family: Spectral;
+    font-style: $style;
+    font-weight: $weight;
+    font-display: swap;
+    src: url('fonts/spectral-latin-#{$weight}-#{$style}.woff2') format('woff2');
+  }
+}
+
+@include face(normal, 400);
+@include face(italic, 400);
+@include face(normal, 600);
+
+:root {
+  color-scheme: light dark;
+
+  --sc-font-writing: spectral, georgia, 'Times New Roman', serif;
+  --sc-font-interface: system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
+  --sc-gutter: max(1.25rem, 5vw);
+
+  // The left and the right of what is not a chapter, in a window as wide as one likes.
+  --sc-edge: max(var(--sc-gutter), (100vw - 1280px) / 2 + var(--sc-gutter));
+
+  // Where the title starts, on the line of the scribble.
+  --sc-title: calc(max(0px, (100vw - 1440px) / 2) + 540px);
+
+  @include mode(palette.$light);
+
+  @media (prefers-color-scheme: dark) {
+    @include mode(palette.$dark);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 1.5rem;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--sc-color-surface);
+  color: var(--sc-color-ink);
+  font: 1.1875rem/1.65 var(--sc-font-writing);
+  overflow-wrap: break-word;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--sc-color-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+
+  &:hover {
+    color: var(--sc-color-accent-strong);
+    text-decoration-thickness: 2px;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--sc-color-accent);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--sc-color-ink-strong);
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.25rem, 1.7rem + 2.2vw, 3.25rem);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: clamp(1.625rem, 1.4rem + 0.9vw, 2.125rem);
+}
+
+h3 {
+  font-size: 1.3125rem;
+  font-weight: 600;
+}
+
+p,
+ul,
+ol,
+dl {
+  margin: 0 0 1.1em;
+}
+
+strong,
+dt {
+  font-weight: 600;
+}
+
+code,
+kbd,
+pre {
+  font-family: ui-monospace, 'Cascadia Mono', menlo, consolas, monospace;
+}
+
+code {
+  padding: 0.08em 0.2em;
+  border-radius: 3px;
+  background: var(--sc-color-surface-sunken);
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  overflow-x: auto;
+  margin: 0 0 1.4em;
+  padding: 0.9rem 1.1rem;
+  border-inline-start: 2px solid var(--sc-color-accent);
+  background: var(--sc-color-surface-alt);
+  font-size: 0.875rem;
+  line-height: 1.6;
+
+  code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+    overflow-wrap: normal;
+  }
+}
+
+kbd {
+  display: inline-block;
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--sc-color-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--sc-color-surface-alt);
+  font-family: var(--sc-font-interface);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+blockquote {
+  margin: 0 0 1.4em;
+  padding-inline-start: 1.1rem;
+  border-inline-start: 2px solid var(--sc-color-ink-muted);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 0.9375rem/1.5 var(--sc-font-interface);
+}
+
+th,
+td {
+  padding: 0.55rem 1rem 0.55rem 0;
+  border-bottom: 1px solid var(--sc-color-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+td code {
+  overflow-wrap: break-word;
+}
+
+th {
+  color: var(--sc-color-ink-muted);
+  font-weight: 600;
+}
+
+// What every page has.
+
+.site-skip {
+  position: absolute;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  background: var(--sc-color-surface);
+  font: 1rem/1.5 var(--sc-font-interface);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2rem;
+  padding: 0.75rem var(--sc-edge);
+  font: 1rem/1.5 var(--sc-font-interface);
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--sc-color-ink-soft);
+    text-decoration: none;
+
+    &:hover,
+    &[aria-current] {
+      color: var(--sc-color-accent);
+      text-decoration: underline;
+      text-underline-offset: 0.4em;
+    }
+  }
+
+  .site-brand {
+    gap: 0.6rem;
+    color: var(--sc-color-ink-strong);
+    font: 600 1.25rem/1 var(--sc-font-writing);
+    text-decoration: none;
+  }
+}
+
+.site-footer {
+  padding: 2rem var(--sc-edge) 3rem;
+  border-top: 1px solid var(--sc-color-line);
+  color: var(--sc-color-ink-muted);
+  font: 0.875rem/1.6 var(--sc-font-interface);
+
+  p {
+    max-width: 48rem;
+    margin: 0 0 0.4rem;
+  }
+}
+
+.site-button {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  border-radius: 4px;
+  background: var(--sc-color-accent);
+  color: var(--sc-color-surface);
+  font: 600 1.0625rem/1.4 var(--sc-font-interface);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--sc-color-accent-strong);
+    color: var(--sc-color-surface);
+  }
+}
+
+.site-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+}
+
+.site-small {
+  color: var(--sc-color-ink-muted);
+  font: 0.9375rem/1.5 var(--sc-font-interface);
+  text-wrap: balance;
+}
+
+// The first page.
+
+.site-landing {
+  h2 {
+    margin: 0 0 1.1rem;
+    font-size: clamp(1.875rem, 1.5rem + 1.7vw, 2.75rem);
+  }
+
+  figure {
+    margin: 0;
+  }
+}
+
+// The scribble becomes the line on which the title is written.
+.site-opening {
+  position: relative;
+  padding: 0 var(--sc-gutter) 4rem var(--sc-title);
+
+  h1 {
+    position: relative;
+    margin: 0;
+    padding-top: 102px;
+    font-size: clamp(2.75rem, 4.35vw, 4.25rem);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
+
+.site-opening__line {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: calc(100% - max(0px, (100vw - 1440px) / 2));
+  height: 350px;
+
+  path {
+    fill: none;
+    stroke: var(--sc-color-accent);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: site-write 1.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+      stroke-dasharray: 1;
+    }
+  }
+}
+
+@keyframes site-write {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.site-opening__more {
+  max-width: 38rem;
+  margin-top: 2.25rem;
+
+  p:first-child {
+    font-size: 1.3125rem;
+    line-height: 1.55;
+  }
+
+  > :last-child {
+    margin: 0;
+  }
+}
+
+.site-window img,
+.site-shot img {
+  border: 1px solid var(--sc-color-line);
+  border-radius: 8px;
+  box-shadow: 0 18px 50px -18px var(--sc-color-shadow);
+}
+
+.site-landing > .site-window {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 var(--sc-gutter);
+}
+
+// Always dark, as a window at night: the picture goes on in the page.
+.site-night {
+  @include mode(palette.$dark);
+
+  display: grid;
+  justify-items: center;
+  margin-top: 6rem;
+  padding: 5.5rem 0 0;
+  border-block: 1px solid var(--sc-color-line);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-ink);
+
+  img {
+    width: 100%;
+    max-width: 1280px;
+  }
+}
+
+.site-night__text {
+  width: min(700px, 100% - 2 * var(--sc-gutter));
+  margin-bottom: 3rem;
+}
+
+.site-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3rem 6rem;
+  align-items: center;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 6.5rem var(--sc-gutter) 0;
+
+  &.--files {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  &.--files img,
+  &.--music img {
+    border: 1px solid var(--sc-color-line);
+    border-radius: 8px;
+  }
+
+  &.--music {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-bottom: 6.5rem;
+  }
+
+  &.--review {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: 2.5rem 4rem;
+    align-items: start;
+
+    > :first-child {
+      grid-column: 1 / -1;
+      max-width: 44rem;
+    }
+  }
+}
+
+.site-where {
+  h3 {
+    margin: 0 0 0.6rem;
+  }
+
+  dl div {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--sc-color-line);
+
+    &:first-child {
+      border-top: 1px solid var(--sc-color-line);
+    }
+  }
+
+  dt,
+  dd {
+    display: inline;
+    margin: 0;
+  }
+
+  dt::after {
+    content: ' : ';
+  }
+}
+
+.site-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3rem 6rem;
+  align-items: end;
+  padding: 5rem var(--sc-edge);
+  background: var(--sc-color-accent-soft);
+
+  a:not(.site-button) {
+    color: var(--sc-color-accent-deep);
+  }
+
+  ul {
+    max-width: 40rem;
+    margin: 0;
+    padding-inline-start: 1.1rem;
+  }
+
+  li + li {
+    margin-top: 0.5rem;
+  }
+
+  .site-small {
+    max-width: 18rem;
+    margin: 0;
+    color: var(--sc-color-ink);
+  }
+}
+
+// The guide, the technical docs, the versions.
+
+// Some 70 characters a line.
+.site-text {
+  width: min(40rem, 100% - 2 * var(--sc-gutter));
+  margin: 0 auto;
+  padding: 2.5rem 0 5rem;
+
+  h2 {
+    margin: 2.6em 0 0.7em;
+    font-size: clamp(1.625rem, 1.5rem + 0.6vw, 1.9375rem);
+  }
+
+  h3 {
+    margin: 1.9em 0 0.5em;
+  }
+
+  li {
+    margin-bottom: 0.4em;
+  }
+
+  h1 + p {
+    color: var(--sc-color-ink-soft);
+    font-size: 1.3125rem;
+    line-height: 1.55;
+  }
+}
+
+.site-anchor {
+  margin-inline-start: 0.4em;
+  color: var(--sc-color-ink-muted);
+  font-size: 0.8em;
+  text-decoration: none;
+  opacity: 0;
+
+  :hover > &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.site-scroll {
+  overflow-x: auto;
+  margin: 0 0 1.6em;
+}
+
+.site-shot {
+  margin: 2rem 0;
+
+  img {
+    max-height: 34rem;
+    width: auto;
+  }
+}
+
+.site-contents {
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--sc-color-line);
+  }
+
+  a {
+    font-size: 1.3125rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--sc-color-ink-soft);
+    font-size: 1.0625rem;
+  }
+}
+
+.site-turn {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 4rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--sc-color-line);
+}
+
+.site-turn__link {
+  text-decoration: none;
+
+  span {
+    display: block;
+    color: var(--sc-color-ink-muted);
+    font: 0.875rem/1.5 var(--sc-font-interface);
+  }
+
+  &.--next {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+}
+
+.site-side,
+.site-menu {
+  font: 1rem/1.4 var(--sc-font-interface);
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: block;
+    padding: 0.4rem 0.75rem;
+    border-inline-start: 2px solid transparent;
+    color: var(--sc-color-ink-soft);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--sc-color-accent);
+      text-decoration: underline;
+    }
+
+    &[aria-current] {
+      border-color: var(--sc-color-accent);
+      color: var(--sc-color-accent);
+      font-weight: 600;
+    }
+  }
+
+  ul ul {
+    margin: 0.1rem 0 0.5rem 1rem;
+
+    a {
+      padding-block: 0.25rem;
+      font-size: 0.875rem;
+    }
+
+    code {
+      padding: 0;
+      background: none;
+    }
+  }
+}
+
+.site-side {
+  display: none;
+}
+
+.site-menu {
+  margin: 0.5rem var(--sc-gutter) 0;
+  border-block: 1px solid var(--sc-color-line);
+
+  summary {
+    padding: 0.7rem 0;
+    cursor: pointer;
+  }
+
+  nav {
+    padding-bottom: 0.75rem;
+  }
+
+  a {
+    padding-block: 0.6rem;
+  }
+}
+
+@media (width >= 960px) {
+  .site-chapter {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: clamp(3rem, 7vw, 6rem);
+    padding-inline: var(--sc-edge);
+
+    .site-text {
+      width: min(40rem, 100%);
+      margin: 0;
+    }
+  }
+
+  .site-side {
+    position: sticky;
+    top: 0;
+    display: block;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+    margin-inline-start: calc(-0.75rem - 2px);
+    padding: 2.75rem 0 2rem;
+  }
+
+  .site-menu {
+    display: none;
+  }
+}
+
+@media (width < 1240px) {
+  .site-opening {
+    padding-inline: var(--sc-gutter);
+
+    h1 {
+      padding-top: 260px;
+      white-space: normal;
+    }
+  }
+
+  .site-opening__line {
+    height: 260px;
+  }
+
+  .site-opening__more {
+    margin-top: 1.25rem;
+  }
+}
+
+@media (width < 960px) {
+  .site-part,
+  .site-part.--files,
+  .site-part.--music,
+  .site-part.--review,
+  .site-end {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .site-part {
+    padding-top: 4.5rem;
+
+    &.--music {
+      padding-bottom: 4.5rem;
+
+      > figure {
+        order: 1;
+      }
+    }
+  }
+
+  .site-night {
+    margin-top: 4.5rem;
+    padding-top: 4rem;
+  }
+}
+
+@media (width < 640px) {
+  body {
+    font-size: 1.125rem;
+  }
+
+  .site-header nav {
+    gap: 0 1.1rem;
+  }
+
+  .site-opening__line {
+    height: 170px;
+  }
+
+  .site-opening h1 {
+    padding-top: 172px;
+  }
+}

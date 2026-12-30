@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['www/', '.stencil/', 'src/components.d.ts', 'src/backend/generated.ts', 'src-tauri/'],
+    ignores: ['www/', 'site/dist/', '.stencil/', 'src/components.d.ts', 'src/backend/generated.ts', 'src-tauri/'],
   },
   eslint.configs.recommended,
   tseslint.configs.recommended,
@@ -25,6 +25,13 @@ export default defineConfig(
     files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts', 'test/contract/*.ts', 'test/e2e/*'],
     languageOptions: {
       globals: globals.node,
+    },
+  },
+  {
+    // The website: scripts of Node, whose parts run in a page of Chromium.
+    files: ['site/*.mjs'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
     },
   },
 );

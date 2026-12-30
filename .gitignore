@@ -1,6 +1,7 @@
 # Dependencies and build output
 node_modules/
 www/
+site/dist/
 .stencil/
 src/components.d.ts
 src-tauri/target/
