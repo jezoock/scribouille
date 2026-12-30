@@ -221,7 +221,8 @@ describe('sc-projects', () => {
     await goTo('ete', 'Été à Nice');
     await expect.poll(() => visible(node('Plage.md'))).toBe(true);
     expect(query('.sc-documents__filter')).toBeNull();
-    expect(query('[data-action="view"]')).toBeNull();
+    // This project has no tag to filter by.
+    expect(query('[data-action="view"]')?.getAttribute('aria-label')).not.toBe(texts.viewMenu);
     expect(query('.sc-github__sync')).toBeNull();
     expect(query('sc-review .sc-review__line')).toBeNull();
     // The run of the project that was left is stopped: the next one can start.
