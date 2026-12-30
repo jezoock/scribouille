@@ -219,7 +219,7 @@ describe('sc-projects', () => {
     await expect.poll(() => visible('sc-review .sc-review__line')).toBe(true);
 
     await goTo('ete', 'Été à Nice');
-    await expect.poll(() => visible(node('Plage.md'))).toBe(true);
+    await hasFocus(node('Plage.md'));
     expect(query('.sc-documents__filter')).toBeNull();
     // This project has no tag to filter by.
     expect(query('[data-action="view"]')?.getAttribute('aria-label')).not.toBe(texts.viewMenu);
