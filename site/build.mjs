@@ -22,7 +22,7 @@ const guide = ['installer', 'premiers-pas', 'ecrire', 'ranger', 'synchroniser', 
   url: `guide/${name}.html`,
 }));
 
-const docs = ['architecture', 'contracts', 'disk', 'editor', 'git', 'llm', 'proposals', 'security', 'roadmap'].map(name => ({
+const docs = ['architecture', 'contracts', 'disk', 'editor', 'git', 'llm', 'plugins', 'proposals', 'security', 'roadmap'].map(name => ({
   source: `docs/${name}.md`,
   url: `developpeurs/${name}.html`,
   lang: name === 'roadmap' ? undefined : 'en',

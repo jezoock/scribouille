@@ -136,7 +136,7 @@ A program of the user can still replace the application itself: this limit is th
 
 _Measured_, without the player, the reviews, GitHub, the screenplay (and HTML and RTF, never used), with their settings:
 
-|                                                     | 0.1.0   | Base    |
+| What                                                | 0.1.0   | Base    |
 | --------------------------------------------------- | ------- | ------- |
 | The page, on the disk                               | 1861 kB | 1469 kB |
 | The page, compressed as in the binary (Brotli)      | 463 kB  | 355 kB  |
@@ -146,9 +146,9 @@ The base would then gain the loader, the signature and the download, about 0.5 M
 
 The player as a plugin: 227 kB minified, 72 kB with gzip, and its stylesheet (38 kB with its libraries).
 
-# Draft of the contract (T27)
+## Draft of the contract (T27)
 
-## The manifest
+### The manifest
 
 `plugin.json`, with its signature `plugin.json.minisig`, in `plugins/<id>/<version>/` of the local data folder of the application:
 
@@ -170,7 +170,7 @@ The player as a plugin: 227 kB minified, 72 kB with gzip, and its stylesheet (38
 
 `app` is the oldest version it works with. An `api` that the application does not know: the plugin is not started, and the settings say to update. A field that is not known is ignored, except in `needs`.
 
-## The points of extension
+### The points of extension
 
 What the manifest declares is shown without running the plugin.
 
@@ -188,7 +188,7 @@ What the manifest declares is shown without running the plugin.
 - **The review** is inside the editor: it reads the text or the selection, puts a proposal in the place of the text (`cover`), and replaces it in one undo step. This is what `readContent` and `replaceContent` of `sc-document` do.
 - A shortcut that the application, the editor or another plugin has is refused, and the settings show it.
 
-## The API
+### The API
 
 ```ts
 interface PluginApi {
@@ -222,13 +222,13 @@ interface PluginApi {
 
 The errors, `errorText` and the native questions stay those of the application. A plugin brings its own texts, in French.
 
-## The permissions
+### The permissions
 
 `needs` has names that Rust knows: `llm` (starts a program of the computer), `git` (GitHub), `music` (reads the audio files that the user chose), `llmApi` (T38: sends a text to a service, with the key in Rust). The catalogue says each one in plain words before the installation. An update that asks for one more asks the user again. As said above, this is information and economy, not a wall.
 
 Everything else (read and write the documents of the open project) is what any plugin can do, and the catalogue says so once.
 
-## The life of a plugin
+### The life of a plugin
 
 | Step        | What happens                                                                                                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -240,7 +240,7 @@ Everything else (read and write the documents of the open project) is what any p
 
 A plugin that prevents the start must not lock the user out: a start that never reached the first display starts the next one without plugins, and says so.
 
-## What T27 to T29 have to try
+### What T27 to T29 have to try
 
 - The live documents out of `sc-editor`, shared by the tabs and a view: the first risk, for T36 and T37.
 - Stencil and `dist-custom-elements` for a real zone: `sc-review` and its texts, without `src/i18n/fr.ts` of the application.
