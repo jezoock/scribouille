@@ -104,7 +104,7 @@ export const windows: System = {
   },
 
   async start(computer, binary) {
-    const env = { ...process.env };
+    const env = { ...process.env, ...computer.environment };
     // The name of this variable may have capitals or not.
     const path = Object.keys(env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH';
     env[path] = [programsFolder(computer), env[path]].join(delimiter);
