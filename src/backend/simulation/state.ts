@@ -1,5 +1,5 @@
 import { BackendError } from '../errors';
-import type { CommandError, Conflict, CustomCommand, Preferences, Project, ProjectChange } from '../generated';
+import type { CommandError, Conflict, CustomCommand, Plugin, Preferences, Project, ProjectChange } from '../generated';
 import { Disk, type Content } from './disk';
 import { isEntryPath } from './paths';
 import { defaultPreferences } from '../../preferences';
@@ -39,6 +39,7 @@ export class State {
   last?: Folder;
   preferences: Preferences = defaultPreferences;
   customCommand: CustomCommand | null = null;
+  plugins: Plugin[] = [];
 
   /** `closing`: the user closes it, and the page has not answered yet. */
   readonly window = { listeners: new Set<() => void>(), closing: false, closed: false };

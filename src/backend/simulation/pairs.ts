@@ -1,5 +1,6 @@
+import { placeOfExtension } from '../../document-types';
 import { splitName, typeOfName } from '../../names';
-import { documentTypes, type EntryPath } from '../generated';
+import type { EntryPath } from '../generated';
 import type { Disk } from './disk';
 import { isEntryPath, parentOf } from './paths';
 import { fail } from './state';
@@ -15,8 +16,6 @@ export interface Node {
   hasFolder: boolean;
 }
 
-const extensions = Object.keys(documentTypes);
-
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /** The folder of a document, that exists or not. */
@@ -24,7 +23,7 @@ export const folderOf = (path: string) => path.slice(0, path.length - splitName(
 
 /** The document that makes a pair with a folder of this path, among these entries. */
 export const documentOf = (folder: string, paths: string[]): string | undefined => {
-  const order = (path: string) => extensions.indexOf(splitName(path)[1].slice(1).toLowerCase());
+  const order = (path: string) => placeOfExtension(splitName(path)[1].slice(1));
   return paths.filter(path => typeOfName(nameOf(path)) && folderOf(path) === folder).sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1))[0];
 };
 

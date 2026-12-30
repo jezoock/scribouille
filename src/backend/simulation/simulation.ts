@@ -1,5 +1,6 @@
 import type { Backend } from '../backend';
-import type { CommandError, ConflictKind } from '../generated';
+import { setPluginTypes } from '../../document-types';
+import type { CommandError, ConflictKind, Plugin } from '../generated';
 import type { Content } from './disk';
 import { simulateDocuments } from './documents';
 import { simulateGit } from './git';
@@ -36,6 +37,8 @@ export interface Controls {
   holdNextSync(): () => void;
   /** The next synchronisation that ends without a conflict brings these files. */
   receiveNextSync(files: Record<string, Content>): void;
+  /** The plugins that the application found when it started. Their files are not there: none can run. */
+  setPlugins(plugins: Plugin[]): void;
 }
 
 export interface Simulation extends Backend {
@@ -52,6 +55,12 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
   state.recent = [sample];
   state.last = sample;
 
+  const setPlugins = (plugins: Plugin[]) => {
+    state.plugins = plugins;
+    setPluginTypes(plugins);
+  };
+  setPlugins([]);
+
   const opened = (): Folder => state.opened ?? fail({ code: 'projectNotOpen' });
 
   return {
@@ -61,6 +70,12 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
     llm: simulateLlm(state),
     git: simulateGit(state),
     settings: simulateSettings(state),
+    plugins: {
+      async list() {
+        await state.start();
+        return state.plugins;
+      },
+    },
     window: simulateWindow(state),
     controls: {
       chooseFolder: (name, files) => void (state.nextFolder = state.addFolder(name, files)),
@@ -91,6 +106,7 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
         return release;
       },
       receiveNextSync: files => void (state.nextFiles = files),
+      setPlugins,
     },
   };
 };

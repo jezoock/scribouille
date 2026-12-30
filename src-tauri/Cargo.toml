@@ -10,6 +10,11 @@ edition = "2021"
 # A name of its own: on Windows, the library and the binary of a package cannot share one.
 name = "scribouille_lib"
 
+[features]
+# Accepts the plugins signed with the key of the tests, whose private half is in the repository: for the end-to-end tests, never for
+# a release. `release.yml` checks that its application does not have this key.
+test-plugin-key = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -33,6 +38,11 @@ tauri-plugin-dialog = "2"
 trash = "5"
 uuid = { version = "1", features = ["v4"] }
 
+# Plugins.
+# Already there for the icons of Tauri.
+base64 = "0.23"
+minisign-verify = "0.2"
+
 # LLM.
 process-wrap = { version = "11", default-features = false, features = ["std", "creation-flags", "job-object", "kill-on-drop", "process-group"] }
 tempfile = "3"
@@ -49,6 +59,7 @@ rustix = { version = "1", features = ["fs"] }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+minisign = "0.7"
 tauri = { version = "2", features = ["test"] }
 # Its warnings are about the attributes it does not know, such as `try_from`: the samples check the types it writes.
 ts-rs = { version = "12", features = ["no-serde-warnings"] }

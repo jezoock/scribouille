@@ -76,6 +76,9 @@ commands! {
     /// command and the LLM to use. Null when the user gives up, or when another call is asking.
     settings::choose_command as settings_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
 
+    /// The plugins that are installed, by id, those that are off or refused included.
+    plugins::list as plugin_list() -> Vec<Plugin>;
+
     /// Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing
     /// happens when the user is not closing the window.
     closing::answer as window_close(saved: bool) -> ();

@@ -1,6 +1,6 @@
 # Contract between the shell and the interface
 
-What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 30 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
+What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 31 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
 
 ## Where things are
 
@@ -45,7 +45,7 @@ The tests have the same names. A test on the Rust side starts with the name of i
 ### Documents
 
 - **DOC-1** Every path is an `EntryPath`: see [Paths](security.md#paths). Another one is refused (`invalidPath`) before anything is done.
-- **DOC-2** The tree has the folders and the files, without the hidden ones (a name that starts with a dot). A document and its folder are one entry (PAR-1). The type of a file comes from its extension, in the only list there is: `DocumentType::EXTENSIONS`. A file without a type is shown and cannot be opened.
+- **DOC-2** The tree has the folders and the files, without the hidden ones (a name that starts with a dot). A document and its folder are one entry (PAR-1). The type of a file comes from its extension, in the only list there is: `DocumentType::EXTENSIONS`, then the plugins (PLG-2). A file without a type is shown and cannot be opened.
 - **DOC-3** The page gets a text without byte order mark, with `\n` at the end of its lines. Writing the same text leaves the file as it is, to the byte.
 - **DOC-4** A write gives the file its own byte order mark and ends of lines back. A file that ended with a newline still does; a file that did not still does not, whatever the text ends with. The format is the one of the revision `base`, so it survives a save of an empty document. A file that mixes both ends of lines gets the one it has most, when its text changes.
 - **DOC-5** A write starts from a revision. When the file is no longer the one of this revision, the write is a `conflict`, or `notFound` when the file is gone, and nothing is written. There is no forced write: read again, then write.
@@ -109,6 +109,15 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 
 - **SET-1** `settings_write` changes the `preferences` only: the theme, the size and the font of the text, and the program of the reviews. A size or a font that is not in the file is the default one.
 - **SET-2** The custom command changes only through `settings_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews (`preferences.provider`), in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](security.md#the-custom-command).
+
+### Plugins
+
+The page gets the files of the plugins from their address, not from a command: see [plugins.md](plugins.md).
+
+- **PLG-1** `plugin_list` gives every plugin that is installed, in the order of the ids, as it was when the application started: `ready` or `off` with its manifest, or `refused` with the reason. A plugin that is refused never hides the others, nor stops the application.
+- **PLG-2** The text types of the plugins that are ready are types of document like those of the application, for every command and for the simulation. They come after them in the list, in the order of the ids: an extension of the application makes the pair first (PAR-1). Without its plugin, a document is any other file.
+
+A command of a domain that sleeps (`llm`, `git`) is refused (`asleep`) before it does anything, unless a plugin that is ready asks for this domain in its `needs`. Today the application uses both by itself, so none sleeps: `ALWAYS_AWAKE` in `plugins/mod.rs` says which.
 
 ### Window
 

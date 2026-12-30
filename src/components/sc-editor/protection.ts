@@ -1,6 +1,7 @@
 // What keeps a document whole. `<km-editor>` gives back the text it was given until the first edit, and then writes the whole
 // document again in its own way: see docs/editor.md.
 import type { DocumentType } from '../../backend/generated';
+import { loadTextType, textTypeOf } from '../../plugins/text-types';
 import { firstRealChange } from './rewriting';
 
 /** A document in three parts: the editor only gets the body, and the two others go back to the file as they were. */
@@ -54,19 +55,29 @@ export type Rewrite = (type: DocumentType, text: string) => string;
 
 let rewriteOnce: Promise<Rewrite> | undefined;
 
-/** What gives the text that `<km-editor>` writes for a whole document. Loaded once, with the types of text of the editor. */
-export const loadRewrite = (): Promise<Rewrite> =>
-  (rewriteOnce ??= (async () => {
+/**
+ * What gives the text that `<km-editor>` writes for a whole document. Loaded once, with the types of text of the application. `type`: the
+ * one of the document, that a plugin may have to load.
+ */
+export const loadRewrite = async (type?: DocumentType): Promise<Rewrite> => {
+  if (type) await loadTextType(type);
+  return (rewriteOnce ??= (async () => {
     // The modules of the editor itself, and not a second copy of them: it has no public function for this yet.
     const [{ readValue, writeValue }, { markdown }, { screenplay }] = await Promise.all([
       import('k-meleon/dist/collection/core/format.js'),
       import('k-meleon/dist/collection/types/markdown/index.js'),
       import('k-meleon/dist/collection/types/screenplay/index.js'),
     ]);
-    const types = { markdown, screenplay };
-    // Plain text is written as it is read, line by line.
-    return (type, text) => (type === 'plain' ? text : writeValue(types[type], readValue(types[type], text)));
+    return (type, text) => {
+      const added = textTypeOf(type);
+      // Plain text is written as it is read, line by line. The editor takes a text whose plugin failed for one.
+      if (type === 'plain' || added === null) return text;
+      const textType = type === 'markdown' ? markdown : type === 'screenplay' ? screenplay : added?.type;
+      // The document has just changed its type, whose plugin is not loaded: nothing says yet what the editor would write.
+      return textType ? writeValue(textType, readValue(textType, text)) : '';
+    };
   })());
+};
 
 export const protectionOf = (parts: Parts, type: DocumentType, rewrite: Rewrite): Protection => {
   const { head, body } = parts;

@@ -12,6 +12,7 @@ pub mod order;
 pub mod page;
 pub mod pairs;
 pub mod path;
+pub mod plugins;
 pub mod process;
 pub mod project_file;
 pub mod projects;
@@ -23,9 +24,9 @@ mod testing;
 mod typescript;
 pub mod watch;
 
-/// The configuration (`tauri.conf.json`), the capabilities and the page (`www/`), embedded at build time.
+/// The configuration (`tauri.conf.json`), the capabilities and the page (`www/`), embedded at build time, with the files of the plugins.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
-    tauri::generate_context!()
+    plugins::assets::serve(tauri::generate_context!())
 }
 
 /// Runs the application until its window closes.
@@ -42,6 +43,8 @@ pub fn run() {
         .invoke_handler(ipc::handler())
         .on_window_event(closing::on_window_event)
         .setup(|app| {
+            // Before the projects: they give the types of the documents.
+            plugins::setup(app.handle())?;
             projects::setup(app.handle())?;
             llm::setup(app.handle())?;
             git::setup(app.handle())?;
@@ -110,6 +113,10 @@ mod tests {
             .filter(|source| source.contains("://") && !local.contains(source))
             .count();
         assert_eq!(remote, 0, "{csp}");
+        // The policy does not follow what is not the page: a script of a plugin, as a worker or in a frame, could reach the network.
+        for nothing in ["worker-src", "frame-src", "object-src"] {
+            assert_eq!(sources(&csp, nothing), ["'none'"], "{nothing}");
+        }
         assert_eq!(sources(&csp, "connect-src"), ["'self'", "ipc:", "http://ipc.localhost"]);
         assert_eq!(
             sources(&csp, "media-src"),

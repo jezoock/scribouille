@@ -14,7 +14,7 @@ export type Beside = { path: EntryPath, side: Side, };
  * Why a command failed: a stable code, and what a message needs. `src/i18n/fr.ts` has a text for each code. The `detail` of a
  * technical error is in the language of the program that failed.
  */
-export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
+export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "asleep", need: PluginNeed, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
 
 /**
  * A document that both sides changed, in ways that cannot be put together.
@@ -40,9 +40,14 @@ export type DocumentContent = {
 text: string, revision: Revision, type: DocumentType, };
 
 /**
- * What a document is written in: the types of k-meleon.
+ * What a document is written in: a text type of k-meleon. A type of a plugin is a name that a manifest gives, never the page.
  */
-export type DocumentType = "markdown" | "plain" | "screenplay";
+export type DocumentType = 'markdown' | 'plain' | 'screenplay' | (string & {});
+
+/**
+ * What opens in the text of a document.
+ */
+export type EditorPanelPoint = { id: string, label: string, icon: string, shortcut: string | null, };
 
 /**
  * A folder or a file of the project. The hidden ones, whose name starts with a dot, the links and the names that are not an
@@ -121,6 +126,78 @@ changedHere: number | null,
  * When the other side last changed it, or removed it. Null when it is not known.
  */
 changedThere: number | null, };
+
+export type PanelPoint = { id: string, label: string, icon: string, side: PanelSide, 
+/**
+ * Under what this side has already, and not in a panel of its own.
+ */
+under: boolean, };
+
+export type PanelSide = "left" | "right";
+
+/**
+ * A plugin of the folder.
+ */
+export type Plugin = { id: string, version: string, 
+/**
+ * The one of its manifest. Null when the signature is not good: nothing of it is then known.
+ */
+name: string | null, state: PluginState, };
+
+/**
+ * The manifest of a plugin, once its signature and its rules are checked. A field that is not known is ignored.
+ */
+export type PluginManifest = { 
+/**
+ * Small letters, digits and hyphens. The prefix of its elements too.
+ */
+id: string, 
+/**
+ * Three numbers: `1.0.0`.
+ */
+version: string, 
+/**
+ * The version of the API it was made for.
+ */
+api: number, 
+/**
+ * The oldest version of the application it works with.
+ */
+app: string, name: string, description: string, 
+/**
+ * The module that exports `activate`.
+ */
+main: string, styles: Array<string>, 
+/**
+ * The native code that it wakes up.
+ */
+needs: Array<PluginNeed>, textTypes: Array<TextTypePoint>, views: Array<ViewPoint>, panels: Array<PanelPoint>, 
+/**
+ * What it shows in the bar of the window.
+ */
+bar: Array<PluginPoint>, 
+/**
+ * Its sections of the settings.
+ */
+settings: Array<PluginPoint>, shortcuts: Array<ShortcutPoint>, editorPanels: Array<EditorPanelPoint>, 
+/**
+ * Every file that the page may load, with its SHA-256.
+ */
+files: { [key in string]: string }, };
+
+/**
+ * Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`.
+ */
+export type PluginNeed = "llm" | "git";
+
+export type PluginPoint = { id: string, label: string, };
+
+/**
+ * Why a plugin does not start.
+ */
+export type PluginRefusal = { "code": "missing" } | { "code": "signature" } | { "code": "manifest", detail: string, } | { "code": "api", api: number, } | { "code": "application", version: string, } | { "code": "file", path: string, } | { "code": "taken", name: string, by: string | null, };
+
+export type PluginState = { "kind": "ready", manifest: PluginManifest, } | { "kind": "off", manifest: PluginManifest, } | { "kind": "refused", reason: PluginRefusal, };
 
 /**
  * The settings the page may change by itself.
@@ -234,6 +311,8 @@ customCommand: CustomCommand | null,
  */
 lastProject: ProjectId | null, };
 
+export type ShortcutPoint = { id: string, label: string, keys: string, };
+
 export type Side = "before" | "after";
 
 export type SyncProgress = { step: SyncStep, 
@@ -270,7 +349,37 @@ export type TextFont = "serif" | "sansSerif" | "typewriter";
  */
 export type TextSize = "small" | "normal" | "large" | "extraLarge";
 
+/**
+ * A type of document. Its editor is a text type of k-meleon that has the same name.
+ */
+export type TextTypePoint = { name: string, 
+/**
+ * In lower case, without a dot. A new document gets the first one.
+ */
+extensions: Array<string>, 
+/**
+ * `Scénario`
+ */
+label: string, 
+/**
+ * What a menu says to create one: `Nouveau scénario`.
+ */
+newLabel: string, 
+/**
+ * The name of an icon of `ds-icon`.
+ */
+icon: string, };
+
 export type Theme = "system" | "light" | "dark";
+
+/**
+ * What takes the place of the tree and of the text.
+ */
+export type ViewPoint = { id: string, label: string, icon: string, 
+/**
+ * `Mod-Shift-l`: see `src/components/keys.ts`.
+ */
+shortcut: string | null, };
 
 /** The type of a document, by extension in lower case. */
 export const documentTypes: Readonly<Record<string, DocumentType | undefined>> = {
@@ -352,6 +461,8 @@ export interface Commands {
   /** Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
    * command and the LLM to use. Null when the user gives up, or when another call is asking. */
   settings_choose_command: { arguments: { arguments: Array<string>; }; events: never; result: CustomCommand | null };
+  /** The plugins that are installed, by id, those that are off or refused included. */
+  plugin_list: { arguments: { }; events: never; result: Array<Plugin> };
   /** Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing
    * happens when the user is not closing the window. */
   window_close: { arguments: { saved: boolean; }; events: never; result: null };

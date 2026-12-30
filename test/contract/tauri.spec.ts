@@ -19,7 +19,7 @@ afterEach(() => {
 
 /** What a page can call, with an example of each kind of argument. */
 const callEverything = async () => {
-  const { projects, documents, tags, llm, git, settings, window } = backend;
+  const { projects, documents, tags, llm, git, settings, plugins, window } = backend;
   const project = 'p1';
   const path = 'Chapitres/01.md';
   const run = { provider: 'claude', text: 'Il était', type: 'markdown' } as const;
@@ -60,6 +60,7 @@ const callEverything = async () => {
     await settings.write({ theme: 'dark', textSize: 'extraLarge', textFont: 'sansSerif', provider: 'claude' }),
     await settings.write({ theme: 'system', textSize: 'small', textFont: 'typewriter', provider: null }),
     await settings.chooseCommand(['--quiet']),
+    await plugins.list(),
     await window.close(true),
     await window.close(false),
   ];

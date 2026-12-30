@@ -32,6 +32,7 @@ const signIn: Partial<Record<ProviderId, string>> = {
 
 const errors: ErrorTexts = {
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
+  asleep: () => 'Cette fonction est inactive : aucun plugin activé ne s’en sert.',
   internal: ({ detail }) => `Une erreur inattendue s’est produite : ${detail}`,
 
   invalidPath: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas être le nom d’un document ou d’un dossier.`,
@@ -118,6 +119,8 @@ export const fr = {
   panelFolded: 'Panneau replié',
   showDocuments: 'Afficher les documents',
   hideDocuments: 'Masquer les documents',
+  pluginsUnread: 'Les plugins n’ont pas pu être lus.',
+  pluginFailed: (name: string) => `Le plugin «\u00a0${name}\u00a0» ne fonctionne pas.`,
   newDocument: 'Nouveau document',
   newScreenplay: 'Nouveau scénario',
   newPlainText: 'Nouveau texte brut',

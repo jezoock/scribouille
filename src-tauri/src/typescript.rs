@@ -81,9 +81,12 @@ mod tests {
     use crate::ipc::{self, results, CLOSE_REQUESTED, COMMANDS, PROJECT_CHANGED};
     use crate::llm::{Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
+    use crate::plugins::manifest::Manifest;
+    use crate::plugins::{Need, Plugin, PluginState, Refusal};
     use crate::projects::{Project, ProjectChange, ProjectId};
     use crate::settings::{CustomCommand, Preferences, Settings, TextFont, TextSize, Theme};
     use crate::tags::{ProjectTags, Tag, TagColor, TagId};
+    use serde_json::json as value;
 
     #[test]
     fn the_types_of_the_page_are_up_to_date() {
@@ -153,6 +156,19 @@ mod tests {
             folder: folder.map(path),
             children: None,
         };
+
+        let manifest: Box<Manifest> = serde_json::from_value(value!({
+            "id": "columns", "version": "1.0.0", "api": 1, "app": "0.2.0", "name": "Colonnes", "description": "Les documents, côte à côte",
+            "main": "main.js", "styles": ["style.css"], "needs": ["llm"],
+            "textTypes": [{ "name": "script", "extensions": ["script"], "label": "Script", "newLabel": "Nouveau script", "icon": "doc" }],
+            "views": [{ "id": "columns", "label": "Colonnes", "icon": "list", "shortcut": "Mod-Shift-l" }],
+            "panels": [{ "id": "notes", "label": "Notes", "icon": "doc", "side": "left", "under": true }],
+            "bar": [{ "id": "count", "label": "Mots" }],
+            "settings": [{ "id": "columns", "label": "Colonnes" }],
+            "shortcuts": [{ "id": "next", "label": "Colonne suivante", "keys": "Mod-Alt-n" }],
+            "editorPanels": [{ "id": "review", "label": "Relecture", "icon": "doc", "shortcut": null }],
+            "files": { "main.js": "0".repeat(64), "style.css": "0".repeat(64) },
+        })).expect("a manifest");
 
         let mut lines = Vec::new();
         // The type of the variable is the one of the command: a sample cannot be the result of another one.
@@ -239,6 +255,11 @@ mod tests {
                 Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec![] }),
                 None
             ],
+            plugin_list: [vec![
+                Plugin { id: "columns".into(), version: "1.0.0".into(), name: Some("Colonnes".into()), state: PluginState::Ready { manifest: manifest.clone() } },
+                Plugin { id: "music".into(), version: "1.0.0".into(), name: Some("Musique".into()), state: PluginState::Off { manifest } },
+                Plugin { id: "other".into(), version: "1.0.0".into(), name: None, state: PluginState::Refused { reason: Refusal::Signature } },
+            ], vec![]],
             window_close: [()],
         }
         assert_eq!(lines.len(), COMMANDS.len(), "a command has no sample");
@@ -314,6 +335,7 @@ mod tests {
             Error::InvalidPath {
                 path: "../notes.md".into(),
             },
+            Error::Asleep { need: Need::Llm },
             Error::OutsideProject { path: path() },
             Error::NotFound { path: path() },
             Error::AlreadyExists { path: path() },
