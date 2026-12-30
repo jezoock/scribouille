@@ -94,8 +94,12 @@ describe('sc-settings-plugins', () => {
     expect(mine('columns')!.textContent).toContain('version 1.0.0');
     expect(mine('columns')!.textContent).toContain('Ce que fait columns.');
     expect(mine('columns')!.textContent).toContain('Il peut aussi lancer votre programme d’IA sur cet ordinateur et synchroniser le projet avec GitHub.');
-    const switches = ['columns', 'music', 'late'].map(id => mine(id)!.querySelector('[role="switch"]')?.getAttribute('aria-checked'));
-    expect(switches).toEqual(['true', 'false', undefined]);
+    const switches = ['columns', 'music', 'late'].map(id => mine(id)!.querySelector('[role="switch"]'));
+    expect(switches.map(found => found && [found.getAttribute('aria-checked'), found.textContent])).toEqual([
+      ['true', 'Activé Le plugin columns'],
+      ['false', 'Désactivé Le plugin music'],
+      null,
+    ]);
     expect(mine('late')!.textContent).toContain('Il demande la version 2.0.0 de Scribouille, ou une plus récente.');
     expect(mine('late')!.querySelector('[data-action="remove"]')).not.toBeNull();
   });
