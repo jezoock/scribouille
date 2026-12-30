@@ -3,7 +3,7 @@ import type { Backend } from '../../backend/backend';
 import { BackendError, toBackendError } from '../../backend/errors';
 import type { Beside, Entry, EntryPath, Project, ProjectChange, ProjectTags, Tag, TagId } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
-import { contentsOf, nameOf, splitName } from '../../names';
+import { contentsOf, isWithin, nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
 import { untilSeen } from '../keyboard';
@@ -18,7 +18,6 @@ import {
   extensions,
   folderOf,
   indexEntries,
-  isWithin,
   join,
   listFolders,
   newName,

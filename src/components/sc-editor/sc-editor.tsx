@@ -1,6 +1,8 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, State, forceUpdate, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import type { Entry, EntryPath, Project } from '../../backend/generated';
+import type { DocumentStore, Place } from '../../documents/document-store';
+import type { LiveDocument } from '../../documents/live-document';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
 import { countWords } from '../../words';
@@ -9,16 +11,13 @@ import { IconButton } from '../icon-button';
 import { untilSeen, watchKeyboard } from '../keyboard';
 import { isMac } from '../keys';
 import type { ReviewState } from '../sc-review/sc-review';
-import { OpenDocument } from './open-document';
 import { split } from './protection';
 import { ariaClose, ariaReview, closeLabel, editorCommandOf, reviewLabel } from './shortcuts';
 import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
 
 interface Tab {
   id: number;
-  document: OpenDocument;
-  /** The first read of the document, once its tab is shown. */
-  opening?: Promise<void>;
+  document: Place;
   /** The document was read: it has its page. */
   isOpen: boolean;
 }
@@ -32,8 +31,9 @@ let lastId = 0;
 const pathsOf = (entries: Entry[]): EntryPath[] => entries.flatMap(entry => [...(entry.kind === 'file' ? [entry.path] : []), ...pathsOf(entry.children ?? [])]);
 
 /**
- * The middle: the open documents of a project, in tabs. Each has an `OpenDocument`, which reads and saves it, and once it was shown
- * a page (`sc-document`) that stays there, hidden, with its caret and its history. `sc-app` makes a new one for each project.
+ * The middle: the open documents of a project, in tabs. The store reads and saves them, for the tabs and any other place. Once it was
+ * shown, a document has a page (`sc-document`) that stays there, hidden, with its caret and its history. `sc-app` makes a new one for
+ * each project.
  */
 @Component({
   tag: 'sc-editor',
@@ -47,7 +47,6 @@ export class ScEditor {
   private review?: HTMLScReviewElement;
   private reviewButton?: HTMLElement;
   private restoring?: Promise<void>;
-  private stopWatching?: () => void;
   private isGone = false;
   private countTimer?: ReturnType<typeof setTimeout>;
   /** What waits for the page to show the new state. */
@@ -57,6 +56,8 @@ export class ScEditor {
 
   @Prop() backend!: Backend;
   @Prop() project!: Project;
+  /** The live documents of the project. */
+  @Prop() store!: DocumentStore;
   /** Only the text is shown: no tab, no toolbar. */
   @Prop() focusMode = false;
 
@@ -79,18 +80,14 @@ export class ScEditor {
     this.restoring = this.restore();
   }
 
-  async connectedCallback() {
-    const stop = await this.backend.projects.onChange(({ project, paths }) => project === this.project.id && this.checkOnDisk(paths));
-    if (this.isGone) stop();
-    else this.stopWatching = stop;
+  connectedCallback() {
+    this.store.onLeft = path => void this.keep(path);
   }
 
   disconnectedCallback() {
-    // `sc-app` saved everything before: what is left is what the user gave up.
     this.isGone = true;
-    this.stopWatching?.();
     clearTimeout(this.countTimer);
-    this.tabs.forEach(({ document }) => document.close());
+    this.tabs.forEach(({ document }) => document.release());
   }
 
   componentDidRender() {
@@ -109,36 +106,26 @@ export class ScEditor {
   @Method()
   async openDocument(path: EntryPath) {
     await this.restoring;
-    await this.show(this.tabs.find(({ document }) => document.path === path) ?? this.add(path));
+    await this.show(this.tabAt(path) ?? this.add(path));
   }
 
   /**
-   * Saves every document that is not. False when one could not be, and the project must stay: the editor says why. `sc-app`
-   * calls it before it closes the project.
+   * Saves every document of the project, with a tab or not. False when one could not be, and the project must stay: its tab says why.
+   * `sc-app` calls it before it closes the project.
    */
   @Method()
   async save() {
-    const open = this.tabs.filter(({ isOpen }) => isOpen);
-    const saved = await Promise.all(open.map(({ document }) => document.save()));
-    const refused = open.filter((_tab, index) => !saved[index]);
+    const refused = await this.store.save();
     if (!refused.length) return true;
     // The message is in the page of the document.
-    if (!refused.includes(this.front!)) await this.show(refused[0]);
+    if (!refused.some(path => path === this.front?.document.path)) await this.openDocument(refused[0]);
     return false;
   }
 
   /** The application moved an entry, or sent it to the trash (`to` null): the open documents follow. */
   @Method()
   async entryMoved(from: EntryPath, to: EntryPath | null) {
-    for (const tab of this.tabs) {
-      const { document } = tab;
-      if (document.path !== from && !document.path.startsWith(`${from}/`)) continue;
-      if (to !== null) document.move(to + document.path.slice(from.length));
-      // Typed since `sc-documents` asked to save: the document is then gone, and the user decides.
-      else if (document.unsaved) document.check();
-      else this.forget(tab);
-    }
-    this.changed();
+    this.store.entryMoved(from, to);
   }
 
   /** Whether a document is open, once the tabs of the last time are back. */
@@ -153,7 +140,7 @@ export class ScEditor {
   async focusText() {
     const hasMoved = watchKeyboard(this.host);
     await this.restoring;
-    await this.wanted?.opening?.catch(() => undefined);
+    await this.wanted?.document.open().catch(() => undefined);
     // The page of a document that was just read is not there yet.
     await this.rendered();
     const page = this.front && this.pageOf(this.front);
@@ -170,11 +157,6 @@ export class ScEditor {
   }
 
   private readonly focusTextNow = () => this.focusText();
-
-  @Listen('blur', { target: 'window' })
-  onBlur() {
-    this.tabs.forEach(({ document }) => document.flush());
-  }
 
   /** The mark that goes away from the tab says it to those who see it. */
   private async saveFront({ document }: Tab) {
@@ -200,7 +182,7 @@ export class ScEditor {
   }
 
   @Listen('kmInput')
-  onInput() {
+  countSoon() {
     clearTimeout(this.countTimer);
     this.countTimer = setTimeout(() => this.countWords(), countAfter);
   }
@@ -209,20 +191,41 @@ export class ScEditor {
     return this.host.querySelector<HTMLScDocumentElement>(`#sc-document-${tab.id}`);
   }
 
-  private readonly pageOfDocument = (document: OpenDocument) => {
+  private readonly pageOfDocument = (document: LiveDocument) => {
     const tab = this.tabs.find(other => other.document === document);
     return tab ? this.pageOf(tab) : null;
   };
 
-  private readonly showDocument = async (document: OpenDocument) => {
+  private readonly showDocument = async (document: LiveDocument) => {
     const tab = this.tabs.find(other => other.document === document);
     if (tab) await this.show(tab);
   };
 
   private add(path: EntryPath, index = this.tabs.length): Tab {
-    const tab: Tab = { id: ++lastId, document: new OpenDocument(this.backend.documents, this.project.id, path), isOpen: false };
+    const tab: Tab = { id: ++lastId, document: this.store.hold(path), isOpen: false };
+    tab.document.listen(event => {
+      if (event === 'closed') this.forget(tab);
+      else if (event !== 'typed') {
+        this.changed();
+        // Typed elsewhere, or changed on the disk.
+        if (tab === this.front) this.countSoon();
+      }
+    });
     this.tabs = [...this.tabs.slice(0, index), tab, ...this.tabs.slice(index)];
     return tab;
+  }
+
+  /** A document that only another place showed, and that could not be saved: its tab says so, without taking the place of the text. */
+  private async keep(path: EntryPath) {
+    await this.restoring;
+    if (this.isGone || this.tabAt(path)) return;
+    const tab = this.add(path);
+    if (this.front) this.changed();
+    else void this.show(tab, { focus: false });
+  }
+
+  private tabAt(path?: EntryPath) {
+    return this.tabs.find(({ document }) => document.path === path);
   }
 
   /** The tabs of the last time: only the one in front reads its document now. */
@@ -233,7 +236,7 @@ export class ScEditor {
       const known = await this.backend.documents.tree(this.project.id).then(pathsOf, () => stored.paths);
       if (this.isGone) return;
       stored.paths.filter(path => known.includes(path)).forEach(path => this.add(path));
-      const front = this.tabs.find(({ document }) => document.path === stored.front) ?? this.tabs[0];
+      const front = this.tabAt(stored.front) ?? this.tabs[0];
       if (front) await this.show(front, { focus: false });
     }
     this.ready = true;
@@ -244,7 +247,7 @@ export class ScEditor {
     const from = document.activeElement;
     if (!tab.isOpen) {
       try {
-        await (tab.opening ??= tab.document.open());
+        await tab.document.open();
       } catch (reason) {
         // Asked for twice, it is told once.
         if (this.isGone || !this.tabs.includes(tab)) return;
@@ -267,14 +270,14 @@ export class ScEditor {
 
   /** Saves the document, then closes its tab. The tab stays when the text would be lost: its page says why. */
   private async close(tab: Tab) {
-    if (tab.isOpen && !(await tab.document.save())) await this.show(tab);
+    if (!(await tab.document.save())) await this.show(tab);
     else this.forget(tab);
   }
 
   private forget(tab: Tab) {
     const index = this.tabs.indexOf(tab);
     if (index < 0) return;
-    tab.document.close();
+    tab.document.release();
     this.tabs = this.tabs.filter(other => other !== tab);
     const hadFocus = this.host.contains(document.activeElement);
     if (this.wanted === tab) this.wanted = this.front;
@@ -296,13 +299,6 @@ export class ScEditor {
       this.current = path;
       this.scCurrentDocument.emit(path ?? null);
       this.countWords();
-    }
-  }
-
-  /** Another application changed these entries: none when it is not known which ones. */
-  private checkOnDisk(paths: EntryPath[]) {
-    for (const { document } of this.tabs) {
-      if (!paths.length || paths.some(path => document.path === path || document.path.startsWith(`${path}/`))) document.check();
     }
   }
 
@@ -439,8 +435,6 @@ export class ScEditor {
               document={tab.document}
               front={tab === front}
               covered={tab.document === this.reviewing.covered}
-              onScDocumentChange={() => this.changed()}
-              onScDocumentClose={() => this.forget(tab)}
               onScDocumentCopy={(event: CustomEvent<EntryPath>) => this.copied(tab, event.detail)}
               onScDocumentRecreate={() => this.scEntryCreated.emit({ path: tab.document.path })}
             ></sc-document>

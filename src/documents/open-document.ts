@@ -1,8 +1,10 @@
 // The life of an open document (docs/contracts.md), without the page: what is typed, what is on the disk, and what to do when
-// they differ. One instance per document. Everything it asks to the disk goes one at a time, in `work`.
-import type { Documents } from '../../backend/backend';
-import { toBackendError } from '../../backend/errors';
-import type { DocumentContent, DocumentType, EntryPath, ProjectId, Revision } from '../../backend/generated';
+// they differ. One instance per document, which `DocumentStore` makes and shares. Everything it asks to the disk goes one at a time, in
+// `work`.
+import type { Documents } from '../backend/backend';
+import { BackendError, toBackendError } from '../backend/errors';
+import type { DocumentContent, DocumentType, EntryPath, ProjectId, Revision } from '../backend/generated';
+import type { Problem } from './live-document';
 
 /** The times, in milliseconds. */
 export const pauses = {
@@ -17,17 +19,6 @@ export const pauses = {
 
 /** The failures in a row before the user is told: a file that another program holds is most often free soon. */
 const quietFailures = 2;
-
-export interface Problem {
-  /**
-   * - `failure`: the disk refuses; it is tried again.
-   * - `conflict`: the document changed on the disk while its text was not saved. It waits for the user.
-   * - `gone`: the document is no longer there. It waits for the user.
-   */
-  kind: 'failure' | 'conflict' | 'gone';
-  /** What the backend rejected with. */
-  reason: unknown;
-}
 
 const codeOf = (reason: unknown) => toBackendError(reason).details.code;
 
@@ -56,12 +47,13 @@ export class OpenDocument {
 
   private toCheck = false;
   private toWrite = false;
-  private readonly choices: (() => Promise<void>)[] = [];
+  private writing = false;
+  private readonly choices: { run: () => Promise<void>; cancel: () => void }[] = [];
   private working?: Promise<void>;
   private timer?: ReturnType<typeof setTimeout>;
   /** When the oldest change that is not saved was typed. */
   private changedAt?: number;
-  private started = false;
+  private opening?: Promise<void>;
   private closed = false;
   /** What the page was last told. */
   private shown: unknown[] = [];
@@ -73,7 +65,8 @@ export class OpenDocument {
   ) {}
 
   get unsaved() {
-    return this.text !== this.saved;
+    // The text may be again the one that a write under way replaces.
+    return this.writing || this.text !== this.saved;
   }
 
   /** What the user has to know. */
@@ -92,10 +85,13 @@ export class OpenDocument {
     return this.current?.kind === 'conflict' || this.current?.kind === 'gone';
   }
 
-  /** Reads the document for the first time. Rejects when it cannot be read. */
-  async open() {
-    this.started = true;
-    await this.decide(async () => this.accept(await this.read()));
+  /** Reads the document for the first time, once for all who ask. Rejects when it cannot be read: asked again, it reads again. */
+  open(): Promise<void> {
+    this.opening ??= this.takeTheirs().catch(reason => {
+      this.opening = undefined;
+      throw reason;
+    });
+    return this.opening;
   }
 
   /** The user typed: this is the whole text now. */
@@ -129,7 +125,7 @@ export class OpenDocument {
 
   /** The disk may have another version. */
   check() {
-    if (!this.started || this.closed) return;
+    if (!this.opening || this.closed) return;
     this.toCheck = true;
     void this.work();
   }
@@ -194,21 +190,44 @@ export class OpenDocument {
     });
   }
 
-  /** The document is no longer shown, or its project is closed: nothing more is read nor written, whatever is under way. */
-  close() {
+  /**
+   * The document is no longer used, or its project is closed: nothing more is read nor written, but for what is under way, whose end is
+   * the one of the promise.
+   */
+  async close() {
     this.closed = true;
     this.listener = undefined;
     clearTimeout(this.timer);
+    this.choices.splice(0).forEach(({ cancel }) => cancel());
+    await this.working;
   }
 
-  private read() {
-    return this.documents.read(this.project, this.path);
+  /** What the disk has at the path of now. */
+  private async read(): Promise<DocumentContent> {
+    for (;;) {
+      const { path } = this;
+      const answer = await this.documents.read(this.project, path).then(
+        content => () => content,
+        reason => () => {
+          throw reason;
+        },
+      );
+      if (this.closed) throw this.closedError();
+      // The application moved it meanwhile: it is no longer at the old path, where there may be another document.
+      if (path === this.path) return answer();
+    }
+  }
+
+  private closedError() {
+    return new BackendError({ code: 'notFound', path: this.path });
   }
 
   /** Does something for the user between two accesses to the disk. Rejects with its failure, which changes nothing. */
   private async decide(choice: () => Promise<void>) {
     await new Promise<void>((resolve, reject) => {
-      this.choices.push(() => choice().then(resolve, reject));
+      const cancel = () => reject(this.closedError());
+      if (this.closed) return cancel();
+      this.choices.push({ run: () => choice().then(resolve, reject), cancel });
       void this.work();
     });
     this.tell();
@@ -235,7 +254,7 @@ export class OpenDocument {
       try {
         while (!this.closed) {
           const choice = this.choices.shift();
-          if (choice) await choice();
+          if (choice) await choice.run();
           else if (this.toCheck) await this.compare();
           else if (this.toWrite && this.unsaved && !this.waits) await this.write();
           else break;
@@ -256,6 +275,7 @@ export class OpenDocument {
     this.toWrite = false;
     this.changedAt = undefined;
     const { text } = this;
+    this.writing = true;
     try {
       this.revision = await this.documents.write(this.project, this.path, wellFormed(text), this.revision!);
       this.saved = text;
@@ -267,13 +287,14 @@ export class OpenDocument {
       if (!isChange || this.refusals === 2) throw reason;
       this.refusals++;
       this.toCheck = true;
+    } finally {
+      this.writing = false;
     }
   }
 
   /** Reads the document again, to compare it. */
   private async compare() {
     this.toCheck = false;
-    const { path } = this;
     let content: DocumentContent | undefined;
     let reason: unknown;
     try {
@@ -281,8 +302,6 @@ export class OpenDocument {
     } catch (error) {
       reason = error;
     }
-    // The application moved it meanwhile: another document may have the old path, and the next turn reads the new one.
-    if (path !== this.path) return;
     if (content?.revision !== this.revision) this.refusals = 0;
     if (content) {
       if (content.revision === this.revision) {
@@ -291,7 +310,7 @@ export class OpenDocument {
       } else if (!this.unsaved || sameText(content.text, this.text)) {
         this.accept(content);
       } else {
-        this.current = { kind: 'conflict', reason: { code: 'conflict', path } };
+        this.current = { kind: 'conflict', reason: { code: 'conflict', path: this.path } };
       }
     } else if (codeOf(reason) === 'notFound') {
       this.current = { kind: 'gone', reason };

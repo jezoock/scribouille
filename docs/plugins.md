@@ -93,7 +93,7 @@ Left to do:
 _Measured_: a list of the documents, each in a card, one of them edited in place; back to the editor on a document; the plugin stopped, then started again, without a restart.
 
 - **What cannot be undone in a page**: a module stays in memory, and an element stays defined. Stopping takes away the views, the styles and the listeners, which is enough. For an update or a removal, the page loads again (`location.reload()`, after the same save as for a closed project). _Measured_: the new version is there, then no plugin, and the application did not restart. The version is in the address, so no old file comes back.
-- **A view must not write behind the editor.** `project-changed` does not tell the page what the page itself wrote. _Measured_: a document written by the view kept its old text in its tab, whose next save is then a conflict (DOC-5). So a plugin never gets `document_write`: it gets the live document (`OpenDocument`) that the tabs use, with its autosave and its conflicts. This is the largest work of T27 for the columns: these documents must go out of `sc-editor`.
+- **A view must not write behind the editor.** `project-changed` does not tell the page what the page itself wrote. _Measured_: a document written by the view kept its old text in its tab, whose next save is then a conflict (DOC-5). So a plugin never gets `document_write`: it gets the live document that the tabs use (`LiveDocument`, in `src/documents/`), with its autosave and its conflicts: see [editor.md](editor.md#the-live-documents).
 
 ## 6. Native code that sleeps
 

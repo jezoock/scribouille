@@ -481,6 +481,15 @@ describe('sc-app', () => {
       expect(find('sc-projects')).toBeNull();
     });
 
+    it('has the live documents of one project at a time', async () => {
+      const { find, choose, roman } = await twoProjects();
+      const { store } = find<HTMLScEditorElement>('sc-editor')!;
+      const close = vi.spyOn(store, 'close');
+      await choose(roman.id);
+      expect(close).toHaveBeenCalledOnce();
+      expect(find<HTMLScEditorElement>('sc-editor')!.store).not.toBe(store);
+    });
+
     it('stays when the user gives up in the dialog of the system, and only closes for the folder that is open', async () => {
       const { backend, find, choose, click, name } = await twoProjects();
       const editor = find('sc-editor');

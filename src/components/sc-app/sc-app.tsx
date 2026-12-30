@@ -3,6 +3,7 @@ import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
 import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/generated';
 import { loadBackend } from '../../backend/load';
+import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
 import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
@@ -62,6 +63,8 @@ export class ScApp {
   /** The project is being closed, or left for another one. */
   private leaving = false;
   private stopListening?: () => void;
+  /** The live documents of the open project. */
+  private store?: DocumentStore;
   private readonly mac = isMac();
 
   @Element() host!: HTMLElement;
@@ -111,6 +114,7 @@ export class ScApp {
 
   disconnectedCallback() {
     this.stopListening?.();
+    this.store?.close();
   }
 
   componentDidLoad() {
@@ -135,9 +139,15 @@ export class ScApp {
     return !this.focusMode && (this.narrow ? this.overlay === side : this.panels[side].open);
   }
 
+  private setProject(project?: Project) {
+    this.store?.close();
+    this.store = project && new DocumentStore(this.backend!, project.id);
+    this.project = project;
+  }
+
   private async reopen(id: ProjectId) {
     try {
-      this.project = await this.backend!.projects.reopen(id);
+      this.setProject(await this.backend!.projects.reopen(id));
     } catch (reason) {
       // The name, when the project is still in the list, says which one is missing.
       const recent = await this.backend!.projects.recent().catch(() => []);
@@ -202,7 +212,7 @@ export class ScApp {
   }
 
   private openProject(project: Project, focus = () => this.focusTextIfFree()) {
-    this.project = project;
+    this.setProject(project);
     this.notice = undefined;
     this.current = undefined;
     this.overlay = undefined;
@@ -262,7 +272,7 @@ export class ScApp {
     } catch (reason) {
       this.report({ reason, context: texts.closeFailed });
     }
-    this.project = undefined;
+    this.setProject(undefined);
     this.current = undefined;
     this.overlay = undefined;
     this.chooser = undefined;
@@ -586,6 +596,7 @@ export class ScApp {
                 ref={element => (this.editor = element)}
                 backend={backend!}
                 project={project}
+                store={this.store!}
                 focusMode={focusMode}
                 onScCurrentDocument={fromOpenProject((path: EntryPath | null) => (this.current = path ?? undefined))}
                 onScEntryCreated={fromOpenProject(() => {
