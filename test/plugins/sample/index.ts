@@ -25,18 +25,14 @@ export const activate: Activate = api => {
   window.sample = { api, steps, count };
   api.registerTextType({ ...screenplay, name: 'sample' });
 
-  let view: HTMLElement | undefined;
+  let card: (HTMLElement & { takeKeyboard(): Promise<void> }) | undefined;
   api.registerView('card', {
     mount: element => {
-      view = element;
-      element.append(make('h2', 'Les cartes'), document.createElement('sample-card'));
+      card = document.createElement('sample-card') as typeof card;
+      element.append(make('h2', 'Les cartes'), card!);
       return () => element.replaceChildren();
     },
-    focus: async () => {
-      const card = view?.querySelector('sample-card');
-      await card?.componentOnReady();
-      card?.querySelector('button')?.focus();
-    },
+    focus: () => card?.takeKeyboard(),
     save: async () => {
       steps.push('save');
       return true;

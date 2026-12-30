@@ -140,6 +140,7 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 
 - **The `ds-*` and `km-*` of the application are used by their tag.** A plugin never imports their components, which would be one more copy, never used: 551 kB for the editor.
 - The tag of its own elements starts with its id: `columns-card`.
+- An element in Stencil has no `componentOnReady` in a plugin: to put the keyboard in one that was just made, give it a method that waits for its `componentDidLoad`, as `sample-card` does.
 - **The custom properties `--sc-*`** work in its CSS and follow the mode. They are a contract: renaming one breaks plugins.
 
 ## Native code that sleeps
