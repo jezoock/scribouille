@@ -65,6 +65,7 @@ Its types are generated from Rust: `PluginManifest` in `src/backend/generated.ts
 - **`files`**: every file that the page may get, with its SHA-256, 100 at most. `.js` and `.css` only, in a path that keeps the rules of an [`EntryPath`](security.md#paths) and is made of `a-z`, `A-Z`, `0-9`, `-`, `_` and `.`. `main` and `styles` are in this list.
 - **The points**: 20 of a kind at most, each with a text of 60 characters at most.
 - **`extensions`**: `[a-z0-9]{1,16}`, and none of those that a system runs or opens as a page (`exe`, `sh`, `js`, `html`, `svg`…), even signed.
+- **`icon`**: the name of one that the application draws (`scss/_window.scss`, `scss/_icons.scss`, and `ds-icon`): a plugin cannot bring its own, since its styles are not there before it runs. The tabs of the panels only show their label.
 - **`shortcut`** and **`keys`**: as in `src/components/keys.ts`, `Mod-Shift-l`, with `Mod`, `Ctrl` or `Alt`: a letter alone is to be typed.
 
 ## The files

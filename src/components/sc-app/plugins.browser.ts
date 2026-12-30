@@ -139,6 +139,15 @@ describe('a view', () => {
     expect(steps).toEqual(['fill cards']);
   });
 
+  it('has an icon in the bar, even when it asks for one that is not drawn', async () => {
+    const image = (icon: string) => getComputedStyle(find(`[data-view="${icon}--view"] ds-icon`), '::before').maskImage;
+    const named = (icon: string): [PluginManifest, undefined] => [manifest(icon, { views: [{ id: 'view', label: icon, icon, shortcut: null }] }), undefined];
+    await mount([named('list-bullet'), named('no-such-icon')]);
+    await expect.poll(() => image('no-such-icon')).toMatch(/^url/);
+    expect(image('list-bullet')).toMatch(/^url/);
+    expect(image('list-bullet')).not.toBe(image('no-such-icon'));
+  });
+
   it('is chosen in the bar, with the mouse or the keyboard', async () => {
     await mount([cards()]);
     await userEvent.click(find('[data-view="cards--cards"]'));
