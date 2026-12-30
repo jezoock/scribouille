@@ -36,7 +36,7 @@ const textType = (name: string) => ({ name, extensions: [name], label: `Type ${n
 const point = (id: string) => ({ id, label: id });
 
 /** A host with these plugins, whose modules are functions of the test. `steps`: what happened, in order. */
-const start = async (plugins: Plugin[], modules: Record<string, Activate | undefined>) => {
+const start = async (plugins: Plugin[], modules: Record<string, Activate | undefined>, options: { asleep?: boolean; patience?: number } = {}) => {
   const backend = createSimulation();
   backend.controls.setPlugins(plugins);
   const steps: string[] = [];
@@ -48,6 +48,7 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
     confirm,
     announce,
     report,
+    patience: options.patience,
     importModule: async address => {
       steps.push(`import ${address}`);
       return { activate: modules[address.split('/')[2]] };
@@ -58,7 +59,7 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
       return () => steps.push('no style');
     },
   });
-  await host.load(plugins);
+  await host.load(plugins, options);
   return { host, backend, steps, confirm, announce, report };
 };
 
@@ -138,6 +139,84 @@ describe('the host of the plugins', () => {
     expect(await host.get('working')!.registration('settings', 'main')).toBe(view);
   });
 
+  it('does not wait for a plugin that never starts, and undoes what it does later', async () => {
+    let end!: (stop: () => void) => void;
+    let late!: PluginApi;
+    const declared = { styles: ['a.css'], settings: [point('main')] };
+    const { host, steps, report } = await start(
+      [ready(manifest('slow', declared))],
+      {
+        slow: api => {
+          late = api;
+          return new Promise(resolve => (end = resolve));
+        },
+      },
+      { patience: 50 },
+    );
+    await expect(host.get('slow')!.registration('settings', 'main')).rejects.toThrow('did not end');
+    expect(report).toHaveBeenCalledOnce();
+    expect(steps.at(-1)).toBe('no style');
+    expect(() => late.registerSettings('main', view)).toThrow('stopped');
+    end(() => steps.push('stopped'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(steps.at(-1)).toBe('stopped');
+    // Asked for by the user, it is told again.
+    await expect(host.get('slow')!.use('settings', 'main')).rejects.toThrow('did not end');
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('fills a place, and tells once each thing that the plugin does wrong there', async () => {
+    const { host, report } = await start([ready(manifest('columns'))], {});
+    const plugin = host.get('columns')!;
+    // The simulated DOM has no `replaceChildren`.
+    const element = { replaceChildren: () => {} } as unknown as HTMLElement;
+    const boom = () => {
+      throw new Error('boom');
+    };
+    const mount = () => () => {};
+    expect(await plugin.fill({ mount }, element).save()).toBe(true);
+    expect(await plugin.fill({ mount, save: async () => false }, element).save()).toBe(false);
+    expect(report).not.toHaveBeenCalled();
+    // What does not work keeps nobody.
+    const filled = plugin.fill({ mount, save: async () => boom(), focus: boom }, element);
+    expect(await filled.save()).toBe(true);
+    filled.focus();
+    await filled.save();
+    expect(report).toHaveBeenCalledOnce();
+    expect(() => plugin.fill({ mount: boom }, element)).toThrow('boom');
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses the shortcuts that something has already, however they are written', async () => {
+    const view = (id: string, shortcut: string | null) => ({ id, label: `Vue ${id}`, icon: 'list', shortcut });
+    const keys = (...keys: string[]) => keys.map((keys, index) => ({ id: `s${index}`, label: `Geste ${index}`, keys }));
+    const { host } = await start(
+      [
+        ready(manifest('one', { views: [view('a', 'Mod-Shift-l'), view('b', null)], shortcuts: keys('Shift-Mod-M', 'Mod-c', 'Mod-Alt-1') })),
+        ready(manifest('two', { shortcuts: keys('Mod-Shift-L') })),
+      ],
+      {},
+    );
+    const { shortcuts } = texts.settings;
+    expect(host.shortcuts.map(({ key, takenBy }) => [key, takenBy])).toEqual([
+      ['one--a', undefined],
+      ['one--s0', shortcuts.window.music],
+      ['one--s1', shortcuts.plugins.others.copy],
+      ['one--s2', shortcuts.document['heading-1']],
+      ['two--s0', 'Vue a'],
+    ]);
+  });
+
+  it('runs nothing when it is asleep', async () => {
+    const { host, steps, report } = await start([ready(manifest('script', { textTypes: [textType('script')], settings: [point('main')] }))], {}, { asleep: true });
+    expect([host.installed.length, host.points('settings'), host.get('script')]).toEqual([1, [], undefined]);
+    // Its documents are plain texts.
+    expect((await loadRewrite('script'))('script', 'as it is')).toBe('as it is');
+    expect(steps).toEqual([]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it('undoes what a plugin did in the opposite order, then can start it again', async () => {
     const heard: unknown[] = [];
     const { host, steps, report } = await start([ready(manifest('columns', { styles: ['a.css'], settings: [point('main')] }))], {
@@ -176,7 +255,7 @@ describe('the host of the plugins', () => {
       (id: string): Activate =>
       api =>
         void (apis[id] = api);
-    const { host, backend, announce, report } = await start([ready(manifest('review', { needs: ['llm'] })), ready(manifest('columns'))], {
+    const { host, backend, announce, confirm, report } = await start([ready(manifest('review', { needs: ['llm'] })), ready(manifest('columns'))], {
       review: keep('review'),
       columns: keep('columns'),
     });
@@ -206,6 +285,9 @@ describe('the host of the plugins', () => {
     review.storage.set('width', undefined);
     expect(review.storage.get('width')).toBeNull();
 
+    const question = { title: 'Vider\u00a0?', action: 'Vider' };
+    expect(await columns.confirm(question)).toBe(true);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(question);
     columns.announce('Deux colonnes');
     expect(announce).toHaveBeenCalledExactlyOnceWith('Deux colonnes');
     columns.report('disk', 'Non enregistré.');

@@ -75,6 +75,8 @@ export class ScApp {
   private returnFocus?: Element | null;
   /** What waits for the page to show the new state, mostly to move the focus. */
   private pending: (() => void)[] = [];
+  /** What waited when the page of now was made. A page is told as rendered once what is new in it is loaded: the state may be another one. */
+  private rendering: (() => void)[] = [];
   /** What had the keyboard when the settings opened. */
   private settingsFrom?: Element | null;
   /** What had the keyboard when the chooser of the projects opened. */
@@ -221,11 +223,12 @@ export class ScApp {
   }
 
   componentWillRender() {
+    this.rendering.push(...this.pending.splice(0));
     if (this.project && this.isOpen('right')) this.musicNotice = undefined;
   }
 
   componentDidRender() {
-    this.pending.splice(0).forEach(action => action());
+    this.rendering.splice(0).forEach(action => action());
   }
 
   private get narrow() {

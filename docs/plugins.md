@@ -2,7 +2,7 @@
 
 How a plugin extends the application: what is true now, then what is still a draft, with the task that builds it. The reasons and the measures come from the trial (T26), whose prototype is at commit [`743921f`](https://github.com/jezoock/scribouille/commit/743921f8c37f0bf0ed70a71175937732421868b2).
 
-**Now**: the application starts the signed plugins of a folder of the disk, and their text types work from end to end. The other points of extension are kept, and nothing shows them yet (T29). There is no official plugin, no download (T28), and no key: a release starts no plugin.
+**Now**: the application starts the signed plugins of a folder of the disk, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). There is no official plugin, no download (T28), and no key: a release starts no plugin.
 
 | What                                                 | Where                                                                   |
 | ---------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -12,6 +12,9 @@ How a plugin extends the application: what is true now, then what is still a dra
 | The files that the page gets                         | `src-tauri/src/plugins/assets.rs`                                       |
 | What a plugin exports and gets, for its authors      | `src/plugins/api.ts`                                                    |
 | A plugin that runs, and all those of the window      | `src/plugins/plugin.ts`, `src/plugins/host.ts`                          |
+| The shortcuts, and those that are refused            | `src/plugins/shortcuts.ts`                                              |
+| A start without plugins, after one that never ended  | `src/plugins/start.ts`                                                  |
+| A place of the window that a plugin fills            | `sc-plugin-zone`, in `src/components/`; `sc-app` has the places         |
 | The types of document, those of the plugins included | `DocumentType` in `src-tauri/src/documents.rs`, `src/document-types.ts` |
 | The build and the signature                          | `scripts/plugin.mjs`                                                    |
 | An example, that the tests use                       | `test/plugins/sample/`                                                  |
@@ -90,8 +93,9 @@ export const activate: Activate = api => {
 
 - **A plugin registers what its manifest declares, once.** Anything else is refused, and so is a point that it declares and does not register.
 - **An error is its own.** When it cannot start, what it did is undone, the user is told once, and the others go on. A document of its type is then edited as a plain text.
+- **It has 10 seconds to start**, and as much to save. After that it has failed: neither a document nor the user waits for it. What it does later is undone at once.
 - **It stops in the opposite order**: the function that `activate` gave, which still has everything, then its listeners, then its styles. Its module stays in memory and its elements stay defined, without a use: a page cannot forget them. So an update or a removal needs the page to load again.
-- **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does.
+- **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up.
 - The errors, `errorText` and the native questions stay those of the application. A plugin brings its own texts, in French.
 
 ### A text type
@@ -101,6 +105,34 @@ It is a text type of k-meleon. The application gives its loader to the registry 
 `registerTextType(type, { lines })`: `lines(source)` gives the lines of a text in the one form that two harmless writings of it have. The application compares them to protect a document that the editor would write in another way ([editor.md](editor.md)). Without it, such a document opens in the source view, which is safe.
 
 Rust has the list of the types and gives them to every command (PLG-2 in [contracts.md](contracts.md#plugins)). The page cannot add one. Without its plugin, a document is any other file: in the tree, moved and synchronised, but not opened.
+
+### What it shows
+
+The application gives an empty element. `mount(element)` fills it, and may give the function that empties it.
+
+| Point    | In the manifest                             | Where, and how long                                                                                                       |
+| -------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| View     | `views`: id, label, icon, `shortcut`        | In the place of the tree and of the text. From the first time it is shown until its project closes                        |
+| Panel    | `panels`: id, label, icon, `side`, `under`  | At the `left` or at the `right`. From the first time it is seen, as long as the window                                    |
+| Bar      | `bar`: id, label                            | Beside the line of the player. After the first display, also without a project. Filled again each time the bar comes back |
+| Settings | `settings`: id, label                       | A tab after those of the application. From the first time it is shown until the settings close                            |
+| Shortcut | `shortcuts`: id, label, `keys`              | In the whole window, also without a project, never while a dialog is open                                                 |
+| In text  | `editorPanels`: id, label, icon, `shortcut` | Not shown yet (T34)                                                                                                       |
+
+- **A plugin starts when one of its places is first shown**, or one of its shortcuts pressed. One that has a line of the bar starts right after the first display, never before, and its panels are filled then, hidden: what plays does not wait for its panel to be seen.
+- **Nothing is moved.** A view or a panel that is not seen is hidden, and goes on.
+- **A view** is chosen in the bar, or with its shortcut, which goes back to the text too. `view.save()` is called before the user leaves the view, and for each view of the project before the project or the window closes: false keeps the user there, so the view has to say why. An error, or no answer, is told and keeps nobody: the documents are saved by the application. The view that a project was left in is found again at the next start.
+- **A view must not write behind the editor**: it uses the live documents, and never gets `document_write`. When a document cannot be saved, the text comes back in the place of the view, with the message that says why.
+- **A panel** shares its side with the one of the application, one at a time, under tabs that the arrows go through. With `under`, it is always seen, under the others, as GitHub is.
+- **`focus()`** is called when the keyboard has to go there. Until then, the element of the application has it, so it is never lost.
+- **A place that cannot be filled** says so, and a view gives its place back to the text. The next time that the user asks for it, the plugin tries again.
+- **A shortcut is refused** when the application, the editor, the player, the system or a plugin before it has these keys (`shortcuts.ts`). The tab "Raccourcis" of the settings lists those of the plugins, and says what has the keys of one that is refused. Prefer `Mod-Shift` and a letter: with `Alt`, a Mac and a French keyboard type a character.
+
+### A start that never ends
+
+A plugin that stops the page at each start would lock the user out. So `sc-app` leaves a mark in `localStorage` (`sc-start`) before the plugins can run, and removes it 10 seconds after the first display, or when the window closes or loads again: a page that is stopped does none of these. When the mark is there at the next start, this one is without plugins and says so. The one after has them again.
+
+Their documents are then plain texts, and what they kept is untouched. An application that is killed in its first 10 seconds also starts once without plugins: this costs nothing, and nothing can tell the two apart.
 
 ### Its elements
 
@@ -177,32 +209,13 @@ interface PluginApi {
     move(…): Promise<void>; // saves first, and the tags follow
     trash(…): Promise<boolean>; // asks the user, as the tree does
   };
-  confirm(question: Question): Promise<boolean>;
 }
 ```
 
 - **`documents`** (T36): the live documents that the tabs and a view share are there, with the type `LiveDocument` ([editor.md](editor.md#the-live-documents)). A plugin does not get them yet.
-- **`entries`** (T36), **`confirm`** (T29).
+- **`entries`** (T36).
 - **`registerEditorPanel`** (T34) also gives the document to `mount(element, document)`. The review reads the text or the selection, puts a proposal in the place of the text, and replaces it in one undo step.
 - **`needs`** gets `music` (T33: reads the audio files that the user chose) and `llmApi` (T38: sends a text to a service, with the key in Rust).
-
-### Showing them (T29)
-
-| Point     | In the manifest                                                            | First used by           |
-| --------- | -------------------------------------------------------------------------- | ----------------------- |
-| View      | `views`: id, label, icon, `shortcut`                                       | Columns                 |
-| Panel     | `panels`: id, label, icon, `side` (`left` or `right`), `under` another one | Music; GitHub (`under`) |
-| Bar       | `bar`: id, label                                                           | Music                   |
-| Settings  | `settings`: id, label                                                      | All but the screenplay  |
-| Shortcut  | `shortcuts`: id, label, `keys`                                             | All                     |
-| In a text | `editorPanels`: id, label, icon, `shortcut`                                | Review                  |
-
-- **The application gives an empty element, in the place of the tree and of the editor for a view, which are hidden and not removed.** `mount(element)` fills it, and gives the function that empties it.
-- A panel is mounted once and then hidden, never moved: the music goes on. A plugin with a line of the bar starts after the first display.
-- **A view must not write behind the editor**: it uses the live documents, and never gets `document_write`.
-- A shortcut that the application, the editor or another plugin has is refused, and the settings show it.
-- The settings turn a plugin on and off, and say why one is refused.
-- A plugin that prevents the start must not lock the user out: a start that never reached the first display starts the next one without plugins, and says so.
 
 ### Installing them (T28)
 

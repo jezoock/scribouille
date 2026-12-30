@@ -59,18 +59,20 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 `sc-app` is the window: the welcome screen, or three zones side by side. It owns what concerns the whole window (the project and its choice, the look, the side panels, the focus mode, the error message) and passes what a zone says to another one. The zones never talk to each other.
 
-| Component       | What                                                   | Lives                                                  |
-| --------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| `sc-welcome`    | Without an open project: open, create, recent projects | While no project is open                               |
-| `sc-projects`   | The chooser of the projects, in a dialog               | While it is open                                       |
-| `sc-documents`  | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
-| `sc-editor`     | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
-| `sc-review`     | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                                       |
-| `sc-music`      | Right panel: the whole player ([Music](#music))        | As long as the application, also on the welcome screen |
-| `sc-github`     | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
-| `sc-splitter`   | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
-| `sc-settings`   | The settings, in a dialog ([Settings](#settings))      | While it is open                                       |
-| `sc-settings-*` | A section of the settings: appearance, AI, sound, data | From the first time its tab is shown                   |
+| Component        | What                                                   | Lives                                                  |
+| ---------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| `sc-welcome`     | Without an open project: open, create, recent projects | While no project is open                               |
+| `sc-projects`    | The chooser of the projects, in a dialog               | While it is open                                       |
+| `sc-documents`   | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each             |
+| `sc-editor`      | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each             |
+| `sc-review`      | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                                       |
+| `sc-music`       | Right panel: the whole player ([Music](#music))        | As long as the application, also on the welcome screen |
+| `sc-github`      | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
+| `sc-splitter`    | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
+| `sc-settings`    | The settings, in a dialog ([Settings](#settings))      | While it is open                                       |
+| `sc-settings-*`  | A section of the settings: appearance, AI, sound, data | From the first time its tab is shown                   |
+| `sc-plugin-zone` | What a plugin puts in a place of the window            | See [plugins.md](plugins.md#what-it-shows)             |
+| `sc-question`    | A question of a plugin, in a dialog                    | Until the answer                                       |
 
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
 - **The documents belong to the project, not to a zone**: `sc-app` makes a `DocumentStore` (`src/documents/`) for each project, gives it to `sc-editor`, and closes it when it leaves the project. Whatever shows a document takes it there, so that its text, its autosave and its conflict are the same everywhere ([editor.md](editor.md#the-live-documents)).
@@ -78,6 +80,9 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 - **Shared with the welcome screen** (`components/projects.tsx`): the list of the recent projects, how one is opened, and the name of a new one.
 - **Panels**: at the first start, the documents are open and the music is closed. Their open state and width are in `localStorage` (`sc-layout`), a detail of the window and not a setting of the contract (`sc-app/layout.ts`). The text keeps 480 px beside them. Under 920 px of window (`narrowBelow`), they open over the text, one at a time, closed at first; this is not kept. A zoom of the web view counts as a smaller window.
 - **Focus mode**: only the text and the button that leaves it. Not kept between two starts.
+- **What the plugins add** ([plugins.md](plugins.md#what-it-shows)) is known before the first display, and is empty without a plugin that is ready: neither the host (`src/plugins/host.ts`) nor these components are then loaded. The components that Stencil waits for before the first display have nothing of a plugin: its places are filled after (`displayed`).
+- **A view of a plugin** takes the place of the text and of the whole left side, which goes with the text: Ctrl+Shift+D, and its button, go back to both. The right side stays beside the view, or opens over it in a narrow window. The focus mode leaves only the view. Escape does what it does with the text, and never leaves the view. The keys of the tabs do nothing, except Ctrl+S, which saves every document. `sc-app` shows the text again when a document cannot be saved, or when one that the view released gets its tab (`scDocumentKept`).
+- **What waits for the page** (`pending` in `sc-app`), mostly to move the keyboard, waits for the page that has the new state: Stencil tells a page as rendered once what is new in it is loaded, and the state may be another one by then.
 - **Shortcuts** (`sc-app/shortcuts.ts`, read and named by `keys.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+O another project (not P, which prints in WebView2), Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M music; Ctrl+comma the settings, also without a project and in the focus mode; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types, and added to the list of the settings (`sc-settings/shortcut-list.ts`).
 - **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus.
 
@@ -106,6 +111,7 @@ The types of the details are in `src/zones.ts`.
 | `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel               |
 | `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`  |
 | the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                       |
+| the text       | `sc-app`   | event `scDocumentKept` (a path): a document that only a view had needs its tab                |
 | `sc-music`     | `sc-app`   | event `scMusicFailed` (what the player says, or undefined once it plays) → the message        |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
@@ -139,7 +145,7 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 
 ### Settings
 
-`sc-settings` is one dialog with five tabs (WAI-ARIA tabs): the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
+`sc-settings` is one dialog with five tabs (WAI-ARIA tabs), then those of the plugins: the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
 
 - **`sc-app` opens it, keeps the tab seen last, and applies the preferences** (`applyPreferences`, `src/preferences.ts`): the class of the theme, and `data-text-size` and `data-text-font` on the root element, from which `scss/_writing.scss` gives `--sc-font-size-writing` and `--sc-font-family-writing`. It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
 - **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A screenplay keeps the font of k-meleon, which is the one of the trade; only its source takes the font of the settings.

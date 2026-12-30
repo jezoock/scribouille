@@ -215,6 +215,20 @@ describe('a view', () => {
     await hasFocus(text);
   });
 
+  it('gives its place back to a document that it released, and that has no other place', async () => {
+    const { app } = await mount([cards()]);
+    await shortcut('L');
+    await hasFocus('#test-cards');
+    const card = await find<HTMLScEditorElement>('sc-editor').store.use('Notes/Idées.txt');
+    vi.spyOn(app.backend!.documents, 'write').mockRejectedValue({ code: 'diskFailed', detail: 'plein' });
+    card.edit('Une carte.');
+    card.release();
+    await hasFocus(text);
+    expect(visible(view)).toBe(false);
+    expect(written()).toBe('Une carte.');
+    expect(find('.sc-tab__name[aria-selected="true"]').title).toBe('Notes/Idées.txt');
+  });
+
   it('lets the focus mode, Escape and the music work around it', async () => {
     await mount([cards()]);
     await shortcut('L');

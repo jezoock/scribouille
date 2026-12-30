@@ -29,6 +29,10 @@ const openProject = async (computer: Computer) => {
   return app;
 };
 
+const showCards = 'Control+Shift+L';
+/** The keyboard is on the card of the plugin, in its view. */
+const onTheCard = (app: Application) => app.until('the keyboard on the card', () => !!document.activeElement?.closest('sample-card') && document.activeElement.checkVisibility());
+
 const statesOf = async (app: Application) => {
   const plugins = await app.run(() => window.__TAURI_INTERNALS__.invoke('plugin_list') as Promise<Plugin[]>);
   return Object.fromEntries(plugins.map(({ id, state }) => [id, state.kind === 'refused' ? state.reason : state.kind]));
@@ -38,15 +42,17 @@ describe('the plugins', () => {
   scenario('add a type of document, that is written as those of the application', async computer => {
     await prepare(computer, { 'Notes.md': 'Il pleut.\n', 'Film.sample': 'INT. GARE - NUIT\n\nLe train entre en gare.\n' });
     await buildPlugin(sampleFolder, computer.pluginsFolder);
-    await writeInstalled(computer.pluginsFolder, 'sample');
+    await writePlugin(computer.pluginsFolder, 'idle', { 'main.js': 'export const activate = () => {};', 'style.css': '' }, { ...textTypes('idle'), styles: ['style.css'] });
+    await writeInstalled(computer.pluginsFolder, 'idle', 'sample');
     const app = await openProject(computer);
     await app.open('Notes');
-    expect(await app.run(() => window.sample ?? 'not started')).toBe('not started');
-    expect(await app.run(() => document.querySelectorAll('link[href^="/plugins/"]').length)).toBe(0);
+    // The other one has a line in the bar.
+    await app.sees('.sc-app__line', 'Essai en cours');
+    expect(await app.run(() => document.querySelectorAll('link[href^="/plugins/idle/"]').length)).toBe(0);
 
     await app.open('Film');
     await app.sees('sc-document:not([hidden]) .km-editor--sample');
-    expect(await app.run(() => window.sample!.steps)).toEqual(['start in Roman']);
+    expect(await app.run(() => window.sample!.steps)).toEqual(['start in undefined', 'project Roman']);
     expect(await app.run(() => getComputedStyle(document.querySelector('.km-editor--sample')!).letterSpacing)).toBe('1px');
     await app.press('Control+End');
     await app.press('Enter');
@@ -71,6 +77,77 @@ describe('the plugins', () => {
       count: window.sample!.count(),
     }));
     expect(card).toEqual({ border: '3px', icon: true, count: 1 });
+    await app.close();
+  });
+
+  scenario('add a view, panels, a line, a section and a shortcut to the window', async computer => {
+    await prepare(computer, { 'Notes.md': 'Il pleut.\n' });
+    await buildPlugin(sampleFolder, computer.pluginsFolder);
+    await writeInstalled(computer.pluginsFolder, 'sample');
+    const notes = computer.project('Roman', 'Notes.md');
+    const app = await openProject(computer);
+    await app.sees('.sc-app__line', 'Essai en cours');
+    await app.sees('.sc-app__under', 'Objectif');
+    await app.open('Notes');
+    await app.press('Control+End');
+    await app.type(' Avant.');
+
+    await app.press(showCards);
+    await onTheCard(app);
+    await app.seesNo('sc-documents');
+    await app.seesNo('sc-editor');
+    await app.press('Enter');
+    await app.sees('.sample-card', '1');
+    await app.press(showCards);
+    await app.canWrite('Notes');
+    await app.type(' Après.');
+    await expect.poll(() => computer.read(notes)).toBe('Il pleut. Avant. Après.\n');
+    expect(await app.run(() => window.sample!.steps)).toContain('save');
+
+    await app.press('Control+Shift+M');
+    await app.click('.sc-app__side.--right [role="tab"]', 'Notes');
+    await app.sees('.sample-p', 'Penser au train de nuit.');
+    await app.press('Control+Shift+G');
+    await app.until('the shortcut of the plugin', () => window.sample!.steps.includes('hello'));
+
+    await app.click('[data-settings]');
+    await app.click('.sc-settings__tabs [role="tab"]', 'Essai');
+    await app.click('.sample-button', 'Oublier les notes');
+    await app.click('sc-question [data-answer="confirm"]', 'Oublier');
+    await app.until('the answer', () => window.sample!.steps.includes('answer true'));
+    await app.press('Escape');
+    await app.seesNo('sc-settings');
+
+    // Left in its view, the project is found again there.
+    await app.click('[data-view="sample--card"]');
+    await onTheCard(app);
+    await app.close();
+    const again = await computer.start();
+    await onTheCard(again);
+    await again.sees('.sample-p', 'Penser au train de nuit.');
+    await again.press(showCards);
+    await again.canWrite('Notes');
+    await again.press('Control+End');
+    await again.type(' Fin.');
+    await expect.poll(() => computer.read(notes)).toBe('Il pleut. Avant. Après. Fin.\n');
+    await again.close();
+  });
+
+  scenario('that fail in their view leave a window where one can write', async computer => {
+    await prepare(computer, { 'Notes.md': 'Il pleut.\n' });
+    const view = { views: [{ id: 'view', label: 'Cassée', icon: 'list', shortcut: 'Mod-Shift-l' }] };
+    const main = `export const activate = api => api.registerView('view', { mount: () => { throw new Error('boom'); } });`;
+    await writePlugin(computer.pluginsFolder, 'broken', { 'main.js': main }, view);
+    await writeInstalled(computer.pluginsFolder, 'broken');
+    const app = await openProject(computer);
+    await app.open('Notes');
+    await app.press(showCards);
+    await app.sees('.sc-app__notice', fr.pluginFailed('Essai broken'));
+    await app.sees('.ds-tree__label', 'Notes');
+    await app.canWrite('Notes');
+    await app.press('Control+End');
+    await app.type(' Encore.');
+    await expect.poll(() => computer.read(computer.project('Roman', 'Notes.md'))).toBe('Il pleut. Encore.\n');
     await app.close();
   });
 

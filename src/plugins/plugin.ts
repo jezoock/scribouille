@@ -105,7 +105,7 @@ export class RunningPlugin {
       throw reason;
     }
     return {
-      focus: () => this.isolate(() => registration.focus?.(), registration),
+      focus: () => void this.follow(() => registration.focus?.(), registration),
       save: async () => {
         try {
           return (await within(this.patience, 'save', Promise.resolve(registration.save?.()))) !== false;
@@ -122,7 +122,7 @@ export class RunningPlugin {
   /** Runs one of its shortcuts. */
   async press(id: string) {
     const run = await this.use('shortcuts', id).catch(() => undefined);
-    if (run) this.isolate(run);
+    if (run) await this.follow(run);
   }
 
   start() {
@@ -181,15 +181,24 @@ export class RunningPlugin {
     this.registered.clear();
   }
 
-  /** `once`: what does it. Its next errors are not told. */
-  private isolate(action: () => void, once?: unknown) {
+  private isolate(action: () => void) {
     try {
       action();
+    } catch (reason) {
+      this.failed(reason);
+    }
+  }
+
+  /** The same, for what may end later: its type says `void`, which an `async` function fits. */
+  private async follow(action: () => unknown, once?: unknown) {
+    try {
+      await action();
     } catch (reason) {
       this.failed(reason, once);
     }
   }
 
+  /** `once`: what does it. Its next errors are not told. */
   private failed(reason: unknown, once?: unknown) {
     if (this.told.has(once)) return;
     if (once) this.told.add(once);
