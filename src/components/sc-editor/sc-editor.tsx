@@ -270,7 +270,7 @@ export class ScEditor {
 
   /** Saves the document, then closes its tab. The tab stays when the text would be lost: its page says why. */
   private async close(tab: Tab) {
-    if (tab.isOpen && !(await tab.document.save())) await this.show(tab);
+    if (!(await tab.document.save())) await this.show(tab);
     else this.forget(tab);
   }
 

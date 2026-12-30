@@ -577,7 +577,8 @@ describe('sc-editor', () => {
       // The user goes on with the other text.
       expect([selected(), document.activeElement]).toEqual(['Deux', content()]);
       expect(tab('Un').textContent).toContain(texts.documentInTrouble);
-      await userEvent.click(tab('Un'));
+      // Its tab does not close either: it says why.
+      await userEvent.click(tab('Un').closest('.sc-tab')!.querySelector('.sc-tab__close')!);
       await expect.poll(message).toContain(texts.inConflict('Un.md'));
       expect(text()).toBe('À moi');
     });
