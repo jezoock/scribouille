@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { toBackendError } from '../../backend/errors';
 import type { EntryPath, Project } from '../../backend/generated';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
+import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
 
 // The pause before a save is over: a second, and some time to write.
@@ -10,6 +11,7 @@ const saved = { timeout: 4000 };
 
 let backend: Simulation;
 let project: Project;
+let store: DocumentStore | undefined;
 let editor: HTMLScEditorElement;
 let current: (EntryPath | null)[];
 let created: EntryPath[];
@@ -43,7 +45,9 @@ const toEnd = () => userEvent.keyboard('{Control>}{End}{/Control}');
 
 const mount = async () => {
   editor = document.createElement('sc-editor');
-  Object.assign(editor, { backend, project });
+  store?.close();
+  store = new DocumentStore(backend, project.id);
+  Object.assign(editor, { backend, project, store });
   current = [];
   created = [];
   errors = [];

@@ -4,9 +4,9 @@ import { fr as editorLabels } from 'k-meleon/labels/fr';
 import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
-import { copyPaths, nameOf } from '../../names';
+import { nameOf } from '../../names';
 import { isHidden, untilSeen, watchKeyboard } from '../keyboard';
-import type { OpenDocument } from '../../documents/open-document';
+import type { LiveDocument } from '../../documents/live-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
 import type { Content } from '../sc-review/review';
 import { caretOf, follow, placeCaret } from './caret';
@@ -42,10 +42,16 @@ export class ScDocument {
   private pending: (() => void)[] = [];
   /** The text was on the screen when the page was last rendered. */
   private wasShown = false;
+  private stopListening?: () => void;
+  /** The text is on the screen: its tab is in front, no proposal covers it, and nothing around it is hidden. */
+  private isSeen = false;
+  /** The user typed in another place, and the text here is still the old one. */
+  private isStale = false;
 
   @Element() host!: HTMLElement;
 
-  @Prop() document!: OpenDocument;
+  /** One that no other page has: `DocumentStore` gives each place its own. */
+  @Prop() document!: LiveDocument;
   /** Whether it is the one in front. */
   @Prop() front = false;
   /** A proposal is in the place of the text: only the messages are shown. */
@@ -58,20 +64,41 @@ export class ScDocument {
   /** Why the last choice of the user failed. */
   @State() failed?: string;
 
-  /** What its tab shows changed: its path, its problem, whether it is saved. */
-  @Event({ bubbles: false }) scDocumentChange!: EventEmitter<void>;
-  /** The user gives up its text. */
-  @Event({ bubbles: false }) scDocumentClose!: EventEmitter<void>;
   /** The user keeps both versions: this page goes on with a new document, and the detail is the path it had. */
   @Event({ bubbles: false }) scDocumentCopy!: EventEmitter<EntryPath>;
   /** The user created again the document, which was gone. */
   @Event({ bubbles: false }) scDocumentRecreate!: EventEmitter<void>;
 
+  connectedCallback() {
+    this.stopListening = this.document.listen(event => {
+      if (event === 'text') this.replace();
+      else if (event === 'changed') this.refresh();
+      else if (event === 'typed') {
+        this.isStale = true;
+        // Nothing is done at each key for a page that nobody sees.
+        if (this.isSeen) this.catchUp();
+      }
+    });
+  }
+
+  disconnectedCallback() {
+    this.stopListening?.();
+  }
+
   async componentWillLoad() {
-    this.document.listener = event => (event === 'text' ? this.replace() : this.refresh());
     this.rewrite = await loadRewrite();
     this.read();
     this.mode = this.isFree ? 'rich' : 'source';
+  }
+
+  componentDidLoad() {
+    // Before the page is painted. The simulated DOM has no such observer.
+    if (typeof ResizeObserver === 'undefined') return;
+    const scroller = this.scroller!;
+    new ResizeObserver(() => {
+      this.isSeen = scroller.clientHeight > 0;
+      if (this.isSeen) this.catchUp();
+    }).observe(scroller);
   }
 
   componentWillRender() {
@@ -91,9 +118,11 @@ export class ScDocument {
   /** Puts the keyboard in the text, unless the user takes it elsewhere before the text is ready. */
   @Method()
   async focusText() {
-    const { editor } = this;
-    if (!editor) return;
+    if (!this.editor) return;
     const hasMoved = watchKeyboard(this.host.closest('sc-editor') ?? this.host);
+    this.catchUp();
+    await this.replacing;
+    const { editor } = this;
     // The text comes back in the place of a proposal: it is there once the page is rendered.
     if (this.isShown && this.scroller?.hidden) await new Promise<void>(resolve => this.pending.push(resolve));
     // It is loaded when first used. A test in the simulated DOM has no `componentOnReady`.
@@ -111,6 +140,7 @@ export class ScDocument {
   /** What the page has now, to give it to an LLM or to replace it. */
   @Method()
   async readContent(): Promise<Content> {
+    this.catchUp();
     await this.replacing;
     const editor = this.editor!;
     await editor.componentOnReady?.();
@@ -127,6 +157,7 @@ export class ScDocument {
    */
   @Method()
   async replaceContent(value: string, read: { selection: SelectedValue } | { expected: string }): Promise<boolean> {
+    this.catchUp();
     await this.replacing;
     const editor = this.editor!;
     if (this.isReadonly) return false;
@@ -155,16 +186,21 @@ export class ScDocument {
   private refresh() {
     this.failed = undefined;
     forceUpdate(this);
-    this.scDocumentChange.emit();
   }
 
   private read() {
     const { text, type } = this.document;
+    this.isStale = false;
     this.type = type;
     this.parts = split(text, type);
     this.protection = protectionOf(this.parts, type, this.rewrite!);
     this.initial = this.parts.body;
     this.accepted = false;
+  }
+
+  /** Takes the text that was typed in another place. */
+  private catchUp() {
+    if (this.isStale) this.replace();
   }
 
   /** The text of the document is another one, that was not typed here. */
@@ -176,7 +212,7 @@ export class ScDocument {
     const before = content?.textContent ?? '';
     const caret = this.caret ?? (content ? caretOf(content) : undefined);
     const hadFocus = !!content && content === document.activeElement;
-    const { scrollTop } = scroller ?? { scrollTop: 0 };
+    const scrollTop = this.isShown && scroller ? scroller.scrollTop : this.scrollTop;
     this.read();
 
     let done = () => {};
@@ -207,6 +243,8 @@ export class ScDocument {
   private onInput(event: CustomEvent<{ value: string }>, generation: number) {
     // An editor whose text was replaced stays until the page is rendered: what is typed there would bring its old text back.
     if (generation !== this.generation) return;
+    // Nor would it be right to lose what was typed elsewhere: the text of now first.
+    if (this.isStale) return this.catchUp();
     this.caret = undefined;
     this.document.edit(join({ ...this.parts, body: event.detail.value }));
   }
@@ -236,7 +274,7 @@ export class ScDocument {
 
   private async copy() {
     const { path } = this.document;
-    await this.document.saveCopy(copyPaths(path, texts.copyName));
+    await this.document.saveCopy();
     this.scDocumentCopy.emit(path);
   }
 
@@ -249,7 +287,7 @@ export class ScDocument {
     const { problem, path } = this.document;
     if (!problem) return undefined;
     const saveCopy = { label: texts.saveCopy, run: () => this.copy() };
-    const close = { label: texts.closeUnsaved, run: () => this.scDocumentClose.emit() };
+    const close = { label: texts.closeUnsaved, run: () => this.document.giveUp() };
     if (problem.kind === 'gone') {
       return { message: texts.isGone(nameOf(path)), choices: [{ label: texts.recreate, run: () => this.recreate() }, close] };
     }

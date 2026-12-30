@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { toBackendError } from '../../backend/errors';
 import type { EntryPath, Project, ProviderId } from '../../backend/generated';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
+import { DocumentStore } from '../../documents/document-store';
 import { fr } from '../../i18n/fr';
 import { defaultPreferences } from '../../preferences';
 
@@ -12,6 +13,7 @@ const saved = { timeout: 4000 };
 
 let backend: Simulation;
 let project: Project;
+let store: DocumentStore | undefined;
 let editor: HTMLScEditorElement;
 let errors: unknown[];
 
@@ -62,7 +64,9 @@ const start = async (files: Record<string, string>, provider: ProviderId | null 
   backend.controls.chooseFolder('Roman', files);
   project = (await backend.projects.open())!;
   editor = document.createElement('sc-editor');
-  Object.assign(editor, { backend, project });
+  store?.close();
+  store = new DocumentStore(backend, project.id);
+  Object.assign(editor, { backend, project, store });
   errors = [];
   editor.addEventListener('scError', event => errors.push((event as CustomEvent).detail));
   const main = document.createElement('main');

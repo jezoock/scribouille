@@ -6,7 +6,7 @@ import { fr } from '../../i18n/fr';
 import { nameOf, shortNameOf } from '../../names';
 import { countWords } from '../../words';
 import type { ErrorDetail } from '../../zones';
-import type { OpenDocument } from '../../documents/open-document';
+import type { LiveDocument } from '../../documents/live-document';
 import { loadRewrite } from '../sc-editor/protection';
 import { undoLabel } from '../sc-editor/shortcuts';
 import type { Answer } from '../sc-review-proposal/sc-review-proposal';
@@ -17,7 +17,7 @@ const texts = fr.review;
 
 /** One request of the user, from the choice of an action to the answer to its proposal. */
 interface Job {
-  document: OpenDocument;
+  document: LiveDocument;
   action: Action;
   provider: ProviderId;
   target: Target;
@@ -31,7 +31,7 @@ export interface ReviewState {
   /** The choice of an action is open. */
   choosing: boolean;
   /** The document whose text gives its place to a proposal. */
-  covered?: OpenDocument;
+  covered?: LiveDocument;
 }
 
 /** The waiting time is told in steps, so that nothing moves without end beside the text. */
@@ -66,18 +66,18 @@ export class ScReview {
 
   @Prop() backend!: Backend;
   /** The one in front. */
-  @Prop() document?: OpenDocument;
+  @Prop() document?: LiveDocument;
   /** Those that have a tab: a new list each time one of them changes. */
-  @Prop() documents: OpenDocument[] = [];
+  @Prop() documents: LiveDocument[] = [];
   /** The page of an open document. */
-  @Prop() pageOf!: (document: OpenDocument) => HTMLScDocumentElement | null;
-  @Prop() showDocument!: (document: OpenDocument) => Promise<void>;
+  @Prop() pageOf!: (document: LiveDocument) => HTMLScDocumentElement | null;
+  @Prop() showDocument!: (document: LiveDocument) => Promise<void>;
   @Prop() focusText!: () => Promise<void>;
   @Prop() mac = false;
   /** The button that opens the choice. */
   @Prop() anchor?: HTMLElement;
 
-  @State() choice?: { document: OpenDocument; target?: Target; obstacle?: string };
+  @State() choice?: { document: LiveDocument; target?: Target; obstacle?: string };
   @State() providers?: Provider[];
   @State() provider: ProviderId | null = null;
   @State() failure?: string;
@@ -162,7 +162,7 @@ export class ScReview {
     return texts.title(action.kind, !!target.selection, document === this.document ? undefined : shortNameOf(nameOf(document.path)));
   }
 
-  private async contentOf(document: OpenDocument): Promise<Content | undefined> {
+  private async contentOf(document: LiveDocument): Promise<Content | undefined> {
     return this.pageOf(document)?.readContent();
   }
 
