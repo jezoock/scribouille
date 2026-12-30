@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { cp, readFile, writeFile } from 'node:fs/promises';
-import { createServer, type AddressInfo } from 'node:net';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -113,10 +113,16 @@ describe('the plugins', () => {
   });
 
   scenario('do not reach the network, even through a worker or a frame', async computer => {
-    let connections = 0;
+    // Chromium (WebView2 included) opens a connection for a frame before it refuses it, and sends nothing through it: see docs/security.md.
+    const received: string[] = [];
+    const sockets = new Set<Socket>();
     const server = createServer(socket => {
-      connections++;
-      socket.end('HTTP/1.1 204 No Content\r\n\r\n');
+      sockets.add(socket);
+      socket.on('error', () => undefined);
+      socket.on('data', data => {
+        received.push(data.toString('latin1').split('\r\n')[0]);
+        socket.end('HTTP/1.1 204 No Content\r\n\r\n');
+      });
     });
     await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
     try {
@@ -154,9 +160,10 @@ describe('the plugins', () => {
         window.problems = [];
         return { inPage, inWorker, frames: blocked };
       }, address);
-      expect({ ...answers, connections }).toEqual({ inPage: 'blocked', inWorker: 'blocked', frames: ['frame-src', 'frame-src'], connections: 0 });
+      expect({ ...answers, received }).toEqual({ inPage: 'blocked', inWorker: 'blocked', frames: ['frame-src', 'frame-src'], received: [] });
       await app.close();
     } finally {
+      sockets.forEach(socket => socket.destroy());
       server.close();
     }
   });

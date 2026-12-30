@@ -320,6 +320,16 @@ export class Application {
       keyboard: document.activeElement?.outerHTML.slice(0, 200),
       selection: getSelection()?.anchorNode?.parentElement?.outerHTML.slice(0, 200),
       text: document.body.innerText.slice(0, 2000),
+      now: Math.round(performance.now()),
+      // The components that wait for their data or for their code, and what was answered last (only on Windows: WebKitGTK does not tell). A
+      // request without an answer is not there.
+      loading: [...document.querySelectorAll('*')]
+        .filter(({ localName, classList }) => localName.includes('-') && !classList.contains('hydrated'))
+        .map(({ localName }) => localName),
+      requests: performance
+        .getEntriesByType('resource')
+        .slice(-25)
+        .map(({ name, startTime, duration }) => `${Math.round(startTime)} +${Math.round(duration)} ${name}`),
     })).catch(String);
     await writeFile(join(folder, 'page.json'), JSON.stringify(state, null, 2));
   }
