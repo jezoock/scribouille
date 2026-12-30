@@ -181,11 +181,10 @@ export class ScSettingsPlugins {
               class="sc-settings-plugins__switch"
               role="switch"
               aria-checked={String(state.kind === 'ready')}
-              aria-label={`${texts.on}, ${name}`}
               aria-disabled={this.isLocked}
               onClick={() => this.turn(plugin, state.kind !== 'ready')}
             >
-              {texts.on}
+              {state.kind === 'ready' ? texts.on : texts.off} <span class="ds-visually-hidden">{name}</span>
             </button>
           )}
           <ds-trigger type="button" mods="stl-3" data-action="remove" aria-disabled={this.isLocked} onClick={() => this.askToRemove(plugin)}>

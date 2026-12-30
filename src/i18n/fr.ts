@@ -316,6 +316,7 @@ export const fr = {
       version: (version: string) => `version ${version}`,
       size: (bytes: number) => `${Math.max(1, Math.round(bytes / 1000)).toLocaleString('fr-FR')}\u00a0ko`,
       on: 'Activé',
+      off: 'Désactivé',
       refused: pluginRefused,
       can: (needs: PluginNeed[]) => `Il peut aussi ${pluginCan(needs)}.`,
 
