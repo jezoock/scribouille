@@ -3,10 +3,10 @@ import type { SelectedValue } from 'k-meleon';
 import { fr as editorLabels } from 'k-meleon/labels/fr';
 import { errorText, toBackendError } from '../../backend/errors';
 import type { DocumentType, EntryPath } from '../../backend/generated';
+import type { LiveDocument } from '../../documents/live-document';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
 import { isHidden, untilSeen, watchKeyboard } from '../keyboard';
-import type { LiveDocument } from '../../documents/live-document';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
 import type { Content } from '../sc-review/review';
 import { caretOf, follow, placeCaret } from './caret';
@@ -92,9 +92,8 @@ export class ScDocument {
   }
 
   componentDidLoad() {
-    // Before the page is painted. The simulated DOM has no such observer.
-    if (typeof ResizeObserver === 'undefined') return;
     const scroller = this.scroller!;
+    // Called before the page is painted: the old text is never shown.
     new ResizeObserver(() => {
       this.isSeen = scroller.clientHeight > 0;
       if (this.isSeen) this.catchUp();

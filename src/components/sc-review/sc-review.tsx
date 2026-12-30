@@ -2,11 +2,11 @@ import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, Wat
 import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
 import type { Action, Provider, ProviderId } from '../../backend/generated';
+import type { LiveDocument } from '../../documents/live-document';
 import { fr } from '../../i18n/fr';
 import { nameOf, shortNameOf } from '../../names';
 import { countWords } from '../../words';
 import type { ErrorDetail } from '../../zones';
-import type { LiveDocument } from '../../documents/live-document';
 import { loadRewrite } from '../sc-editor/protection';
 import { undoLabel } from '../sc-editor/shortcuts';
 import type { Answer } from '../sc-review-proposal/sc-review-proposal';

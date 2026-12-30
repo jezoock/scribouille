@@ -1,6 +1,8 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, State, forceUpdate, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import type { Entry, EntryPath, Project } from '../../backend/generated';
+import type { DocumentStore, Place } from '../../documents/document-store';
+import type { LiveDocument } from '../../documents/live-document';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
 import { countWords } from '../../words';
@@ -9,8 +11,6 @@ import { IconButton } from '../icon-button';
 import { untilSeen, watchKeyboard } from '../keyboard';
 import { isMac } from '../keys';
 import type { ReviewState } from '../sc-review/sc-review';
-import type { DocumentStore, Place } from '../../documents/document-store';
-import type { LiveDocument } from '../../documents/live-document';
 import { split } from './protection';
 import { ariaClose, ariaReview, closeLabel, editorCommandOf, reviewLabel } from './shortcuts';
 import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
@@ -81,7 +81,7 @@ export class ScEditor {
   }
 
   connectedCallback() {
-    this.store.onLeft = path => this.keep(path);
+    this.store.onLeft = path => void this.keep(path);
   }
 
   disconnectedCallback() {
@@ -215,8 +215,10 @@ export class ScEditor {
     return tab;
   }
 
-  /** A document that another place showed, whose text could not be saved: it gets a tab, which says so without taking the place of the text. */
-  private keep(path: EntryPath) {
+  /** A document that only another place showed, and that could not be saved: its tab says so, without taking the place of the text. */
+  private async keep(path: EntryPath) {
+    await this.restoring;
+    if (this.isGone || this.tabAt(path)) return;
     const tab = this.add(path);
     if (this.front) this.changed();
     else void this.show(tab, { focus: false });
