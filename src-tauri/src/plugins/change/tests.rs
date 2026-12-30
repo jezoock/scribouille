@@ -1,9 +1,10 @@
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::{Duration, Instant};
 use tauri::test::{mock_app, MockRuntime};
 use tauri::{App, Manager};
 
@@ -20,6 +21,10 @@ enum Answer {
     Redirect(&'static str),
     /// The connection ends in the middle of the content.
     Cut(Vec<u8>),
+    /// The connection stays, and nothing comes.
+    Silent,
+    /// Something happens on the computer before the file.
+    After(Arc<dyn Fn() + Send + Sync>, Vec<u8>),
     /// More and more, without a word on its size.
     Endless,
     Status(u16),
@@ -53,10 +58,19 @@ impl Server {
         while lines.next().is_some_and(|line| line.is_ok_and(|line| !line.is_empty())) {}
         let path = first.split(' ').nth(1).unwrap_or_default().to_string();
         lock(&self.asked).push(path.clone());
-        let answer = lock(&self.files).get(&path).cloned().unwrap_or(Answer::Status(404));
+        let mut answer = lock(&self.files).get(&path).cloned().unwrap_or(Answer::Status(404));
+        if let Answer::After(act, content) = answer {
+            act();
+            answer = Answer::File(content);
+        }
         let head = |status: u16, rest: &str| format!("HTTP/1.1 {status} -\r\nConnection: close\r\n{rest}\r\n");
         // It fails once the application has read enough.
         let _ = match answer {
+            Answer::Silent => {
+                let _ = stream.write_all(head(200, "Content-Length: 1\r\n").as_bytes());
+                // Until the application gives up.
+                stream.read(&mut [0]).map(|_| ())
+            }
             Answer::File(content) => {
                 let head = head(200, &format!("Content-Length: {}\r\n", content.len()));
                 stream.write_all(&[head.into_bytes(), content].concat())
@@ -65,6 +79,7 @@ impl Server {
                 let head = head(200, &format!("Content-Length: {}\r\n", content.len()));
                 stream.write_all(&[head.as_bytes(), &content[..content.len() / 2]].concat())
             }
+            Answer::After(..) => unreachable!(),
             Answer::Redirect(to) => {
                 stream.write_all(head(302, &format!("Location: {to}\r\nContent-Length: 0\r\n")).as_bytes())
             }
@@ -456,6 +471,57 @@ fn plg_4_an_update_that_fails_leaves_the_old_version_working() {
     is_as_before(&world);
     assert_eq!(world.files(""), ["columns", "notes.txt"]);
     assert_eq!(world.files("columns"), ["1.0.0", "notes"]);
+}
+
+#[test]
+fn a_connection_that_stalls_does_not_hold_the_settings() {
+    let mut world = World::new();
+    world.publish("columns", "1.0.0", json!({}));
+    world.serve("columns/1.0.0/main.js", Answer::Silent);
+    let start = Instant::now();
+    assert_eq!(world.refusal()["code"], "gitOffline");
+    assert!(start.elapsed() < Duration::from_secs(20));
+}
+
+#[test]
+fn another_application_that_starts_only_stops_an_installation() {
+    let mut world = World::new();
+    world.publish("columns", "1.0.0", json!({}));
+    world.install("columns", "1.0.0").expect("installed");
+    world.publish("columns", "2.0.0", json!({}));
+    let folder = world.folder.clone();
+    let other = move || {
+        clean(
+            &folder,
+            &InstalledFile::load(&folder).expect("the list").expect("valid"),
+        )
+    };
+    let style = Answer::After(Arc::new(other), STYLE.into());
+    world.serve("columns/2.0.0/styles/style.css", style);
+    assert_eq!(code(world.install("columns", "2.0.0")), "pluginRefused");
+    assert_eq!(world.state(), json!({ "columns": ["1.0.0", "ready"] }));
+    assert!(serves(&world, "1.0.0"));
+    world.publish("columns", "2.0.0", json!({}));
+    world.install("columns", "2.0.0").expect("installed");
+    assert!(serves(&world, "2.0.0"));
+}
+
+#[test]
+fn a_list_that_cannot_be_read_now_removes_nothing() {
+    let mut world = World::new();
+    world.publish("columns", "1.0.0", json!({}));
+    world.install("columns", "1.0.0").expect("installed");
+    let (list, aside) = (world.folder.join(INSTALLED), world.folder.join("aside"));
+    fs::rename(&list, &aside).expect("moved");
+    // It is there, and reading it fails.
+    fs::create_dir(&list).expect("a folder");
+    world.start();
+    assert_eq!(world.state(), json!({}));
+    assert!(world.install("columns", "1.0.0").is_err());
+    fs::remove_dir(&list).expect("removed");
+    fs::rename(&aside, &list).expect("moved");
+    world.start();
+    assert_eq!(world.state(), json!({ "columns": ["1.0.0", "ready"] }));
 }
 
 #[test]

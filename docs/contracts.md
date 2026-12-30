@@ -117,7 +117,6 @@ The page gets the files of the plugins from their address, not from a command: s
 
 - **PLG-1** `plugin_list` gives every plugin that is installed, in the order of the ids, as it was when the application started or after the last change: `ready` or `off` with its manifest, or `refused` with the reason. A plugin that is refused never hides the others, nor stops the application.
 - **PLG-2** The text types of the plugins that are ready are types of document like those of the application, for every command and for the simulation. They come after them in the list, in the order of the ids: an extension of the application makes the pair first (PAR-1). Without its plugin, a document is any other file.
-
 - **PLG-3** `plugin_catalogue` asks GitHub, and nothing else of the application does it by itself. It is empty when nothing is published yet, or when the application has no key: it then asks nothing. A plugin that this version of the application cannot have is there, with the reason. A catalogue without a good signature (`catalogueInvalid`) or older than the last one (`catalogueOutdated`) is refused.
 - **PLG-4** `plugin_install` takes a plugin of the last catalogue that was read, at its version, and nothing else (`invalidArgument`). A new plugin is on. It is never older than the one it replaces. When something is wrong (`pluginRefused`, `gitOffline`…), nothing has changed.
 - **PLG-5** `plugin_switch` turns a plugin on or off, and an update leaves it so.

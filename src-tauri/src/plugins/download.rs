@@ -15,8 +15,9 @@ const GITHUB: &str = "https://raw.githubusercontent.com/jezoock/scribouille/main
 const OF_THE_TESTS: &str = "SCRIBOUILLE_TEST_CATALOGUE";
 
 const TO_CONNECT: Duration = Duration::from_secs(15);
-/// For a whole file, whatever its size.
-const LONGEST: Duration = Duration::from_secs(180);
+/// For a small file. A larger one has what a slow connection takes, and no more: the settings stay locked until then.
+const TO_ANSWER: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 20 });
+const BYTES_A_SECOND: u64 = 50_000;
 
 #[derive(Debug, PartialEq)]
 pub enum Failure {
@@ -58,8 +59,7 @@ impl Source {
             .http_status_as_error(false)
             .tls_config(tls)
             .user_agent("scribouille")
-            .timeout_connect(Some(TO_CONNECT))
-            .timeout_global(Some(LONGEST));
+            .timeout_connect(Some(TO_CONNECT));
         if !is_github {
             config = config.proxy(None);
         }
@@ -82,6 +82,9 @@ impl Connection<'_> {
         let mut answer = self
             .agent
             .get(format!("{}{path}", self.source))
+            .config()
+            .timeout_global(Some(TO_ANSWER + Duration::from_secs(largest / BYTES_A_SECOND)))
+            .build()
             .call()
             .map_err(unreachable)?;
         match answer.status().as_u16() {

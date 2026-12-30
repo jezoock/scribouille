@@ -72,9 +72,9 @@ const writeList = async files => {
 };
 
 const sign = file => {
+  say(`Signing ${relative(root, file)}`);
   const tauri = join(root, 'node_modules/@tauri-apps/cli/tauri.js');
   execFileSync(process.execPath, [tauri, 'signer', 'sign', '--private-key-path', resolve(values.key), file], { stdio: ['inherit', 'ignore', 'inherit'] });
-  say(`Signed: ${relative(root, file)}`);
 };
 
 if (step === 'build') await build();

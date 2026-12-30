@@ -39,7 +39,7 @@ What remains possible for such a script, and is accepted: to read, change and se
 - **One host, one folder**: `https://raw.githubusercontent.com/jezoock/scribouille/main/catalogue/`, a constant of Rust. What follows is made of the id, the version and the paths of files that Rust has checked. The page never gives an address.
 - **HTTPS only**, with the certificates of the system. A redirect is an error. A proxy given by the variables of the system is used.
 - **It says nothing of the user**: a `GET` with the name of the application, no cookie. GitHub sees the address of the computer, and which plugin is asked.
-- **What comes is bounded**: 1 MiB for the catalogue, the sizes of the rules for a plugin, 15 s to connect and 3 minutes for a file. Nothing is used before its signature or its SHA-256 is checked.
+- **What comes is bounded**: 1 MiB for the catalogue, the sizes of the rules for a plugin, 15 s to connect, and 20 s for a file, with one more for each 50 kB that it may have. Nothing is used before its signature or its SHA-256 is checked.
 
 ## Paths
 

@@ -125,7 +125,7 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 | **Remove**       | `installed.json`, then the folder. What the plugin kept with `api.storage` stays. No document is touched                                                                                                                                                                    |
 
 - **The page loads again after each change**, since it cannot forget a module: `sc-app` saves every text first (nothing changes when it cannot), and the settings open again on what was done (`sc-settings-plugins/change.ts`). This ends the music and a proposal that waits. A change is refused while a review or a synchronisation works.
-- **When something fails, nothing has changed.** Only the write of `installed.json` counts, and it is atomic.
+- **When something fails, nothing has changed.** Only the write of `installed.json` counts, and it is atomic. A second application that starts meanwhile removes what is being installed: the installation fails, and can be done again.
 - **The download** (`download.rs`): [where it connects](security.md#where-it-connects). `ureq` and the TLS of the system, less than `rustls` in the binary. No archive, so no code to unpack.
 - A plugin that this version of the application cannot have is in the catalogue, with the reason.
 
@@ -169,13 +169,13 @@ catalogue/
 
    Commit `catalogue/` on a branch, for the owner.
 
-2. **Sign**, on the computer of the owner, without a build. Look at what is signed: the `plugin.json` of each new version, and `list.json`. The password is asked for each.
+2. **Sign**, on the computer of the owner, without a build (after `npm ci`). Look at what is signed: the `plugin.json` of each new version, and `list.json`. The password is asked for each.
 
    ```sh
-   node scripts/catalogue.mjs sign --key ~/scribouille-1.key
+   node scripts/catalogue.mjs sign --key "$HOME/scribouille-1.key"
    ```
 
-   It does `npx tauri signer sign --private-key-path ~/scribouille-1.key <file>` for each file that it names, which also works by hand. `node scripts/catalogue.mjs sign`, without a key, then puts the list and its signature in `catalogue.json`.
+   It does `npx tauri signer sign --private-key-path "$HOME/scribouille-1.key" <file>` for each file that it names, which also works by hand. `node scripts/catalogue.mjs sign`, without a key, then puts the list and its signature in `catalogue.json`.
 
 3. **Check, commit, merge.** A test of Rust installs the whole catalogue with the keys of `OWNER`, and fails when a file or a signature is wrong:
 
@@ -199,11 +199,11 @@ catalogue/
 
 ### The keys of the owner
 
-They are not made yet. Once, on the computer of the owner, out of the repository, each with its own password:
+They are not made yet. Once, on the computer of the owner, out of the repository, each with its own password. The commands are the same in PowerShell, where `npx.cmd` takes the place of `npx` when the system refuses to run a script:
 
 ```sh
-npx tauri signer generate -w ~/scribouille-1.key
-npx tauri signer generate -w ~/scribouille-2.key
+npx tauri signer generate -w "$HOME/scribouille-1.key"
+npx tauri signer generate -w "$HOME/scribouille-2.key"
 ```
 
 1. Put the content of the two `.pub` files in `OWNER`, in `src-tauri/src/plugins/keys.rs`, as two texts, and commit it.

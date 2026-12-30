@@ -63,7 +63,7 @@ describe('sc-settings', () => {
     const state = () =>
       tabs.map(tab => [tab.getAttribute('aria-selected'), tab.getAttribute('tabindex'), root.querySelector(`#${tab.getAttribute('aria-controls')}`)!.hasAttribute('hidden')]);
     const off = ['false', '-1', true];
-    expect(state()).toEqual([off, ['true', '0', false], off, off, off]);
+    expect(state()).toEqual([off, ['true', '0', false], off, off, off, off]);
     expect(root.querySelector('sc-settings-data')).toBeNull();
     const told = vi.fn();
     root.addEventListener('scSettingsTab', event => told((event as CustomEvent).detail));
@@ -71,7 +71,7 @@ describe('sc-settings', () => {
     await click('#sc-settings-tab-data');
     await click('#sc-settings-tab-data');
     expect(told.mock.calls).toEqual([['data']]);
-    expect(state()).toEqual([off, off, off, ['true', '0', false], off]);
+    expect(state()).toEqual([off, off, off, ['true', '0', false], off, off]);
     expect(find('sc-settings-ai')).toBe(command);
     expect(find('#sc-settings-panel-data').getAttribute('aria-labelledby')).toBe('sc-settings-tab-data');
   });
