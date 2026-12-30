@@ -70,7 +70,7 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-github`     | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each             |
 | `sc-splitter`   | Separator of a panel: WAI-ARIA window splitter         | With the panels                                        |
 | `sc-settings`   | The settings, in a dialog ([Settings](#settings))      | While it is open                                       |
-| `sc-settings-*` | A section of the settings: appearance, AI, sound, data | From the first time its tab is shown                   |
+| `sc-settings-*` | One of its tabs: appearance, AI, sound, data, plugins  | From the first time its tab is shown                   |
 
 - **A zone is never moved nor removed** when a panel folds, the focus mode starts, the window shrinks or the project changes: it is hidden. An element that is moved loses the focus, and an `<iframe>` or a player would start again. So the children of `.sc-app__workspace` are always the same, in the same places; a browser test checks it.
 - **The documents belong to the project, not to a zone**: `sc-app` makes a `DocumentStore` (`src/documents/`) for each project, gives it to `sc-editor`, and closes it when it leaves the project. Whatever shows a document takes it there, so that its text, its autosave and its conflict are the same everywhere ([editor.md](editor.md#the-live-documents)).
@@ -139,13 +139,14 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 
 ### Settings
 
-`sc-settings` is one dialog with five tabs (WAI-ARIA tabs): the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
+`sc-settings` is one dialog with six tabs (WAI-ARIA tabs): the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
 
 - **`sc-app` opens it, keeps the tab seen last, and applies the preferences** (`applyPreferences`, `src/preferences.ts`): the class of the theme, and `data-text-size` and `data-text-font` on the root element, from which `scss/_writing.scss` gives `--sc-font-size-writing` and `--sc-font-family-writing`. It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
 - **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A screenplay keeps the font of k-meleon, which is the one of the trade; only its source takes the font of the settings.
 - **AI** (`sc-settings-ai`): the program that reviews the texts, and the custom command.
 - **Sound** (`sc-settings-sound`): what the player `sc-player` has, through its public methods and `mpStateChange`, with its own `<mp-equalizer>`. The player saves it: nothing of it is in `settings.json`. `toggleTimeDisplay` is the only change that the player does not tell.
 - **Data** (`sc-settings-data`): the repository of the open project, linked with the same form as the strip under the tree (`sc-github-link`, here without its offer to synchronise). Then `sc-app` tells the strip (`linked()` of `sc-github`). `git.status` is read each time the tab is shown.
+- **Plugins** (`sc-settings-plugins`): those that are installed, and the catalogue once the user asks for it. A change ends with the page that loads again: see [Installing](plugins.md#installing-updating-removing).
 - **Shortcuts** (`shortcuts.tsx`, `shortcut-list.ts`): those of the application come from where they are used. Those of `<km-editor>` and of mPlay3r are written there: a test compares the first with the library, and a browser test presses them. A new version of these libraries may ask for a change there.
 - **The writes wait for each other** (`SavedPreferences`). Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
 - **No event for the others**: the panel of the review reads the settings and the programs again each time it opens, and so does the dialog.

@@ -24,6 +24,7 @@ npm run screenshots:site     # needs the build: takes its images again. Look at 
 npm run test:e2e             # the compiled application, on Linux: needs `desktop:test` or SCRIBOUILLE_BINARY=…
 
 node scripts/plugin.mjs <folder> --key <private key>   # builds and signs a plugin: docs/plugins.md
+node scripts/catalogue.mjs build                       # the catalogue of the plugins: only its owner signs and publishes it
 
 cd src-tauri                 # needs the build of the page
 cargo fmt
