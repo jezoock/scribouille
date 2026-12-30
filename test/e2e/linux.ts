@@ -13,6 +13,7 @@ const run = promisify(execFile);
 const keyNames: Record<string, string> = {
   'Control': 'ctrl',
   'Shift': 'shift',
+  'Alt': 'alt',
   'Enter': 'Return',
   'ArrowUp': 'Up',
   'ArrowDown': 'Down',

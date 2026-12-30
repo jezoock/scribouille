@@ -1063,7 +1063,7 @@ export class ScDocuments {
         />
         {this.tags && (
           <IconButton
-            icon="sliders"
+            icon="list-filter"
             label={this.viewLabel}
             position="bottom-right"
             aria-haspopup="menu"
