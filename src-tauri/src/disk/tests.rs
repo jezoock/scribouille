@@ -171,3 +171,17 @@ fn the_errors_of_the_system_have_a_code() {
     assert_eq!(code(ErrorKind::InvalidFilename), "invalidPath");
     assert_eq!(code(ErrorKind::StorageFull), "diskFailed");
 }
+
+#[test]
+fn a_file_over_the_limit_is_not_read() {
+    let folder = TemporaryFolder::new();
+    let file = folder.path().join("a.js");
+    fs::write(&file, b"12345").expect("a file");
+    assert_eq!(read_file_up_to(&file, 5).expect("a small file"), b"12345");
+    let refused = |path: &Path| read_file_up_to(path, 4).map_err(|error| error.kind());
+    assert_eq!(refused(&file), Err(ErrorKind::FileTooLarge));
+    // Linux says that this one is empty, as if it had grown since.
+    if cfg!(target_os = "linux") {
+        assert_eq!(refused(Path::new("/proc/self/status")), Err(ErrorKind::FileTooLarge));
+    }
+}

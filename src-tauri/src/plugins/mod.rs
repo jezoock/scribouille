@@ -10,11 +10,10 @@ pub mod manifest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
 use std::path::Path;
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::disk::{read_file, Root};
+use crate::disk::{read_file_up_to, Root};
 use crate::documents::DocumentType;
 use crate::error::{Error, Result};
 use crate::path::EntryPath;
@@ -133,8 +132,7 @@ pub struct Installed {
 fn read(root: &Root, path: &str, largest: u64) -> Option<Vec<u8>> {
     let path = EntryPath::try_from(path.to_string()).ok()?;
     let place = root.resolve(&path).ok().filter(|place| place.key == path.as_str())?;
-    let is_small = fs::metadata(&place.path).is_ok_and(|metadata| metadata.len() <= largest);
-    read_file(&place.path).ok().filter(|_| is_small)
+    read_file_up_to(&place.path, largest).ok()
 }
 
 /// The bytes that were checked are those that are given: a file that changes in between changes nothing.
