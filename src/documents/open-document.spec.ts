@@ -1,57 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Documents } from '../backend/backend';
 import { BackendError, toBackendError } from '../backend/errors';
 import type { ProjectId } from '../backend/generated';
 import { createSimulation, type Simulation } from '../backend/simulation/simulation';
 import { OpenDocument, pauses } from './open-document';
-
-type Access = keyof Documents;
-
-/** The documents of the simulation, whose next access of a kind waits for the test: before it is done, or before its answer comes. */
-class SlowDocuments {
-  private readonly held = new Map<Access, { when: 'before' | 'after'; reached: () => void; go: Promise<void> }>();
-  readonly calls: Access[] = [];
-  readonly documents: Documents;
-
-  constructor(documents: Documents) {
-    const access =
-      (name: Access) =>
-      async (...args: unknown[]): Promise<unknown> => {
-        this.calls.push(name);
-        // As the IPC does.
-        if (args.some(value => typeof value === 'string' && /\p{Surrogate}/u.test(value))) throw new Error('half of a surrogate pair');
-        const hold = this.held.get(name);
-        this.held.delete(name);
-        const run = () => (documents[name] as (...args: unknown[]) => Promise<unknown>)(...args);
-        if (hold?.when === 'before') {
-          hold.reached();
-          await hold.go;
-        }
-        const result = await run().then(
-          value => () => value,
-          reason => () => {
-            throw reason;
-          },
-        );
-        if (hold?.when === 'after') {
-          hold.reached();
-          await hold.go;
-        }
-        return result();
-      };
-    this.documents = Object.fromEntries((Object.keys(documents) as Access[]).map(name => [name, access(name)])) as unknown as Documents;
-  }
-
-  /** Holds the next access. `reached` resolves when it is there; `release` lets it go on. */
-  hold(name: Access, when: 'before' | 'after') {
-    let release!: () => void;
-    let reached!: () => void;
-    const go = new Promise<void>(resolve => (release = resolve));
-    const there = new Promise<void>(resolve => (reached = resolve));
-    this.held.set(name, { when, reached, go });
-    return { reached: there, release };
-  }
-}
+import { SlowDocuments } from './slow-documents';
 
 const path = 'Chapitres/01.md';
 const files = { [path]: 'Un\n', 'Chapitres/02.md': 'Autre\n' };
@@ -229,6 +181,19 @@ describe('an open document', () => {
       await settle();
       expect(document.problem).toBeUndefined();
       expect(document.texts).toEqual(['Un à moi, et à eux\n']);
+    });
+
+    it('is not saved while the disk gets a text that was undone since', async () => {
+      const document = await open();
+      const write = slow.hold('write', 'before');
+      document.edit('Un deux\n');
+      await pause();
+      await write.reached;
+      document.edit('Un\n');
+      expect([document.unsaved, document.isSafe]).toEqual([true, false]);
+      const saved = document.save();
+      write.release();
+      expect([await saved, onDisk(), document.unsaved]).toEqual([true, 'Un\n', false]);
     });
 
     it('and a change of the disk after it, does not lose what was typed since', async () => {
@@ -701,6 +666,48 @@ describe('an open document', () => {
       write.release();
       await pause(60_000);
       expect([onDisk(), writes()]).toEqual(['Un deux\n', 1]);
+    });
+  });
+
+  describe('is read for the first time', () => {
+    it('once, for all who ask', async () => {
+      const document = new OpenDocument(slow.documents, project, path);
+      await Promise.all([document.open(), document.open()]);
+      await document.open();
+      expect([slow.calls, document.text]).toEqual([['read'], 'Un\n']);
+    });
+
+    it('again after a failure', async () => {
+      const document = new OpenDocument(slow.documents, project, path);
+      backend.controls.failNext({ code: 'accessDenied', path });
+      await expect(document.open()).rejects.toMatchObject({ details: { code: 'accessDenied' } });
+      await document.open();
+      expect(document.text).toBe('Un\n');
+    });
+
+    it.each(['before', 'after'] as const)('at its new path when it is moved meanwhile, %s the disk is read', async when => {
+      const document = new OpenDocument(slow.documents, project, path);
+      const read = slow.hold('read', when);
+      const opened = document.open();
+      await read.reached;
+      await backend.documents.move(project, path, 'Fin.txt');
+      elsewhere('Un autre\n');
+      document.move('Fin.txt');
+      read.release();
+      await opened;
+      expect([document.text, document.type]).toEqual(['Un\n', 'plain']);
+    });
+
+    it('rejects when it is closed meanwhile, or was', async () => {
+      const document = new OpenDocument(slow.documents, project, path);
+      const read = slow.hold('read', 'after');
+      const [opened, chosen] = [document.open(), document.takeTheirs()];
+      await read.reached;
+      const closed = document.close();
+      read.release();
+      await closed;
+      for (const waiting of [opened, chosen, document.recreate()]) await expect(waiting).rejects.toMatchObject({ details: { code: 'notFound' } });
+      expect(slow.calls).toEqual(['read']);
     });
   });
 
