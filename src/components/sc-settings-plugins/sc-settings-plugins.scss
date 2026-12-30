@@ -1,0 +1,79 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.sc-dialog .sc-settings-plugins__news:empty {
+  margin: 0;
+}
+
+.sc-settings-plugins__list {
+  margin: ds.ds-spacing(3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-settings-plugins__plugin {
+  padding-block: ds.ds-spacing(3);
+  border-block-start: 1px solid var(--sc-color-line);
+
+  h4 {
+    margin-block-start: 0;
+  }
+
+  small {
+    margin-inline-start: ds.ds-spacing(1);
+    color: var(--sc-color-ink-muted);
+    font-weight: normal;
+  }
+}
+
+.sc-settings-plugins__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: ds.ds-spacing(3);
+  align-items: center;
+
+  [aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.sc-settings-plugins__switch {
+  display: inline-flex;
+  gap: ds.ds-spacing(2);
+  align-items: center;
+  padding: ds.ds-spacing(1) 0;
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  // The track, and its thumb.
+  &::before {
+    box-sizing: border-box;
+    inline-size: 2.25rem;
+    block-size: 1.25rem;
+    border: 1px solid var(--sc-color-ink-muted);
+    border-radius: 1rem;
+    background: radial-gradient(circle, var(--sc-color-ink-muted) 0.35rem, transparent 0.4rem) left center / 1.25rem 100% no-repeat;
+    content: '';
+  }
+
+  &[aria-checked='true']::before {
+    border-color: var(--sc-color-accent);
+    background: radial-gradient(circle, var(--sc-color-surface) 0.35rem, transparent 0.4rem) right center / 1.25rem 100% no-repeat var(--sc-color-accent);
+  }
+
+  // The colors of the system have no gradient.
+  @media (forced-colors: active) {
+    &::before {
+      background: ButtonFace;
+    }
+
+    &[aria-checked='true']::before {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+}

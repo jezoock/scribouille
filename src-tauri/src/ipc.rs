@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 use crate::git::{ConflictSide, GitStatus, OtherVersion, Repository, SyncProgress};
 use crate::llm::{Provider, RunEvent, RunId, RunRequest};
 use crate::path::EntryPath;
-use crate::plugins::Plugin;
+use crate::plugins::{AvailablePlugin, Plugin};
 use crate::projects::{Project, ProjectChange, ProjectId};
 use crate::settings::{CustomCommand, Preferences, Settings};
 use crate::tags::{ProjectTags, Tag, TagColor, TagId};

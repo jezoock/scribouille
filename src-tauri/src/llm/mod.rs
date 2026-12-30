@@ -255,6 +255,12 @@ pub fn run<R: Runtime>(app: &AppHandle<R>, request: RunRequest, events: Channel<
     Ok(id)
 }
 
+/// Whether a run is in progress for the page.
+pub fn is_busy<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let state = app.try_state::<State>();
+    state.is_some_and(|state| state.current().as_ref().is_some_and(|current| current.has_page))
+}
+
 /// Asks the run to end: it does not wait for it, and the event comes once its process is dead.
 pub fn cancel<R: Runtime>(app: &AppHandle<R>, run: RunId) -> Result<()> {
     if let Some(current) = state(app)?.current().as_ref().filter(|current| current.id == run) {

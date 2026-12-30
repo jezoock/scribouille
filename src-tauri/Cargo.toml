@@ -42,6 +42,8 @@ uuid = { version = "1", features = ["v4"] }
 # Already there for the icons of Tauri.
 base64 = "0.23"
 minisign-verify = "0.2"
+# With the TLS of the system and its authorities: the smallest of all.
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 
 # LLM.
 process-wrap = { version = "11", default-features = false, features = ["std", "creation-flags", "job-object", "kill-on-drop", "process-group"] }

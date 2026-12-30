@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Backend } from '../../src/backend/backend';
 import { BackendError, type ErrorCode } from '../../src/backend/errors';
-import type { CommandError, Entry, Plugin, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
+import type { AvailablePlugin, CommandError, Entry, Plugin, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
 import names from './names.json';
 import paths from './paths.json';
 
@@ -28,6 +28,7 @@ export interface Harness {
   conflictNextSync(paths: string[]): void;
   /** The application started with these plugins. */
   setPlugins(plugins: Plugin[]): void;
+  setCatalogue(plugins: AvailablePlugin[]): void;
   /** Makes `claude` available, and says how its next run ends: by itself, never, or with this error. */
   scriptNextRun(end: 'done' | 'never' | CommandError): void;
 }
@@ -887,6 +888,13 @@ const plugin = (id: string, state: 'ready' | 'off', extension: string): Plugin =
   },
 });
 
+const available = (id: string, version = '1.0.0', changes: Partial<AvailablePlugin> = {}): AvailablePlugin => ({
+  ...{ id, version, name: id, description: id, size: 1000, needs: [], refusal: null },
+  ...changes,
+});
+
+const statesOf = (plugins: Plugin[]) => plugins.map(({ id, version, state }) => [id, version, state.kind]);
+
 export const describePlugins = (create: () => Harness) => {
   describe('plugins', () => {
     it('PLG-1: lists the plugins that are installed, those that are off or refused included', async () => {
@@ -917,6 +925,66 @@ export const describePlugins = (create: () => Harness) => {
       expect(await refusal(backend.documents.read(id, 'e.sleeping'))).toBe('notEditable');
       setPlugins([]);
       expect(await refusal(backend.documents.read(id, 'a.sampling'))).toBe('notEditable');
+    });
+
+    it('PLG-3: says what the catalogue has, and installs nothing else', async () => {
+      const { backend, setCatalogue } = create();
+      expect(await backend.plugins.catalogue()).toEqual([]);
+      const later = available('later', '2.0.0', { refusal: { code: 'application', version: '99.0.0' } });
+      setCatalogue([available('columns'), later]);
+      expect(await refusal(backend.plugins.install('columns', '1.0.0'))).toBe('invalidArgument');
+      expect(await backend.plugins.catalogue()).toEqual([available('columns'), later]);
+      expect(await refusal(backend.plugins.install('columns', '1.0.1'))).toBe('invalidArgument');
+      expect(await refusal(backend.plugins.install('later', '2.0.0'))).toBe('pluginRefused');
+      expect(await backend.plugins.list()).toEqual([]);
+    });
+
+    it('PLG-4: installs a plugin, on, then its newer versions, and never an older one', async () => {
+      const { backend, setCatalogue } = create();
+      const install = async (version: string) => {
+        setCatalogue([available('columns', version)]);
+        await backend.plugins.catalogue();
+        return backend.plugins.install('columns', version);
+      };
+      const plugins = await install('1.9.0');
+      expect(statesOf(plugins)).toEqual([['columns', '1.9.0', 'ready']]);
+      expect(await backend.plugins.list()).toEqual(plugins);
+      expect(statesOf(await install('1.10.0'))).toEqual([['columns', '1.10.0', 'ready']]);
+      expect(await refusal(install('1.9.0'))).toBe('invalidArgument');
+    });
+
+    it('PLG-5: turns a plugin off and on, and an update leaves it so', async () => {
+      const { backend, setPlugins, setCatalogue } = create();
+      setPlugins([plugin('columns', 'ready', 'columns'), plugin('music', 'ready', 'music')]);
+      expect(statesOf(await backend.plugins.switch('columns', false))).toEqual([
+        ['columns', '1.0.0', 'off'],
+        ['music', '1.0.0', 'ready'],
+      ]);
+      setCatalogue([available('columns', '1.1.0')]);
+      await backend.plugins.catalogue();
+      expect(statesOf(await backend.plugins.install('columns', '1.1.0'))[0]).toEqual(['columns', '1.1.0', 'off']);
+      expect(statesOf(await backend.plugins.switch('columns', true))[0]).toEqual(['columns', '1.1.0', 'ready']);
+      expect(await refusal(backend.plugins.switch('other', true))).toBe('invalidArgument');
+    });
+
+    it('PLG-6: removes a plugin, and no document', async () => {
+      const { backend, openProject, setPlugins, readFile } = create();
+      setPlugins([plugin('columns', 'ready', 'columns'), plugin('music', 'ready', 'music')]);
+      const { id } = await openProject('Roman', { 'a.columns': 'a' });
+      expect(statesOf(await backend.plugins.remove('columns'))).toEqual([['music', '1.0.0', 'ready']]);
+      expect(readFile('a.columns')).toBeDefined();
+      expect(await refusal(backend.documents.read(id, 'a.columns'))).toBe('notEditable');
+      expect(await refusal(backend.plugins.remove('columns'))).toBe('invalidArgument');
+    });
+
+    it('PLG-7: changes nothing while an LLM works, since the page has to load again', async () => {
+      const { backend, setPlugins, scriptNextRun } = create();
+      setPlugins([plugin('columns', 'ready', 'columns')]);
+      scriptNextRun('never');
+      const run = await backend.llm.run({ provider: 'claude', action: { kind: 'clean' }, text: 'a', type: 'plain' }, () => undefined);
+      expect(await refusal(backend.plugins.switch('columns', false))).toBe('llmBusy');
+      await backend.llm.cancel(run);
+      await vi.waitFor(async () => expect(statesOf(await backend.plugins.switch('columns', false))).toEqual([['columns', '1.0.0', 'off']]));
     });
   });
 };

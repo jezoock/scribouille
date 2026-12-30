@@ -1,6 +1,6 @@
 # Contract between the shell and the interface
 
-What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 31 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
+What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 35 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
 
 ## Where things are
 
@@ -115,8 +115,13 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 
 The page gets the files of the plugins from their address, not from a command: see [plugins.md](plugins.md).
 
-- **PLG-1** `plugin_list` gives every plugin that is installed, in the order of the ids, as it was when the application started: `ready` or `off` with its manifest, or `refused` with the reason. A plugin that is refused never hides the others, nor stops the application.
+- **PLG-1** `plugin_list` gives every plugin that is installed, in the order of the ids, as it was when the application started or after the last change: `ready` or `off` with its manifest, or `refused` with the reason. A plugin that is refused never hides the others, nor stops the application.
 - **PLG-2** The text types of the plugins that are ready are types of document like those of the application, for every command and for the simulation. They come after them in the list, in the order of the ids: an extension of the application makes the pair first (PAR-1). Without its plugin, a document is any other file.
+- **PLG-3** `plugin_catalogue` asks GitHub, and nothing else of the application does it by itself. It is empty when nothing is published yet, or when the application has no key: it then asks nothing. A plugin that this version of the application cannot have is there, with the reason. A catalogue without a good signature (`catalogueInvalid`) or older than the last one (`catalogueOutdated`) is refused.
+- **PLG-4** `plugin_install` takes a plugin of the last catalogue that was read, at its version, and nothing else (`invalidArgument`). A new plugin is on. It is never older than the one it replaces. When something is wrong (`pluginRefused`, `gitOffline`…), nothing has changed.
+- **PLG-5** `plugin_switch` turns a plugin on or off, and an update leaves it so.
+- **PLG-6** `plugin_remove` removes a plugin, and touches no document.
+- **PLG-7** The three commands that change something give the new list, and count at once for every command. The page then loads again, since it cannot forget a module: so they are refused while an LLM (`llmBusy`) or git (`gitBusy`) works, and the page saves everything first.
 
 A command of a domain that sleeps (`llm`, `git`) is refused (`asleep`) before it does anything, unless a plugin that is ready asks for this domain in its `needs`. Today the application uses both by itself, so none sleeps: `ALWAYS_AWAKE` in `plugins/mod.rs` says which.
 

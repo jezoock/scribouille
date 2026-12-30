@@ -1,5 +1,5 @@
-// Builds a plugin of the repository, and signs it: node scripts/plugin.mjs <folder> --key <private key> [--out <folder>]
-// The password of the key is asked, or in TAURI_SIGNING_PRIVATE_KEY_PASSWORD. See docs/plugins.md.
+// Builds a plugin of the repository, and signs it: node scripts/plugin.mjs <folder> [--key <private key>] [--out <folder>]
+// The password of the key is asked, or in TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Without a key, it is not signed. See docs/plugins.md.
 import { createCompiler, loadConfig } from '@stencil/core/compiler';
 import { createNodeLogger, createNodeSys } from '@stencil/core/sys/node';
 import { execFileSync } from 'node:child_process';
@@ -16,7 +16,7 @@ import { build } from 'vite';
 const root = join(import.meta.dirname, '..');
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { key: { type: 'string' }, out: { type: 'string', default: join(root, 'plugins/dist') } } });
-if (positionals.length !== 1 || !values.key) throw new Error('Usage: node scripts/plugin.mjs <folder> --key <private key> [--out <folder>]');
+if (positionals.length !== 1) throw new Error('Usage: node scripts/plugin.mjs <folder> [--key <private key>] [--out <folder>]');
 const source = resolve(positionals[0]);
 const manifest = JSON.parse(await readFile(join(source, 'plugin.json'), 'utf8'));
 const folder = join(resolve(values.out), manifest.id, manifest.version);
@@ -115,8 +115,10 @@ try {
   }
   const styles = style ? ['style.css'] : [];
   await writeFile(join(folder, 'plugin.json'), `${JSON.stringify({ ...manifest, main: 'main.js', styles, files }, null, 2)}\n`);
-  const tauri = join(root, 'node_modules/@tauri-apps/cli/tauri.js');
-  execFileSync(process.execPath, [tauri, 'signer', 'sign', '--private-key-path', resolve(values.key), join(folder, 'plugin.json')], { stdio: ['inherit', 'ignore', 'inherit'] });
+  if (values.key) {
+    const tauri = join(root, 'node_modules/@tauri-apps/cli/tauri.js');
+    execFileSync(process.execPath, [tauri, 'signer', 'sign', '--private-key-path', resolve(values.key), join(folder, 'plugin.json')], { stdio: ['inherit', 'ignore', 'inherit'] });
+  }
   process.stdout.write(`${pathToFileURL(folder)}: ${Object.keys(files).join(', ')}\n`);
 } finally {
   await rm(work, { recursive: true, force: true });

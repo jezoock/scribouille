@@ -1,5 +1,5 @@
 import type { ErrorTexts } from '../backend/errors';
-import type { Action, GitLimit, ProviderId } from '../backend/generated';
+import type { Action, GitLimit, PluginNeed, PluginRefusal, ProviderId } from '../backend/generated';
 
 const providers: Record<ProviderId, string> = {
   claude: 'Claude',
@@ -23,6 +23,28 @@ const gitLimits: Record<GitLimit, string> = {
   notGithub: 'Ce projet est lié à un dépôt qui n’est pas sur GitHub\u00a0: Scribouille ne le synchronise pas. Vous pouvez le lier à un dépôt GitHub.',
 };
 
+const pluginRefusals: { [Code in PluginRefusal['code']]: (reason: Extract<PluginRefusal, { code: Code }>) => string } = {
+  missing: () => 'Ses fichiers sont introuvables.',
+  signature: () => 'Il n’est pas signé par l’auteur de Scribouille, ou il a été modifié depuis. Par prudence, Scribouille ne le lance pas.',
+  file: ({ path }) => `Un de ses fichiers manque ou a été modifié (${path}). Par prudence, Scribouille ne le lance pas.`,
+  manifest: ({ detail }) => `Il contient une erreur, et Scribouille ne sait pas s’en servir. Pour son auteur\u00a0: ${detail}`,
+  api: () => 'Il est fait pour une autre version de Scribouille.',
+  application: ({ version }) => `Il demande la version ${version} de Scribouille, ou une plus récente.`,
+  taken: ({ name, by }) =>
+    by ? `Le plugin «\u00a0${by}\u00a0» s’occupe déjà des documents «\u00a0${name}\u00a0».` : `Scribouille s’occupe déjà des documents «\u00a0${name}\u00a0».`,
+};
+
+/** Why a plugin does not start. */
+const pluginRefused = (reason: PluginRefusal) => (pluginRefusals[reason.code] as (reason: PluginRefusal) => string)(reason);
+
+/** What the native code of a plugin does, after "Il peut aussi". */
+const pluginNeeds: Record<PluginNeed, string> = {
+  llm: 'lancer votre programme d’IA sur cet ordinateur',
+  git: 'synchroniser le projet avec GitHub',
+};
+
+const pluginCan = (needs: PluginNeed[]) => new Intl.ListFormat('fr').format(needs.map(need => pluginNeeds[need]));
+
 /** What to do in a terminal to connect a program to an account. */
 const signIn: Partial<Record<ProviderId, string>> = {
   claude: 'tapez «\u00a0claude\u00a0», puis «\u00a0/login\u00a0», et connectez-vous',
@@ -34,6 +56,11 @@ const errors: ErrorTexts = {
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
   asleep: () => 'Cette fonction est inactive : aucun plugin activé ne s’en sert.',
   internal: ({ detail }) => `Une erreur inattendue s’est produite : ${detail}`,
+
+  catalogueInvalid: () => 'Le catalogue reçu n’est pas signé par l’auteur de Scribouille, ou il est incomplet. Par prudence, Scribouille ne s’en sert pas.',
+  catalogueOutdated: () => 'GitHub a donné un catalogue plus ancien que le dernier. Recommencez dans quelques minutes.',
+  catalogueTooRecent: () => 'Le catalogue est fait pour une version plus récente de Scribouille. Mettez Scribouille à jour.',
+  pluginRefused: ({ reason }) => pluginRefused(reason),
 
   invalidPath: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas être le nom d’un document ou d’un dossier.`,
   outsideProject: ({ path }) => `«\u00a0${path}\u00a0» est en dehors du projet.`,
@@ -237,7 +264,7 @@ export const fr = {
   settings: {
     title: 'Réglages',
     close: 'Fermer les réglages',
-    tabs: { appearance: 'Apparence', ai: 'IA', sound: 'Son', data: 'Données', shortcuts: 'Raccourcis' },
+    tabs: { appearance: 'Apparence', ai: 'IA', sound: 'Son', data: 'Données', plugins: 'Plugins', shortcuts: 'Raccourcis' },
 
     appearance: {
       titles: { theme: 'Thème', textSize: 'Taille du texte', textFont: 'Police du texte' },
@@ -277,6 +304,51 @@ export const fr = {
       state: 'État',
       whereToSync: 'Pour synchroniser, utilisez le bouton en bas du panneau des documents.',
       connection: 'Connexion à GitHub',
+    },
+
+    plugins: {
+      installed: 'Installés',
+      about: 'Un plugin peut lire et modifier les documents du projet ouvert. Scribouille ne lance que ceux que l’auteur de Scribouille a signés.',
+      reloads: 'Après un changement, la fenêtre se recharge\u00a0: vos textes sont enregistrés avant, la musique s’arrête, et une relecture qui attend votre réponse est perdue.',
+      reading: 'Lecture des plugins…',
+      unread: 'Les plugins n’ont pas pu être lus.',
+      none: 'Aucun plugin n’est installé.',
+      version: (version: string) => `version ${version}`,
+      size: (bytes: number) => `${Math.max(1, Math.round(bytes / 1000)).toLocaleString('fr-FR')}\u00a0ko`,
+      on: 'Activé',
+      off: 'Désactivé',
+      refused: pluginRefused,
+      can: (needs: PluginNeed[]) => `Il peut aussi ${pluginCan(needs)}.`,
+
+      catalogue: 'Catalogue',
+      asksGithub: 'Le catalogue est sur GitHub. Scribouille ne le lit que quand vous le demandez ici.',
+      open: 'Voir le catalogue',
+      openAgain: 'Actualiser le catalogue',
+      opening: 'Chargement du catalogue…',
+      opened: (count: number) => (count > 1 ? `${count}\u00a0plugins dans le catalogue.` : `${count}\u00a0plugin dans le catalogue.`),
+      empty: 'Aucun plugin n’est encore publié.',
+      unopened: 'Le catalogue n’a pas pu être lu.',
+      upToDate: 'Installé',
+
+      install: 'Installer',
+      installAgain: 'Installer à nouveau',
+      update: 'Mettre à jour',
+      remove: 'Retirer',
+
+      installing: (name: string) => `Installation de «\u00a0${name}\u00a0»…`,
+      removing: (name: string) => `Retrait de «\u00a0${name}\u00a0»…`,
+      turning: (name: string, on: boolean) => (on ? `Activation de «\u00a0${name}\u00a0»…` : `Désactivation de «\u00a0${name}\u00a0»…`),
+      wasInstalled: (name: string, version: string) => `«\u00a0${name}\u00a0» ${version} est installé.`,
+      wasRemoved: (name: string) => `«\u00a0${name}\u00a0» est retiré. Vos documents n’ont pas changé.`,
+      wasTurned: (name: string, on: boolean) => (on ? `«\u00a0${name}\u00a0» est activé.` : `«\u00a0${name}\u00a0» est désactivé.`),
+      notChanged: 'Rien n’a changé.',
+      unsaved: 'Un de vos textes n’a pas pu être enregistré. Fermez les réglages pour voir lequel, puis recommencez.',
+      llmBusy: 'Une relecture est en cours. Attendez sa fin ou arrêtez-la, puis recommencez.',
+
+      removeTitle: (name: string) => `Retirer «\u00a0${name}\u00a0»\u00a0?`,
+      removeKeeps: 'Aucun document n’est supprimé ni modifié. Ceux que seul ce plugin sait ouvrir restent dans le projet, et s’ouvriront à nouveau si vous le réinstallez.',
+      updateTitle: (name: string) => `Mettre à jour «\u00a0${name}\u00a0»\u00a0?`,
+      updateAsks: (needs: PluginNeed[]) => `Sa nouvelle version demande plus qu’avant\u00a0: elle peut aussi ${pluginCan(needs)}.`,
     },
 
     /** By what they do: the names of the commands are those of shortcut-list.ts. */

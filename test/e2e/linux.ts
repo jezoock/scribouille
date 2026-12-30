@@ -54,6 +54,7 @@ const environment = (computer: Computer): NodeJS.ProcessEnv => ({
   GDK_BACKEND: 'x11',
   // The name is the one of Tauri: it lets a WebDriver in.
   TAURI_WEBVIEW_AUTOMATION: 'true',
+  ...computer.environment,
 });
 
 const childrenOf = async (pid: number) => {

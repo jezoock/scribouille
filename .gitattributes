@@ -1,2 +1,4 @@
 # The tests compare generated files to the byte: the same ends of lines on every system.
 * text=auto eol=lf
+# Signed.
+catalogue/** -text

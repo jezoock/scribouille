@@ -11,10 +11,11 @@ Who may attack a writer through the application, what protects, and what does no
 | The answer of an LLM, or an instruction in a text   | The programs run without a tool, in an empty folder. The answer is a text, that the user reads and accepts before it is written                                                                                      | `llm/`, [llm.md](llm.md), [proposals.md](proposals.md)                         |
 | A program with the name of ours in a project        | Programs are only looked for in the absolute folders of `PATH` and in known ones, never in the current folder. The path found is the one that is started, without a shell                                            | `machine.rs`, `process.rs`                                                     |
 | A script that runs in the page in spite of the rest | The list below. It cannot leave the page, open a window, nor reach the network                                                                                                                                       | `capabilities/default.json`, `page.rs`, the policy of `tauri.conf.json`        |
+| Who changes the catalogue, on GitHub or on its way  | The catalogue and each plugin are signed by the owner, whose key is not on GitHub. The number of the catalogue only grows, and a plugin is never replaced by an older one                                            | `plugins/change.rs`, [plugins.md](plugins.md#installing-updating-removing)     |
 | A plugin, or a program that writes in their folder  | Only what a key of the application signed runs, and each file is checked again when the page gets it. A release has no key yet                                                                                       | `plugins/`, [plugins.md](plugins.md#trust)                                     |
 | Another account of the computer                     | The folder of the settings and the working folder of a run are only for the user (macOS and Linux; Windows does it for the folders of the user)                                                                      | `settings.rs`, `llm/run.rs`                                                    |
 
-The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts, and the program of a review, are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
+The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts, the program of a review, and [the catalogue of the plugins](#where-it-connects) are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
 
 ## The page
 
@@ -29,7 +30,16 @@ The application connects to nothing by itself: git, for a clone or a synchronisa
 - The commands of a domain that no plugin asks for are refused (`asleep`), once the application does not use them by itself: see [Native code that sleeps](plugins.md#native-code-that-sleeps).
 - The page never goes elsewhere: `page.rs` refuses any address but its own. The policy does not cover this case, and an address can carry a text.
 
-What remains possible for such a script, and is accepted: to read, change and send to the trash the documents of the open project, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
+What remains possible for such a script, and is accepted: to read, change and send to the trash the documents of the open project, to install, turn off or remove a plugin of the catalogue, which the owner has signed, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
+
+## Where it connects
+
+`plugins/download.rs` has the only requests that the application makes itself, when the user opens the catalogue of the plugins, installs or updates one.
+
+- **One host, one folder**: `https://raw.githubusercontent.com/jezoock/scribouille/main/catalogue/`, a constant of Rust. What follows is made of the id, the version and the paths of files that Rust has checked. The page never gives an address.
+- **HTTPS only**, with the certificates of the system. A redirect is an error. A proxy given by the variables of the system is used.
+- **It says nothing of the user**: a `GET` with the name of the application, no cookie. GitHub sees the address of the computer, and which plugin is asked.
+- **What comes is bounded**: 1 MiB for the catalogue, the sizes of the rules for a plugin, 15 s to connect, and 20 s for a file, with one more for each 50 kB that it may have. Nothing is used before its signature or its SHA-256 is checked.
 
 ## Paths
 
@@ -79,7 +89,7 @@ A file is then played by its address, which gives nothing but the files opened s
 
 ## Known limits
 
-- **Another program of the user**, running with the same rights, can replace a folder by a link between the check and the write. A folder that was only received cannot: nothing runs in it. Such a program can also turn a plugin off, or put back an older version that was signed: `installed.json` is not signed.
+- **Another program of the user**, running with the same rights, can replace a folder by a link between the check and the write. A folder that was only received cannot: nothing runs in it. Such a program can also turn a plugin off, put back an older version that was signed, or make the application accept an older catalogue: `installed.json` is not signed.
 - **The network from a script of the page**: the policy has no word for WebRTC nor for the names that a browser looks up in advance, and `media-src` lets a script call a server of this computer. Neither gives an answer to read, but the first two could carry a few words out. Chromium, and so the application on Windows, also opens a connection for a frame that the policy refuses. It sends nothing through it, but the name of a server can carry words too.
 - **The programs of the reviews** do what their version does. The options are checked for the versions of [llm.md](llm.md), and a later one could ignore them. What the service does with a text is between the user and it.
 - **Git LFS**, when the user has installed it, follows the address of the `.lfsconfig` of a repository: a synchronisation can then ask files to a server that is not GitHub. It sends no text.
@@ -91,4 +101,4 @@ A file is then played by its address, which gives nothing but the files opened s
 
 How to make one is in [architecture.md](architecture.md#releases).
 
-`npm audit`, and `cargo audit` in `src-tauri` (`cargo install cargo-audit`). `strace -f -e trace=connect` on the application, without a synchronisation nor a review, shows nothing but `127.0.0.1`.
+`npm audit`, and `cargo audit` in `src-tauri` (`cargo install cargo-audit`). `strace -f -e trace=connect` on the application, without a synchronisation, a review nor the catalogue, shows nothing but `127.0.0.1`.

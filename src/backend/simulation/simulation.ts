@@ -1,10 +1,11 @@
 import type { Backend } from '../backend';
 import { setPluginTypes } from '../../document-types';
-import type { CommandError, ConflictKind, Plugin } from '../generated';
+import type { AvailablePlugin, CommandError, ConflictKind, Plugin } from '../generated';
 import type { Content } from './disk';
 import { simulateDocuments } from './documents';
 import { simulateGit } from './git';
 import { simulateLlm } from './llm';
+import { simulatePlugins } from './plugins';
 import { simulateProjects } from './projects';
 import { sampleFiles } from './sample';
 import { simulateSettings } from './settings';
@@ -39,6 +40,8 @@ export interface Controls {
   receiveNextSync(files: Record<string, Content>): void;
   /** The plugins that the application found when it started. Their files are not there: none can run. */
   setPlugins(plugins: Plugin[]): void;
+  /** What the catalogue has. By default, nothing is published yet. */
+  setCatalogue(plugins: AvailablePlugin[]): void;
 }
 
 export interface Simulation extends Backend {
@@ -70,12 +73,7 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
     llm: simulateLlm(state),
     git: simulateGit(state),
     settings: simulateSettings(state),
-    plugins: {
-      async list() {
-        await state.start();
-        return state.plugins;
-      },
-    },
+    plugins: simulatePlugins(state),
     window: simulateWindow(state),
     controls: {
       chooseFolder: (name, files) => void (state.nextFolder = state.addFolder(name, files)),
@@ -107,6 +105,7 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
       },
       receiveNextSync: files => void (state.nextFiles = files),
       setPlugins,
+      setCatalogue: plugins => void (state.catalogue = plugins),
     },
   };
 };

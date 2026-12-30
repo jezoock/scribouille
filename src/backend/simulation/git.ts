@@ -43,8 +43,6 @@ const statusOf = (folder: Folder): GitStatus => {
 };
 
 export const simulateGit = (state: State): Git => {
-  let busy = false;
-
   /** Waits when a test holds the next synchronisation or clone, and says how far it went. */
   const hold = async (step: SyncStep, onProgress: (progress: SyncProgress) => void) => {
     const held = state.nextHold;
@@ -67,12 +65,12 @@ export const simulateGit = (state: State): Git => {
 
   /** One thing at a time. */
   const alone = async <Result>(run: () => Promise<Result>): Promise<Result> => {
-    if (busy) return fail({ code: 'gitBusy' });
-    busy = true;
+    if (state.busy.git) return fail({ code: 'gitBusy' });
+    state.busy.git = true;
     try {
       return await run();
     } finally {
-      busy = false;
+      state.busy.git = false;
     }
   };
 

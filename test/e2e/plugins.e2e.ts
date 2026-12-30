@@ -1,16 +1,18 @@
 import { execFile } from 'node:child_process';
-import { cp, readFile, writeFile } from 'node:fs/promises';
+import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer, type AddressInfo, type Socket } from 'node:net';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import type { Plugin } from '../../src/backend/generated';
 import { fr } from '../../src/i18n/fr';
-import { buildPlugin, sampleFolder, writeInstalled, writePlugin } from '../plugins/tools';
+import { buildPlugin, catalogue, sampleFolder, sha256, writeInstalled, writePlugin } from '../plugins/tools';
 import { binary, scenario, type Application, type Computer } from './computer';
 
 declare global {
   interface Window {
+    sampleVersion?: string;
     __TAURI_INTERNALS__: { invoke(command: string): Promise<unknown> };
   }
 }
@@ -32,6 +34,45 @@ const openProject = async (computer: Computer) => {
 const statesOf = async (app: Application) => {
   const plugins = await app.run(() => window.__TAURI_INTERNALS__.invoke('plugin_list') as Promise<Plugin[]>);
   return Object.fromEntries(plugins.map(({ id, state }) => [id, state.kind === 'refused' ? state.reason : state.kind]));
+};
+
+/** Gives the files of a catalogue as GitHub does, and what was asked. */
+const serve = async (computer: Computer, folder: string) => {
+  const requests: string[] = [];
+  const server = createHttpServer((request, answer) => {
+    requests.push(request.url!);
+    readFile(join(folder, request.url!)).then(
+      content => answer.end(content),
+      () => answer.writeHead(404).end(),
+    );
+  });
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  computer.environment.SCRIBOUILLE_TEST_CATALOGUE = String((server.address() as AddressInfo).port);
+  return {
+    /** What was asked since the last look. */
+    requests: () => requests.splice(0),
+    end: () =>
+      new Promise<unknown>(done => {
+        server.close(done);
+        server.closeAllConnections();
+      }),
+  };
+};
+
+const texts = fr.settings.plugins;
+const theirs = (action: string) => `sc-settings-plugins [data-plugin="sample"] ${action}`;
+
+const openSettings = async (app: Application) => {
+  await app.click('[data-settings]');
+  await app.click('#sc-settings-tab-plugins');
+};
+
+/** Changes something, and sees what the settings say of it once the page is there again. */
+const changes = async (app: Application, news: string, act: () => Promise<void>) => {
+  await app.reloads(act);
+  await app.sees('.sc-settings-plugins__news', news);
+  await app.press('Escape');
+  await app.seesNo('sc-settings dialog');
 };
 
 describe('the plugins', () => {
@@ -168,9 +209,112 @@ describe('the plugins', () => {
     }
   });
 
+  scenario('are installed from the catalogue, updated, turned off and removed, and the documents stay', async computer => {
+    const [film, notes] = ['Film.sample', 'Notes.md'].map(file => computer.project('Roman', file));
+    await prepare(computer, { 'Notes.md': 'Il pleut.\n', 'Film.sample': 'INT. GARE - NUIT\n' });
+    const folder = join(computer.outside, 'catalogue');
+    await catalogue('build', folder, { from: dirname(sampleFolder) });
+    await catalogue('sign', folder);
+    const github = await serve(computer, folder);
+    try {
+      let app = await openProject(computer);
+      await app.sees('.ds-tree__label', 'Film.sample');
+      await app.open('Notes');
+      await app.press('Control+End');
+      await app.type(' Encore.');
+      await openSettings(app);
+      await app.sees('sc-settings-plugins', texts.none);
+      expect(github.requests()).toEqual([]);
+      await app.click('sc-settings-plugins [data-action="catalogue"]');
+      await app.sees(theirs('p'), 'Il peut aussi lancer votre programme d’IA sur cet ordinateur.');
+      expect(github.requests()).toEqual(['/catalogue.json']);
+      await changes(app, texts.wasInstalled('Essai', '1.0.0'), () => app.click(theirs('[data-action="install"]')));
+      expect(github.requests().sort()).toEqual(['main.js', 'plugin.json', 'plugin.json.sig', 'style.css'].map(file => `/sample/1.0.0/${file}`));
+      expect(await computer.read(notes)).toBe('Il pleut. Encore.\n');
+
+      await app.open('Film');
+      await app.sees('sc-document:not([hidden]) .km-editor--sample');
+      await app.press('Control+End');
+      await app.press('Enter');
+      await app.type('Jeanne descend.');
+      const written = 'INT. GARE - NUIT\n\nJeanne descend.\n';
+      await expect.poll(() => computer.read(film)).toBe(written);
+
+      // A new version, that says which one it is.
+      const [first, next] = ['1.0.0', '1.1.0'].map(version => join(folder, 'sample', version));
+      await cp(first, next, { recursive: true, filter: source => !source.endsWith('.sig') });
+      const main = `window.sampleVersion = '1.1.0'; ${await readFile(join(first, 'main.js'), 'utf8')}`;
+      await writeFile(join(next, 'main.js'), main);
+      const manifest = JSON.parse(await readFile(join(next, 'plugin.json'), 'utf8')) as { files: Record<string, string> };
+      await writeFile(join(next, 'plugin.json'), JSON.stringify({ ...manifest, version: '1.1.0', files: { ...manifest.files, 'main.js': sha256(main) } }));
+      await catalogue('sign', folder);
+      await openSettings(app);
+      await app.click('sc-settings-plugins [data-action="catalogue"]');
+      await changes(app, texts.wasInstalled('Essai', '1.1.0'), () => app.click(theirs('[data-action="install"]'), texts.update));
+      await app.sees('sc-document:not([hidden]) .km-editor--sample');
+      expect(await app.run(() => window.sampleVersion)).toBe('1.1.0');
+
+      await openSettings(app);
+      await changes(app, texts.wasTurned('Essai', false), () => app.click(theirs('[role="switch"]')));
+      await app.sees('.ds-tree__label', 'Film.sample');
+      expect(await app.run(() => window.sample ?? 'not started')).toBe('not started');
+      await app.close();
+
+      // It stays so, and the old version goes.
+      github.requests();
+      app = await computer.start();
+      await app.sees('.ds-tree__label', 'Film.sample');
+      expect(await statesOf(app)).toEqual({ sample: 'off' });
+      expect(await readdir(join(computer.pluginsFolder, 'sample'))).toEqual(['1.1.0']);
+      await openSettings(app);
+      await app.click(theirs('[data-action="remove"]'));
+      await app.sees('sc-settings-plugins dialog', texts.removeKeeps);
+      await changes(app, texts.wasRemoved('Essai'), () => app.click('sc-settings-plugins [data-answer="confirm"]'));
+      expect(await statesOf(app)).toEqual({});
+      expect(await readdir(computer.pluginsFolder)).toEqual(['installed.json']);
+      expect(await computer.read(film)).toBe(written);
+      expect(await computer.read(notes)).toBe('Il pleut. Encore.\n');
+      expect(github.requests()).toEqual([]);
+      await app.close();
+    } finally {
+      await github.end();
+    }
+  });
+
+  scenario('are not installed when a file or the catalogue was changed on its way', async computer => {
+    await prepare(computer, { 'Notes.md': 'Il pleut.\n' });
+    const folder = join(computer.outside, 'catalogue');
+    const plugin = await writePlugin(folder, 'sample', { 'main.js': 'export const activate = () => {};' }, textTypes('sample'));
+    await catalogue('sign', folder);
+    const github = await serve(computer, folder);
+    try {
+      const app = await openProject(computer);
+      await openSettings(app);
+      await app.click('sc-settings-plugins [data-action="catalogue"]');
+      // Of the same length.
+      await writeFile(join(plugin, 'main.js'), 'export const activate = () => [];');
+      await app.click(theirs('[data-action="install"]'));
+      await app.sees(theirs('[role="alert"]'), texts.refused({ code: 'file', path: 'main.js' }));
+      await app.sees(theirs('[role="alert"]'), texts.notChanged);
+      expect(await statesOf(app)).toEqual({});
+
+      const file = join(folder, 'catalogue.json');
+      await writeFile(file, (await readFile(file, 'utf8')).replace('Un essai', 'Un autre'));
+      await app.click('sc-settings-plugins [data-action="catalogue"]');
+      await app.sees('sc-settings-plugins [role="alert"]', fr.errors.catalogueInvalid({ code: 'catalogueInvalid' }));
+      await github.end();
+      await app.click('sc-settings-plugins [data-action="catalogue"]');
+      await app.sees('sc-settings-plugins [role="alert"]', fr.errors.gitOffline({ code: 'gitOffline' }));
+      await app.close();
+      expect((await readdir(computer.pluginsFolder)).filter(name => name !== 'installed.json')).toEqual([]);
+    } finally {
+      await github.end();
+    }
+  });
+
   // The other way round, `desktop:release` checks that the application of a release does not have it.
-  it('are signed here with a key that `scripts/release-keys.mjs` finds in the application', async () => {
+  it('are here with a key and a catalogue that `scripts/release-keys.mjs` finds in the application', async () => {
     const script = resolve(import.meta.dirname, '../../scripts/release-keys.mjs');
-    await expect(promisify(execFile)(process.execPath, [script, binary])).rejects.toThrow('accepts the key of the tests');
+    await expect(promisify(execFile)(process.execPath, [script, binary])).rejects.toThrow('accepts the key of the tests and the catalogue of the tests');
   });
 });

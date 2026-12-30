@@ -33,6 +33,10 @@ export const results: { [Name in keyof Commands]: Commands[Name]['result'][] } =
   settings_write: [null],
   settings_choose_command: [{"program":"/usr/bin/llm","arguments":[]},null],
   plugin_list: [[{"id":"columns","version":"1.0.0","name":"Colonnes","state":{"kind":"ready","manifest":{"id":"columns","version":"1.0.0","api":1,"app":"0.2.0","name":"Colonnes","description":"Les documents, côte à côte","main":"main.js","styles":["style.css"],"needs":["llm"],"textTypes":[{"name":"script","extensions":["script"],"label":"Script","newLabel":"Nouveau script","icon":"doc"}],"views":[{"id":"columns","label":"Colonnes","icon":"list","shortcut":"Mod-Shift-l"}],"panels":[{"id":"notes","label":"Notes","icon":"doc","side":"left","under":true}],"bar":[{"id":"count","label":"Mots"}],"settings":[{"id":"columns","label":"Colonnes"}],"shortcuts":[{"id":"next","label":"Colonne suivante","keys":"Mod-Alt-n"}],"editorPanels":[{"id":"review","label":"Relecture","icon":"doc","shortcut":null}],"files":{"main.js":"0000000000000000000000000000000000000000000000000000000000000000","style.css":"0000000000000000000000000000000000000000000000000000000000000000"}}}},{"id":"music","version":"1.0.0","name":"Musique","state":{"kind":"off","manifest":{"id":"columns","version":"1.0.0","api":1,"app":"0.2.0","name":"Colonnes","description":"Les documents, côte à côte","main":"main.js","styles":["style.css"],"needs":["llm"],"textTypes":[{"name":"script","extensions":["script"],"label":"Script","newLabel":"Nouveau script","icon":"doc"}],"views":[{"id":"columns","label":"Colonnes","icon":"list","shortcut":"Mod-Shift-l"}],"panels":[{"id":"notes","label":"Notes","icon":"doc","side":"left","under":true}],"bar":[{"id":"count","label":"Mots"}],"settings":[{"id":"columns","label":"Colonnes"}],"shortcuts":[{"id":"next","label":"Colonne suivante","keys":"Mod-Alt-n"}],"editorPanels":[{"id":"review","label":"Relecture","icon":"doc","shortcut":null}],"files":{"main.js":"0000000000000000000000000000000000000000000000000000000000000000","style.css":"0000000000000000000000000000000000000000000000000000000000000000"}}}},{"id":"other","version":"1.0.0","name":null,"state":{"kind":"refused","reason":{"code":"signature"}}}],[]],
+  plugin_catalogue: [[{"id":"columns","version":"1.1.0","name":"Colonnes","description":"Les documents, côte à côte","size":34567,"needs":["llm"],"refusal":null},{"id":"music","version":"2.0.0","name":"Musique","description":"Un lecteur","size":227000,"needs":[],"refusal":{"code":"application","version":"99.0.0"}}],[]],
+  plugin_install: [[]],
+  plugin_switch: [[]],
+  plugin_remove: [[]],
   window_close: [null],
 };
 
@@ -54,6 +58,10 @@ export const errors: CommandError[] = [
   {"code":"internal","detail":"exit status: 1"},
   {"code":"invalidPath","path":"../notes.md"},
   {"code":"asleep","need":"llm"},
+  {"code":"catalogueInvalid"},
+  {"code":"catalogueOutdated"},
+  {"code":"catalogueTooRecent"},
+  {"code":"pluginRefused","reason":{"code":"signature"}},
   {"code":"outsideProject","path":"Chapitres/01.md"},
   {"code":"notFound","path":"Chapitres/01.md"},
   {"code":"alreadyExists","path":"Chapitres/01.md"},

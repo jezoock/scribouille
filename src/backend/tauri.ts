@@ -68,6 +68,10 @@ export const createTauriBackend = (): Backend => ({
   },
   plugins: {
     list: () => call('plugin_list', {}),
+    catalogue: () => call('plugin_catalogue', {}),
+    install: (id, version) => call('plugin_install', { id, version }),
+    switch: (id, on) => call('plugin_switch', { id, on }),
+    remove: id => call('plugin_remove', { id }),
   },
   window: {
     onCloseRequest: listener => on('close-requested', () => listener()),

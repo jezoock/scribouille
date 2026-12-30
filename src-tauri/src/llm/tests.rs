@@ -15,6 +15,7 @@ use tauri::App;
 use tempfile::TempDir;
 
 use super::*;
+use crate::plugins;
 
 const TEXT: &str =
     "Il etait une fois \"un roi\".\n\n--help $(touch x) `id` %PATH% $review @/etc/hosts 'a' \\ /a/b.png\n\
@@ -413,6 +414,9 @@ fn llm_4_one_run_at_a_time() {
     desk.install("claude", "sleep 60000");
     let run = desk.start(request(ProviderId::Claude)).expect("a run");
     assert_eq!(desk.start(request(ProviderId::Claude)).err(), Some(Error::LlmBusy));
+    // The page would load again, and the run end.
+    let change = plugins::remove(desk.app.handle(), "columns".into());
+    assert_eq!(change, Err(Error::LlmBusy));
 
     cancel(desk.app.handle(), run.id.clone()).expect("an end");
     assert_eq!(run.next(), json!({ "kind": "cancelled" }));

@@ -1,7 +1,8 @@
 use super::*;
 use crate::disk::LARGEST_FILE;
 use crate::project_file::PROJECT_FILE;
-use crate::testing::{code, link, path, Computer, Opened};
+use crate::testing::{code, link, path, Computer, Opened, DOCUMENT_TYPES};
+use crate::watch::lock;
 use std::thread;
 
 impl Opened {
@@ -77,9 +78,10 @@ fn the_extension_gives_the_type_of_a_document() {
     }
 }
 
-/// The list is the one of the whole application: only this test changes it, with an extension that no other test has.
+/// With an extension that no other test has.
 #[test]
 fn plg_2_a_type_of_a_plugin_is_one_like_the_others_while_the_plugin_is_there() {
+    let _types = lock(&DOCUMENT_TYPES);
     let computer = Computer::new();
     let project = computer.open(
         "Roman",

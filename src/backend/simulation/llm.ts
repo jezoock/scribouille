@@ -50,6 +50,7 @@ export const simulateLlm = (state: State): Llm => {
       const end = (event: RunEvent) => {
         clearTimeout(timer);
         current = undefined;
+        state.busy.llm = false;
         onEvent(event);
       };
       const next = (index: number) => {
@@ -62,6 +63,7 @@ export const simulateLlm = (state: State): Llm => {
         else go();
       };
       current = { id, end };
+      state.busy.llm = true;
       timer = setTimeout(next, state.pace, 0);
       return id;
     },

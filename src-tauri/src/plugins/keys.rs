@@ -5,7 +5,7 @@ use minisign_verify::{PublicKey, Signature};
 
 /// The public halves of the keys of the owner, as `tauri signer generate` writes them in its `.pub` file: the one in use, and the one
 /// kept aside for the day the first is lost. There is none yet, so a release starts no plugin: see docs/plugins.md.
-const OWNER: &[&str] = &[];
+pub const OWNER: &[&str] = &[];
 
 /// Protects nothing: its private half is beside it in the repository. Only for the application of the end-to-end tests.
 #[cfg(any(test, feature = "test-plugin-key"))]

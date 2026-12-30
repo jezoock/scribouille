@@ -1,4 +1,5 @@
 import type {
+  AvailablePlugin,
   Beside,
   ConflictSide,
   CustomCommand,
@@ -90,8 +91,13 @@ export interface AppSettings {
   chooseCommand(arguments_: string[]): Promise<CustomCommand | null>;
 }
 
+/** The page loads again after a change: a module that it has loaded stays there. */
 export interface Plugins {
   list(): Promise<Plugin[]>;
+  catalogue(): Promise<AvailablePlugin[]>;
+  install(id: string, version: string): Promise<Plugin[]>;
+  switch(id: string, on: boolean): Promise<Plugin[]>;
+  remove(id: string): Promise<Plugin[]>;
 }
 
 export interface AppWindow {

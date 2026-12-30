@@ -13,6 +13,7 @@ import { isMac } from '../keys';
 import { enterProject, failedContext, type ProjectChoice } from '../projects';
 import type { ChooserChoice } from '../sc-projects/sc-projects';
 import type { SettingsTab } from '../sc-settings/tabs';
+import { hasNews, keepNews, type ChangePlugins } from '../sc-settings-plugins/change';
 import { fit, limits, loadPanels, maxWidth, narrowBelow, savePanels, sides, type Panels, type Side } from './layout';
 import { ariaShortcut, commandOf, shortcutLabel } from './shortcuts';
 
@@ -77,6 +78,9 @@ export class ScApp {
    */
   @Prop({ mutable: true }) backend?: Backend;
 
+  /** Loads the page again. A test gives its own. */
+  @Prop() reload = () => location.reload();
+
   @State() project?: Project;
   @State() preferences: Preferences = defaultPreferences;
   @State() panels!: Panels;
@@ -115,6 +119,7 @@ export class ScApp {
     this.plugins = new PluginHost({ backend: this.backend, announce: text => (this.announcement = text), report: detail => this.report(detail) });
     await this.plugins.load().catch(reason => this.report({ reason, context: texts.pluginsUnread }));
     if (last) await this.reopen(last);
+    if (hasNews()) this.openSettings('plugins');
   }
 
   disconnectedCallback() {
@@ -239,6 +244,15 @@ export class ScApp {
   }
 
   private readonly save = async () => (await this.editor?.save()) ?? true;
+
+  /** The page cannot forget what it loaded of a plugin: it starts again. */
+  private readonly changePlugins: ChangePlugins = async (change, news) => {
+    if (!(await this.save())) return false;
+    await change();
+    keepNews(news);
+    this.reload();
+    return true;
+  };
 
   /** What the user chose in the chooser. The open project stays, with its tabs, until another one is there. */
   private readonly leaveProject = async (choice: ChooserChoice) => {
@@ -647,6 +661,7 @@ export class ScApp {
             project={project}
             preferences={this.preferences}
             apply={this.applyPreferences}
+            changePlugins={this.changePlugins}
             tab={this.settingsTab}
             onScSettingsTab={(event: CustomEvent<SettingsTab>) => (this.settingsTab = event.detail)}
             onScSettingsClose={() => this.closeSettings()}

@@ -4,24 +4,34 @@
 //! and the SHA-256 of each file. See docs/plugins.md.
 
 pub mod assets;
+pub mod catalogue;
+mod change;
+mod download;
 pub mod keys;
 pub mod manifest;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::disk::{read_file_up_to, Root};
+use crate::disk::{read_file_up_to, Draft, Root};
 use crate::documents::DocumentType;
 use crate::error::{Error, Result};
 use crate::path::EntryPath;
 use crate::watch::hash;
+use catalogue::Catalogue;
+use download::Source;
 use manifest::{is_name, Manifest, Version};
 
+pub use catalogue::AvailablePlugin;
+pub use change::{catalogue, install, remove, switch};
+
 /// Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(rename = "PluginNeed"))]
 #[serde(rename_all = "camelCase")]
@@ -92,16 +102,61 @@ pub enum Refusal {
 }
 
 /// `plugins/installed.json`: the version in use of each plugin, by id, and whether it is on.
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct InstalledFile {
     version: u32,
+    /// The number of the last catalogue that the user saw: an older one is refused.
+    #[serde(default)]
+    catalogue: u64,
     plugins: BTreeMap<String, Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct InstalledEntry {
     version: String,
     on: bool,
+}
+
+impl Default for InstalledFile {
+    fn default() -> Self {
+        Self {
+            version: Self::VERSION,
+            catalogue: 0,
+            plugins: BTreeMap::new(),
+        }
+    }
+}
+
+impl InstalledFile {
+    const VERSION: u32 = 1;
+
+    /// None when it is not valid, or from a later version of the application: there is then no plugin, until the next change.
+    fn load(folder: &Path) -> io::Result<Option<Self>> {
+        match read_file_up_to(&folder.join(INSTALLED), LARGEST_MANIFEST) {
+            Ok(text) => Ok(serde_json::from_slice(&text)
+                .ok()
+                .filter(|file: &Self| file.version == Self::VERSION)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Some(Self::default())),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn save(&self, folder: &Path) -> io::Result<()> {
+        let path = folder.join(INSTALLED);
+        let text = serde_json::to_string_pretty(self)? + "\n";
+        Draft::new(&path, text.as_bytes())?.replace(&path)
+    }
+
+    /// Only the application writes this file: what it cannot have written has no name to tell.
+    fn entry(&self, id: &str) -> Option<InstalledEntry> {
+        let entry = self.plugins.get(id).filter(|_| is_name(id))?;
+        serde_json::from_value(entry.clone()).ok()
+    }
+
+    fn set(&mut self, id: &str, version: &str, on: bool) {
+        let entry = serde_json::json!({ "version": version, "on": on });
+        self.plugins.insert(id.into(), entry);
+    }
 }
 
 const INSTALLED: &str = "installed.json";
@@ -137,27 +192,24 @@ fn read(root: &Root, path: &str, largest: u64) -> Option<Vec<u8>> {
 
 /// The bytes that were checked are those that are given: a file that changes in between changes nothing.
 fn read_checked(root: &Root, file: &File) -> Option<Vec<u8>> {
-    let content = read(root, &file.path, LARGEST_FILE)?;
-    let sha256: String = hash(&content).iter().map(|byte| format!("{byte:02x}")).collect();
-    (sha256 == file.sha256).then_some(content)
+    read(root, &file.path, LARGEST_FILE).filter(|content| sha256(content) == file.sha256)
+}
+
+fn sha256(content: &[u8]) -> String {
+    hash(content).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 impl Installed {
-    /// Reads the folder. A plugin that is refused changes nothing for the others.
-    pub fn read(folder: &Path, keys: &[&str]) -> Self {
+    /// Reads the plugins of this list. One that is refused changes nothing for the others.
+    fn read(folder: &Path, file: &InstalledFile, keys: &[&str]) -> Self {
         let Ok(root) = Root::new(folder) else {
-            return Self::default();
-        };
-        let file = read(&root, INSTALLED, LARGEST_MANIFEST).and_then(|text| serde_json::from_slice(&text).ok());
-        let Some(InstalledFile { version: 1, plugins }) = file else {
             return Self::default();
         };
         let mut installed = Self::default();
         let mut taken = HashMap::new();
-        for (id, entry) in plugins.into_iter().take(MOST_PLUGINS) {
-            // Only the application writes this file: what it cannot have written has no name to tell.
-            if let (true, Ok(entry)) = (is_name(&id), serde_json::from_value(entry)) {
-                installed.add(&root, id, entry, keys, &mut taken);
+        for id in file.plugins.keys().take(MOST_PLUGINS) {
+            if let Some(entry) = file.entry(id) {
+                installed.add(&root, id.clone(), entry, keys, &mut taken);
             }
         }
         installed.root = Some(root);
@@ -219,13 +271,21 @@ impl Installed {
         extensions.collect()
     }
 
+    fn is_refused(&self, id: &str) -> bool {
+        let is_refused = |plugin: &Plugin| plugin.id == id && matches!(plugin.state, PluginState::Refused { .. });
+        self.plugins.iter().any(is_refused)
+    }
+
     fn needs(&self, need: Need) -> bool {
         self.ready().any(|manifest| manifest.needs.contains(&need))
     }
 }
 
-/// Checks a plugin: the signature first, so that nothing is read of a manifest that someone else wrote. Gives its name on the way, which
-/// the user knows it by when it is refused.
+fn path_in(id: &str, version: &str, file: &str) -> String {
+    format!("{id}/{version}/{file}")
+}
+
+/// Checks a plugin. Gives its name on the way, which the user knows it by when it is refused.
 fn check(
     root: &Root,
     id: &str,
@@ -233,15 +293,36 @@ fn check(
     keys: &[&str],
     name: &mut Option<String>,
 ) -> std::result::Result<(Manifest, Vec<File>), Refusal> {
-    let of_folder = |file: &str| format!("{id}/{version}/{file}");
     // It is the name of a folder.
     Version::parse(version).ok_or(Refusal::Missing)?;
-    let content = read(root, &of_folder(MANIFEST), LARGEST_MANIFEST).ok_or(Refusal::Missing)?;
-    let signature = read(root, &of_folder(SIGNATURE), LARGEST_MANIFEST).ok_or(Refusal::Signature)?;
-    if !keys::is_signed(&content, &signature, keys) {
+    let content = read(root, &path_in(id, version, MANIFEST), LARGEST_MANIFEST).ok_or(Refusal::Missing)?;
+    let signature = read(root, &path_in(id, version, SIGNATURE), LARGEST_MANIFEST).ok_or(Refusal::Signature)?;
+    let manifest = check_manifest(id, version, &content, &signature, keys, name)?;
+    let mut files = Vec::new();
+    for (path, sha256) in &manifest.files {
+        let file = File {
+            path: path_in(id, version, path),
+            sha256: sha256.clone(),
+        };
+        read_checked(root, &file).ok_or_else(|| Refusal::File { path: path.clone() })?;
+        files.push(file);
+    }
+    Ok((manifest, files))
+}
+
+/// Checks a manifest: the signature first, so that nothing is read of one that someone else wrote.
+fn check_manifest(
+    id: &str,
+    version: &str,
+    content: &[u8],
+    signature: &[u8],
+    keys: &[&str],
+    name: &mut Option<String>,
+) -> std::result::Result<Manifest, Refusal> {
+    if !keys::is_signed(content, signature, keys) {
         return Err(Refusal::Signature);
     }
-    let manifest: Value = serde_json::from_slice(&content).map_err(|error| Refusal::Manifest {
+    let manifest: Value = serde_json::from_slice(content).map_err(|error| Refusal::Manifest {
         detail: error.to_string(),
     })?;
     *name = manifest["name"].as_str().map(String::from);
@@ -252,16 +333,7 @@ fn check(
             detail: "the folder is not the one of this id and version".into(),
         });
     }
-    let mut files = Vec::new();
-    for (path, sha256) in &manifest.files {
-        let file = File {
-            path: of_folder(path),
-            sha256: sha256.clone(),
-        };
-        read_checked(root, &file).ok_or_else(|| Refusal::File { path: path.clone() })?;
-        files.push(file);
-    }
-    Ok((manifest, files))
+    Ok(manifest)
 }
 
 /// Which plugin has each type of document, and each extension (with its dot), among those that are ready.
@@ -291,16 +363,45 @@ fn claim(manifest: &Manifest, taken: &mut Claims) -> std::result::Result<(), Ref
 
 /// The plugins of the application that runs.
 pub struct Plugins {
-    installed: Installed,
+    folder: PathBuf,
+    keys: Vec<&'static str>,
+    source: Source,
     always_awake: &'static [Need],
+    /// Replaced as a whole after each change. The lock is never held during a read of the disk.
+    installed: RwLock<Arc<Installed>>,
+    /// Held while something changes in the folder.
+    changing: Mutex<()>,
+    /// The one that the user saw last: only what it has can be installed.
+    catalogue: Mutex<Option<Catalogue>>,
 }
 
 impl Plugins {
-    pub fn new(installed: Installed, always_awake: &'static [Need]) -> Self {
-        Self {
-            installed,
-            always_awake,
+    /// Reads the folder, which may not exist, without what the last changes left there.
+    fn new(folder: PathBuf, keys: Vec<&'static str>, source: Source) -> Self {
+        let file = InstalledFile::load(&folder).ok().flatten();
+        if let Some(file) = &file {
+            change::clean(&folder, file);
         }
+        let installed = Installed::read(&folder, &file.unwrap_or_default(), &keys);
+        DocumentType::add(installed.document_types());
+        Self {
+            folder,
+            keys,
+            source,
+            always_awake: ALWAYS_AWAKE,
+            installed: RwLock::new(Arc::new(installed)),
+            changing: Mutex::default(),
+            catalogue: Mutex::default(),
+        }
+    }
+
+    pub fn installed(&self) -> Arc<Installed> {
+        self.installed.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn replace(&self, installed: Installed) {
+        DocumentType::add(installed.document_types());
+        *self.installed.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(installed);
     }
 }
 
@@ -311,17 +412,17 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
         .app_local_data_dir()
         .map_err(Error::internal)?
         .join("plugins");
-    let installed = Installed::read(&folder, &keys::accepted());
-    DocumentType::add(installed.document_types());
-    app.manage(Plugins::new(installed, ALWAYS_AWAKE));
+    app.manage(Plugins::new(folder, keys::accepted(), Source::github()));
     Ok(())
 }
 
+fn state<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, Plugins>> {
+    app.try_state()
+        .ok_or_else(|| Error::internal("the plugins are not set up"))
+}
+
 pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Plugin>> {
-    let plugins = app
-        .try_state::<Plugins>()
-        .ok_or_else(|| Error::internal("the plugins are not set up"))?;
-    Ok(plugins.installed.plugins.clone())
+    Ok(state(app)?.installed().plugins.clone())
 }
 
 /// Refuses a command of a domain that no plugin asks for: less code to attack in an application without plugins. Any script of the page can
@@ -332,7 +433,7 @@ pub fn check_awake<R: Runtime>(app: &AppHandle<R>, domain: &str) -> Result<()> {
     };
     let is_awake = app
         .try_state::<Plugins>()
-        .is_some_and(|plugins| plugins.always_awake.contains(&need) || plugins.installed.needs(need));
+        .is_some_and(|plugins| plugins.always_awake.contains(&need) || plugins.installed().needs(need));
     if is_awake {
         Ok(())
     } else {

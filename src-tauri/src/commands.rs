@@ -78,6 +78,16 @@ commands! {
 
     /// The plugins that are installed, by id, those that are off or refused included.
     plugins::list as plugin_list() -> Vec<Plugin>;
+    /// Asks GitHub for the plugins that can be installed. None when nothing is published yet, or when the application has no key to
+    /// check them with: it then asks nothing.
+    plugins::catalogue as plugin_catalogue() -> Vec<AvailablePlugin>;
+    /// Downloads a plugin of the catalogue that was read last, checks it, and puts it in the place of its older version. A new one is
+    /// on. Gives the new list, as the commands below: the page then has to load again.
+    plugins::install as plugin_install(id: String, version: String) -> Vec<Plugin>;
+    /// Turns a plugin on or off.
+    plugins::switch as plugin_switch(id: String, on: bool) -> Vec<Plugin>;
+    /// Removes a plugin. No document is touched, and what it kept in the page stays.
+    plugins::remove as plugin_remove(id: String) -> Vec<Plugin>;
 
     /// Answers `close-requested`, once the texts are saved: the window closes, or asks the user when one could not be. Nothing
     /// happens when the user is not closing the window.

@@ -192,8 +192,7 @@ impl Manifest {
         let check = |is_valid: bool, field: &str| if is_valid { Ok(()) } else { invalid(field) };
         check(is_name(&self.id), "id")?;
         check(Version::parse(&self.version).is_some(), "version")?;
-        check(is_text(&self.name, LONGEST_LABEL), "name")?;
-        check(is_text(&self.description, LONGEST_TEXT), "description")?;
+        check(is_presentation(&self.name, &self.description), "name, description")?;
 
         check(self.files.len() <= MOST_FILES, "files")?;
         for (path, sha256) in &self.files {
@@ -290,6 +289,11 @@ pub fn is_name(text: &str) -> bool {
 
 fn is_text(text: &str, longest: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= longest && !text.contains(char::is_control)
+}
+
+/// A name and a description that the page can show.
+pub fn is_presentation(name: &str, description: &str) -> bool {
+    is_text(name, LONGEST_LABEL) && is_text(description, LONGEST_TEXT)
 }
 
 /// A path that is the same on every system, of a script or of a stylesheet. Tauri guesses the type of the other files from their first
