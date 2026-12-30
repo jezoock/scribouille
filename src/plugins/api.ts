@@ -21,19 +21,36 @@ export interface TextTypeOptions {
   lines?(source: string): Line[];
 }
 
-/** What fills an empty element that the application gives. It gives what empties it. */
+/**
+ * What fills an empty element that the application gives. It gives what empties it. A view lives as long as its project, and a panel as
+ * long as the window: they are hidden, never moved. A line of the bar and a section of the settings are filled again each time they come back.
+ */
 export interface Mounted {
   mount(element: HTMLElement): void | Stop;
 }
 
 export interface Focusable extends Mounted {
-  /** Takes the keyboard. */
+  /** Takes the keyboard. Without it, the element of the application has it. */
   focus?(): void;
 }
 
 export interface View extends Focusable {
-  /** Saves everything, before the view, the project or the window closes. False: something could not be saved, and the user knows it. */
+  /**
+   * Saves everything, before the user leaves the view, or the project or the window closes. False: something could not be saved, the user
+   * knows it, and the view stays. It has 10 seconds, and asks nothing to the user. What is typed in a live document needs nothing here.
+   */
   save?(): Promise<boolean>;
+}
+
+export interface Question {
+  /** The question itself. */
+  title: string;
+  /** What to know before the answer. */
+  text?: string;
+  /** The text of the button that says yes: what it does, not « Oui ». */
+  action: string;
+  /** The text of the button that gives up. By default, « Annuler ». */
+  dismiss?: string;
 }
 
 /** What a plugin gets. Each `register…` takes a point that its manifest declares, by its name or its id, once. */
@@ -65,6 +82,8 @@ export interface PluginApi {
     set(key: string, value: unknown): void;
   };
 
+  /** Asks the user, in a dialog of the application. False when the user gives up. Several questions come one after the other. */
+  confirm(question: Question): Promise<boolean>;
   /** Reads a sentence out, for a user who does not see the screen. */
   announce(text: string): void;
   /** Tells the user that something failed. `context`: a sentence before the error. */

@@ -1,0 +1,21 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+sc-plugin-zone {
+  display: block;
+}
+
+// As high as the place it fills, when this place has a height.
+.sc-plugin-zone__content {
+  min-block-size: 100%;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.sc-plugin-zone__failed {
+  margin: 0;
+  padding: ds.ds-spacing(3);
+  color: var(--sc-color-ink-muted);
+  overflow-wrap: anywhere;
+}

@@ -74,6 +74,8 @@ export class ScEditor {
   @Event() scCurrentDocument!: EventEmitter<EntryPath | null>;
   /** The user kept a text in a new document, or created again one that was gone. */
   @Event() scEntryCreated!: EventEmitter<EntryCreatedDetail>;
+  /** A document that only a view showed could not be saved: it has a tab, which says why. */
+  @Event() scDocumentKept!: EventEmitter<EntryPath>;
   @Event() scError!: EventEmitter<ErrorDetail>;
 
   componentWillLoad() {
@@ -171,6 +173,8 @@ export class ScEditor {
     // Always, even without a tab: the web view would close the window or save the page.
     event.preventDefault();
     if (event.repeat || !this.front) return;
+    // A view is in its place.
+    if (this.host.closest('[hidden]')) return void (command === 'save' && this.store.save());
     if (command === 'review') void this.review?.toggle();
     else if (command === 'save') void this.saveFront(this.front);
     else if (command === 'close') void this.close(this.front);
@@ -222,6 +226,7 @@ export class ScEditor {
     const tab = this.add(path);
     if (this.front) this.changed();
     else void this.show(tab, { focus: false });
+    this.scDocumentKept.emit(path);
   }
 
   private tabAt(path?: EntryPath) {

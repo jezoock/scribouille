@@ -68,6 +68,42 @@ sc-app {
   text-overflow: ellipsis;
 }
 
+// What the plugins add to the bar: the choice of a view, and a line beside the one of the player.
+.sc-app__views {
+  display: flex;
+  flex: none;
+
+  [aria-pressed='true'] {
+    background: var(--sc-color-surface-sunken);
+    color: var(--sc-color-ink-strong);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+.sc-app__line {
+  flex: 1;
+  inline-size: 0;
+  min-inline-size: 6.75rem;
+  max-inline-size: 18rem;
+}
+
+// They no longer fit beside the name of the project: the rest of the bar goes under it.
+@media (width < 40rem) {
+  .sc-app__bar:has(.sc-app__line) {
+    flex-wrap: wrap;
+
+    .sc-app__group.--start,
+    .sc-app__group.--end {
+      flex-basis: 100%;
+      max-inline-size: 100%;
+    }
+  }
+}
+
 // The name of the project above the tree, which opens the chooser of the projects.
 .sc-app__switcher {
   display: flex;
@@ -179,12 +215,77 @@ sc-app {
     inline-size: var(--sc-app-right-width);
   }
 
+  // Shared with the panels of the plugins: one of them, under the tabs that choose it, then those that are always seen.
+  &:has(> .sc-app__tabs, > .sc-app__under) {
+    display: flex;
+    flex-direction: column;
+
+    > :is(sc-documents, sc-music, sc-plugin-zone) {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    > .sc-app__under {
+      flex: none;
+      max-block-size: 60%;
+      border-block-start: 1px solid var(--sc-color-line);
+    }
+  }
+
   &[hidden] {
     display: none;
   }
 
   &:focus-visible {
     outline-offset: -2px;
+  }
+}
+
+.sc-app__tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: ds.ds-spacing(1);
+  border-block-end: 1px solid var(--sc-color-line);
+
+  button {
+    min-inline-size: 0;
+    overflow: hidden;
+    padding: ds.ds-spacing(1) ds.ds-spacing(2);
+    border: 0;
+    border-radius: ds.ds-radius(sm);
+    background: transparent;
+    color: var(--sc-color-ink-muted);
+    font: inherit;
+    font-size: ds.ds-token(font-size, 100);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--sc-color-ink);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    &[aria-selected='true'] {
+      background: var(--sc-color-surface-sunken);
+      color: var(--sc-color-ink-strong);
+      font-weight: 600;
+    }
+
+    @media (forced-colors: active) {
+      &[aria-selected='true'] {
+        outline: 2px solid Highlight;
+      }
+    }
   }
 }
 
@@ -195,6 +296,20 @@ sc-app {
 
   // The toolbar of the editor is sticky: what takes the focus is not scrolled under it.
   scroll-padding-block-start: 3rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.sc-app__view {
+  > sc-plugin-zone {
+    block-size: 100%;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 // A narrow window: the panels open over the text, which keeps its width.

@@ -2,6 +2,7 @@ import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h }
 import type { Backend } from '../../backend/backend';
 import type { Preferences, Project } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
+import type { PluginHost, Point } from '../../plugins/host';
 import { Dialog, openDialog } from '../dialog';
 import { SavedPreferences } from './saved-preferences';
 import { Shortcuts } from './shortcuts';
@@ -22,7 +23,9 @@ const narrowBelow = 640;
 })
 export class ScSettings {
   private saved!: SavedPreferences;
-  private readonly seen = new Set<SettingsTab>();
+  private readonly seen = new Set<string>();
+  /** The sections of the plugins, by their tab. */
+  private sections = new Map<string, Point<'settings'>>();
 
   @Element() host!: HTMLElement;
 
@@ -33,8 +36,10 @@ export class ScSettings {
   @Prop() preferences!: Preferences;
   /** Shows others in the whole window. */
   @Prop() apply!: (preferences: Preferences) => void;
-  /** The tab that is shown. */
-  @Prop({ mutable: true }) tab: SettingsTab = 'appearance';
+  /** Those that run, if any. */
+  @Prop() plugins?: PluginHost;
+  /** The tab that is shown: a section of the application, or the key of one of a plugin. */
+  @Prop({ mutable: true }) tab: SettingsTab | string = 'appearance';
 
   /** Native dialogs are open over this one. */
   @State() busy = false;
@@ -42,12 +47,17 @@ export class ScSettings {
 
   @Event() scSettingsClose!: EventEmitter<void>;
   /** The user goes to another tab. */
-  @Event() scSettingsTab!: EventEmitter<SettingsTab>;
+  @Event() scSettingsTab!: EventEmitter<string>;
   /** The project was linked to a repository. */
   @Event() scProjectLinked!: EventEmitter<void>;
 
   componentWillLoad() {
     this.saved = new SavedPreferences(this.backend.settings, this.preferences, preferences => this.apply(preferences));
+    this.sections = new Map(this.plugins?.points('settings').map(point => [point.key, point]));
+  }
+
+  private get tabs(): string[] {
+    return [...settingsTabs, ...this.sections.keys()];
   }
 
   componentDidLoad() {
@@ -63,7 +73,7 @@ export class ScSettings {
     if (!this.busy) this.scSettingsClose.emit();
   };
 
-  private show(tab: SettingsTab) {
+  private show(tab: string) {
     if (tab === this.tab) return;
     this.tab = tab;
     this.scSettingsTab.emit(tab);
@@ -72,18 +82,21 @@ export class ScSettings {
   /** The arrows of both directions: the tabs are in a column or in a row. */
   private readonly onTabKey = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    const { length } = settingsTabs;
-    const index = settingsTabs.indexOf(this.tab);
+    const { tabs } = this;
+    const { length } = tabs;
+    const index = tabs.indexOf(this.tab);
     const next = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: length - 1 }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    const tab = settingsTabs[(next + length) % length];
+    const tab = tabs[(next + length) % length];
     this.show(tab);
     this.host.querySelector<HTMLElement>(`#sc-settings-tab-${tab}`)?.focus();
   };
 
-  private renderPanel(tab: SettingsTab) {
-    switch (tab) {
+  private renderPanel(tab: string) {
+    const section = this.sections.get(tab);
+    if (section) return <sc-plugin-zone point={section} />;
+    switch (tab as SettingsTab) {
       case 'appearance':
         return <sc-settings-appearance saved={this.saved} preferences={this.preferences} />;
       case 'ai':
@@ -100,7 +113,7 @@ export class ScSettings {
       case 'data':
         return <sc-settings-data backend={this.backend} project={this.project} shown={this.tab === tab} onScLinked={() => this.scProjectLinked.emit()} />;
       case 'shortcuts':
-        return <Shortcuts />;
+        return <Shortcuts ofPlugins={this.plugins?.shortcuts} />;
     }
   }
 
@@ -120,7 +133,7 @@ export class ScSettings {
             aria-orientation={this.viewport < narrowBelow ? 'horizontal' : 'vertical'}
             onKeyDown={this.onTabKey}
           >
-            {settingsTabs.map(tab => (
+            {this.tabs.map(tab => (
               <button
                 key={tab}
                 type="button"
@@ -131,11 +144,11 @@ export class ScSettings {
                 tabindex={tab === current ? 0 : -1}
                 onClick={() => this.show(tab)}
               >
-                {texts.tabs[tab]}
+                {this.sections.get(tab)?.label ?? texts.tabs[tab as SettingsTab]}
               </button>
             ))}
           </div>
-          {settingsTabs.map(tab => (
+          {this.tabs.map(tab => (
             <div
               key={tab}
               class="sc-settings__panel"

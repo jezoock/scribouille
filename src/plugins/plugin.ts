@@ -3,7 +3,7 @@ import type { Backend } from '../backend/backend';
 import type { PluginManifest, Project } from '../backend/generated';
 import { fr as texts } from '../i18n/fr';
 import type { ErrorDetail } from '../zones';
-import type { Activate, Focusable, Mounted, PluginApi, Stop, View } from './api';
+import type { Activate, Focusable, Mounted, PluginApi, Question, Stop, View } from './api';
 import { declareTextType, type TextTypeDefinition } from './text-types';
 
 /** What each point of extension holds, by the name it has in the manifest. */
@@ -19,16 +19,37 @@ export interface Registrations {
 
 export type PointKind = keyof Registrations;
 
+/** What fills a place of the window, once it is filled. Nothing here throws: the plugin tells what it does wrong. */
+export interface Filled {
+  /** Takes the keyboard, if it knows how to. */
+  focus(): void;
+  /** False: something could not be saved, and the user knows it. */
+  save(): Promise<boolean>;
+  empty(): void;
+}
+
+/** How long a plugin has to start, or to save. It then has failed: neither a document nor the user waits for it any more. */
+const defaultPatience = 10_000;
+
+const within = async <T>(patience: number, what: string, work: Promise<T>) => {
+  let timer!: ReturnType<typeof setTimeout>;
+  const end = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`${what} did not end in ${patience / 1000} s`)), patience)));
+  return Promise.race([work, end]).finally(() => clearTimeout(timer));
+};
+
 /** What the window does for its plugins. */
 export interface Surroundings {
   readonly backend: Pick<Backend, 'llm' | 'git'>;
   readonly project: Project | null;
   onProject(listener: (project: Project | null) => void): Stop;
+  confirm(question: Question): Promise<boolean>;
   announce(text: string): void;
   report(detail: ErrorDetail): void;
   importModule(address: string): Promise<{ activate?: Activate }>;
   /** Adds a stylesheet, once it is loaded. */
   addStyle(address: string): Promise<Stop>;
+  /** In milliseconds. By default, 10 s. */
+  readonly patience?: number;
 }
 
 const idOf = (point: { id: string } | { name: string }) => ('id' in point ? point.id : point.name);
@@ -39,6 +60,10 @@ export class RunningPlugin {
   private readonly registered = new Map<string, unknown>();
   /** What stops it, in the order of what it did. */
   private readonly undo: Stop[] = [];
+  /** Why it could not start. */
+  private failure?: { reason: unknown };
+  /** What the user knows already. */
+  private readonly told = new Set<unknown>();
 
   constructor(
     readonly manifest: PluginManifest,
@@ -60,6 +85,46 @@ export class RunningPlugin {
     throw reason;
   }
 
+  /** The same, for what the user asks for now: a failure that was told at another time is told again, or nothing would seem to happen. */
+  async use<Kind extends PointKind>(kind: Kind, id: string): Promise<Registrations[Kind]> {
+    if (this.failure) {
+      this.failed(this.failure.reason);
+      throw this.failure.reason;
+    }
+    return this.registration(kind, id);
+  }
+
+  /** Fills an element with what the plugin registered. Throws when it fails, which the user is told. */
+  fill(registration: Mounted & Partial<View>, element: HTMLElement): Filled {
+    let empty: void | Stop;
+    try {
+      empty = registration.mount(element);
+    } catch (reason) {
+      element.replaceChildren();
+      this.failed(reason);
+      throw reason;
+    }
+    return {
+      focus: () => this.isolate(() => registration.focus?.(), registration),
+      save: async () => {
+        try {
+          return (await within(this.patience, 'save', Promise.resolve(registration.save?.()))) !== false;
+        } catch (reason) {
+          // The documents are saved by the application: the user is not kept in a view that does not work.
+          this.failed(reason, registration);
+          return true;
+        }
+      },
+      empty: () => this.isolate(() => empty?.()),
+    };
+  }
+
+  /** Runs one of its shortcuts. */
+  async press(id: string) {
+    const run = await this.use('shortcuts', id).catch(() => undefined);
+    if (run) this.isolate(run);
+  }
+
   start() {
     return (this.starting ??= this.stopping.then(() => this.activate()));
   }
@@ -73,20 +138,35 @@ export class RunningPlugin {
     return this.stopping;
   }
 
+  private get patience() {
+    return this.around.patience ?? defaultPatience;
+  }
+
   private async activate() {
-    const { id, version, main, styles } = this.manifest;
-    const folder = `/plugins/${id}/${version}`;
+    const life = { isOver: false };
+    this.undo.push(() => (life.isOver = true));
     try {
-      for (const style of styles) this.undo.push(await this.around.addStyle(`${folder}/${style}`));
-      const { activate } = await this.around.importModule(`${folder}/${main}`);
-      if (typeof activate !== 'function') throw new Error(`${main} does not export activate`);
-      const stop = await activate(this.createApi());
-      if (stop) this.undo.push(stop);
+      await within(this.patience, 'activate', this.run(life));
+      this.failure = undefined;
     } catch (reason) {
       this.undoAll();
+      this.failure = { reason };
       this.failed(reason);
       throw reason;
     }
+  }
+
+  /** What comes after the end of its life is undone at once. */
+  private async run(life: { isOver: boolean }) {
+    const { id, version, main, styles } = this.manifest;
+    const folder = `/plugins/${id}/${version}`;
+    const keep = (undo: Stop) => (life.isOver ? this.isolate(undo) : void this.undo.push(undo));
+    for (const style of styles) keep(await this.around.addStyle(`${folder}/${style}`));
+    const { activate } = await this.around.importModule(`${folder}/${main}`);
+    if (typeof activate !== 'function') throw new Error(`${main} does not export activate`);
+    if (life.isOver) return;
+    const stop = await activate(this.createApi(life));
+    if (stop) keep(stop);
   }
 
   private async end() {
@@ -101,24 +181,25 @@ export class RunningPlugin {
     this.registered.clear();
   }
 
-  private isolate(action: () => void) {
+  /** `once`: what does it. Its next errors are not told. */
+  private isolate(action: () => void, once?: unknown) {
     try {
       action();
     } catch (reason) {
-      this.failed(reason);
+      this.failed(reason, once);
     }
   }
 
-  private failed(reason: unknown) {
+  private failed(reason: unknown, once?: unknown) {
+    if (this.told.has(once)) return;
+    if (once) this.told.add(once);
     this.around.report({ reason, context: texts.pluginFailed(this.manifest.name) });
   }
 
-  private createApi(): PluginApi {
+  private createApi(life: { isOver: boolean }): PluginApi {
     const { manifest, around, registered, undo } = this;
-    let isOver = false;
-    undo.push(() => (isOver = true));
     const register = <Kind extends PointKind>(kind: Kind, id: string, registration: Registrations[Kind]) => {
-      if (isOver) throw new Error(`${manifest.id} is stopped`);
+      if (life.isOver) throw new Error(`${manifest.id} is stopped`);
       if (!manifest[kind].some(point => idOf(point) === id)) throw new Error(`${id} is not in ${kind} of the manifest`);
       if (registered.has(`${kind} ${id}`)) throw new Error(`${id} of ${kind} is registered twice`);
       registered.set(`${kind} ${id}`, registration);
@@ -147,6 +228,7 @@ export class RunningPlugin {
         get: name => JSON.parse(localStorage.getItem(key(name)) ?? 'null'),
         set: (name, value) => (value === undefined ? localStorage.removeItem(key(name)) : localStorage.setItem(key(name), JSON.stringify(value))),
       },
+      confirm: question => around.confirm(question),
       announce: text => around.announce(text),
       report: (reason, context = texts.pluginFailed(manifest.name)) => around.report({ reason, context }),
     };

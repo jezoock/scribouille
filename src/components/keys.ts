@@ -16,7 +16,8 @@ export const isPressed = (event: KeyboardEvent, chord: string, mac = isMac()) =>
   const { key, ctrl, meta, alt, shift } = read(chord, mac);
   if (event.ctrlKey !== ctrl || event.metaKey !== meta || event.altKey !== alt || event.shiftKey !== shift) return false;
   // WebKitGTK gives no name to Shift+Tab, but the code of the key.
-  return (event.code === 'Tab' ? 'Tab' : event.key).toLowerCase() === key.toLowerCase();
+  const pressed = event.code === 'Tab' ? 'Tab' : event.key === ' ' ? 'Space' : event.key;
+  return pressed.toLowerCase() === key.toLowerCase();
 };
 
 const macNames: Record<string, string> = { Tab: '⇥', Enter: '↩', PageUp: '⇞', PageDown: '⇟' };

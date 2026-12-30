@@ -41,9 +41,11 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
   backend.controls.setPlugins(plugins);
   const steps: string[] = [];
   const announce = vi.fn();
+  const confirm = vi.fn(async () => true);
   const report = vi.fn();
   const host = new PluginHost({
     backend,
+    confirm,
     announce,
     report,
     importModule: async address => {
@@ -56,8 +58,8 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
       return () => steps.push('no style');
     },
   });
-  await host.load();
-  return { host, backend, steps, announce, report };
+  await host.load(plugins);
+  return { host, backend, steps, confirm, announce, report };
 };
 
 const view = { mount: () => {} };
