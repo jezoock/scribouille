@@ -207,8 +207,10 @@ export class ScApp {
     });
   }
 
-  private answer(yes: boolean) {
+  /** The one that was answered can still be in the page: a second answer must not be for the next one, that the user has not seen. */
+  private answer(id: number, yes: boolean) {
     const [asked, ...others] = this.questions;
+    if (asked?.id !== id) return;
     if (!others.length) this.giveKeyboardBack(this.questionFrom, '[data-settings]');
     this.questions = others;
     asked.answer(yes);
@@ -951,7 +953,7 @@ export class ScApp {
             onScProjectLinked={() => this.github?.linked?.()}
           />
         )}
-        {asked && <sc-question key={`question-${asked.id}`} question={asked.question} onScAnswer={(event: CustomEvent<boolean>) => this.answer(event.detail)} />}
+        {asked && <sc-question key={`question-${asked.id}`} question={asked.question} onScAnswer={(event: CustomEvent<boolean>) => this.answer(asked.id, event.detail)} />}
         <p key="status" class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

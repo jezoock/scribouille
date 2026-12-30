@@ -449,7 +449,8 @@ describe('the shortcuts', () => {
 });
 
 describe('a question', () => {
-  it('is asked with the look of the application, one after the other, and gives the keyboard back', async () => {
+  /** With what the plugin of the view is given. */
+  const mountAsking = async () => {
     let api!: PluginApi;
     await mount([
       [
@@ -462,6 +463,11 @@ describe('a question', () => {
     ]);
     await shortcut('L');
     await hasFocus('#test-cards');
+    return api;
+  };
+
+  it('is asked with the look of the application, one after the other, and gives the keyboard back', async () => {
+    const api = await mountAsking();
     const answers = [api.confirm({ title: 'Vider\u00a0?', text: 'Tout partira.', action: 'Vider' }), api.confirm({ title: 'Encore\u00a0?', action: 'Oui', dismiss: 'Non' })];
     await expect.poll(() => document.activeElement?.textContent?.trim()).toBe(texts.cancel);
     expect(await violations()).toEqual([]);
@@ -472,6 +478,30 @@ describe('a question', () => {
     await expect.poll(() => document.activeElement?.textContent?.trim()).toBe('Non');
     await userEvent.keyboard('{Escape}');
     expect(await answers[1]).toBe(false);
+    await hasFocus('#test-cards');
+  });
+
+  it('takes one answer: what comes before it is out of the page is not for the next one', async () => {
+    const api = await mountAsking();
+    /** Two answers before the page is made again. */
+    const answerTwice = () => {
+      const dialog = find<HTMLDialogElement>('sc-question dialog');
+      find('sc-question [data-answer="confirm"]').click();
+      // The next key goes to what is under it.
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement?.id).toBe('test-cards');
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    };
+    const isAsked = (title: string) => expect.poll(() => document.querySelector('sc-question dialog[open] h2')?.textContent).toBe(title);
+
+    const answers = ['Vider', 'Supprimer'].map(title => api.confirm({ title, action: 'Oui' }));
+    await isAsked('Vider');
+    answerTwice();
+    expect(await answers[0]).toBe(true);
+    await isAsked('Supprimer');
+    answerTwice();
+    expect(await answers[1]).toBe(true);
+    await disappears('sc-question');
     await hasFocus('#test-cards');
   });
 });
