@@ -81,24 +81,24 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 The types of the details are in `src/zones.ts`.
 
-| From           | To         | How                                                                                                                        |
-| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                                                    |
-| `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                                                           |
-| `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                                                        |
-| `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash; one for each part of a pair |
-| the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                                              |
-| the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                                               |
-| `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                                                |
-| `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                                                 |
-| `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                                                        |
-| `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions                                |
-| `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`                                       |
-| `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide                                    |
-| `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel                                            |
-| `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`                               |
-| the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                                                    |
-| `sc-music`     | `sc-app`   | event `scMusicFailed` (what the player says, or undefined once it plays) → the message                                     |
+| From           | To         | How                                                                                           |
+| -------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                       |
+| `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                              |
+| `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                           |
+| `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash |
+| the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                 |
+| the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                  |
+| `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                   |
+| `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
+| `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
+| `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions   |
+| `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`          |
+| `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide       |
+| `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel               |
+| `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`  |
+| the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                       |
+| `sc-music`     | `sc-app`   | event `scMusicFailed` (what the player says, or undefined once it plays) → the message        |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
 
@@ -108,7 +108,7 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 
 - **T10** is done: `sc-documents` is the tree (`ds-tree`, one node selected at a time) with its menu, the question before the trash and the choice of a folder. It reads `backend.documents.tree` again after each of its changes and on `project-changed`, never shows what the disk does not have, and keeps the open folders of each project in `localStorage` (`sc-expanded:<id>`). The sibling order is the one of T31. The tree is made by the pure function `toNodes` (`sc-documents/nodes.ts`, keys are the paths); the `sc-*` badges are only read aloud. `sc-menu` follows the WAI-ARIA menu pattern and knows nothing of documents.
 - **T12** is done: the tags. Read with the tree (without them when they cannot be read), they are badges of a `tag-<color>` type, drawn as marks of the roles `--sc-color-tag-<color>`, with their names on the row that has the keyboard. A menu of a node puts them; the button of the header filters, once the project has a tag (any of the tags, `filterEntries` in `sc-documents/tags.ts`) and sorts (kept in `sc-sort:<id>`). While a filter is on, what the user makes or changes stays shown, and the folders opened are not those kept. For the next tasks: a `MenuItem` can be a checkbox that leaves the menu open (`checkbox`) and have a colored `mark`; `Dialog` can do without an `action`.
-- **T31** is done: a document and the folder of its name are one node (PAR-1), whose key is the path of the document. The click and Enter open its text; the chevron and the arrows fold it. What is open is kept as paths of folders, so that a folder that gets or loses its text stays open. The menu of the header has three orders: free (by default, the one that `tree_read` gives), by name, by tag. With the free order and no filter, a move also gives the place (`beside` of `entry_move`): dropped or pasted between two nodes, or with Alt+↑ and Alt+↓, and a new document comes after the one selected. In a folder that is closed, and with another order or a filter, only the folder changes. The page never sees a rank.
+- **T31** is done: a document and the folder of its name are one node (PAR-1), whose key is the path of the document. The click and Enter open its text; the chevron and the arrows fold it. What is open is kept as paths of folders, so that a folder that gets or loses its text stays open. A pair that moves emits `scEntryMoved` once for each of its two paths. The menu of the header has three orders: free (by default, the one that `tree_read` gives), by name, by tag. With the free order and no filter, a move also gives the place (`beside` of `entry_move`): dropped or pasted between two nodes, or with Alt+↑ and Alt+↓, and a new document comes after the one selected. In a folder that is closed, and with another order or a filter, only the folder changes. The page never sees a rank.
 - **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
 - **T15** is done: see [Music](#music).
