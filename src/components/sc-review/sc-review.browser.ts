@@ -454,6 +454,26 @@ describe('a proposal', () => {
     expect(text()).toBe('Un\nIl pleut sur l’horloge…\nLe train recule.');
   });
 
+  it('of the document follows what is typed in another place of the page', async () => {
+    await start({ 'Un.md': one });
+    await open('Un.md');
+    const card = await store!.use('Un.md');
+    await review();
+    card.edit(one.replace('part', 'arrive'));
+    await expect.poll(() => shown().at(-1)).toBe('Le train arrive.');
+    // The document is unsaved already: nothing tells the proposal, which is only written as it was shown.
+    card.edit(one.replace('part', 'recule'));
+    find('[data-answer="accept"]').click();
+    await expect.poll(() => shown().at(-1)).toBe('Le train recule.');
+    expect(find('.sc-review-proposal__notes').textContent).toBe(texts.updated);
+    expect(card.text).toBe(one.replace('part', 'recule'));
+    await answer('accept');
+    await hasFocus(content);
+    expect(text()).toBe('Un\nIl pleut sur l’horloge…\nLe train recule.');
+    expect(card.text).toBe('# Un\n\nIl pleut sur l’horloge…\n\nLe train recule.\n');
+    await expect.poll(() => onDisk('Un.md'), saved).toBe(card.text);
+  });
+
   it('of the selection only changes the selection, wherever it went', async () => {
     await start({ 'Un.md': one });
     await open('Un.md');

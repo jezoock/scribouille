@@ -515,6 +515,94 @@ describe('sc-editor', () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
+  describe('a document that another place of the page uses', () => {
+    it('is the one of its tab, which takes the text when it is shown', async () => {
+      await start({ 'Un.md': one, 'Deux.md': two });
+      await open('Un.md');
+      await open('Deux.md');
+      const card = await store!.use('Un.md');
+      card.edit('# Un\n\nIl vente.\n');
+      await expect.poll(() => tab('Un').textContent).toContain(texts.documentUnsaved);
+      await userEvent.click(tab('Un'));
+      await expect.poll(text).toBe('Un\nIl vente.');
+      await hasFocus(content);
+      await toEnd();
+      await type(' Fort.');
+      expect(card.text).toBe('# Un\n\nIl vente. Fort.\n');
+      await expect.poll(() => onDisk('Un.md'), saved).toBe('# Un\n\nIl vente. Fort.\n');
+      expect(message()).toBe('');
+      card.edit('# Un\n');
+      await expect.poll(text).toBe('Un');
+      await expect.poll(() => find('.sc-editor__words').textContent).toBe(texts.wordCount(1));
+    });
+
+    it('goes on without its tab', async () => {
+      await start({ 'Un.md': one });
+      await open('Un.md');
+      const card = await store!.use('Un.md');
+      await type('A');
+      await userEvent.click(find('.sc-tab__close'));
+      await expect.poll(tabs).toEqual([]);
+      expect(onDisk('Un.md')).toBe('# AUn\n\nIl pleut.\n');
+      card.edit('# Deux\n');
+      await expect.poll(() => onDisk('Un.md'), saved).toBe('# Deux\n');
+      await open('Un.md');
+      expect(text()).toBe('Deux');
+    });
+
+    it('gets a tab that says why, when a save that is asked for is refused', async () => {
+      await start({ 'Un.md': one, 'Deux.md': two });
+      await open('Deux.md');
+      const card = await store!.use('Un.md');
+      card.edit('# À moi\n');
+      backend.controls.writeFile('Un.md', '# À eux\n');
+      expect(await editor.save()).toBe(false);
+      await expect.poll(tabs).toEqual(['Deux', 'Un']);
+      expect(selected()).toBe('Un');
+      expect([message()?.includes(texts.inConflict('Un.md')), text()]).toEqual([true, 'À moi']);
+      await userEvent.click(choice(texts.keepMine));
+      await expect.poll(message).toBe('');
+      expect(await editor.save()).toBe(true);
+      expect(onDisk('Un.md')).toBe('# À moi\n');
+    });
+
+    it('gets a tab behind, when it is released and cannot be saved', async () => {
+      await start({ 'Un.md': one, 'Deux.md': two });
+      await open('Deux.md');
+      const card = await store!.use('Un.md');
+      card.edit('# À moi\n');
+      backend.controls.writeFile('Un.md', '# À eux\n');
+      card.release();
+      await expect.poll(tabs).toEqual(['Deux', 'Un']);
+      // The user goes on with the other text.
+      expect([selected(), document.activeElement]).toEqual(['Deux', content()]);
+      expect(tab('Un').textContent).toContain(texts.documentInTrouble);
+      await userEvent.click(tab('Un'));
+      await expect.poll(message).toContain(texts.inConflict('Un.md'));
+      expect(text()).toBe('À moi');
+    });
+
+    it('is given up everywhere, and goes to the trash everywhere', async () => {
+      await start({ 'Un.md': one, 'Deux.md': two });
+      await open('Deux.md');
+      await open('Un.md');
+      const closed: string[] = [];
+      for (const path of ['Un.md', 'Deux.md']) {
+        const card = await store!.use(path);
+        card.listen(event => event === 'closed' && closed.push(path));
+      }
+      backend.controls.removeEntry('Un.md');
+      await expect.poll(message).toContain(texts.isGone('Un.md'));
+      await userEvent.click(choice(texts.closeUnsaved));
+      await expect.poll(tabs).toEqual(['Deux']);
+      expect(closed).toEqual(['Un.md']);
+      await backend.documents.trash(project.id, 'Deux.md');
+      await editor.entryMoved('Deux.md', null);
+      await expect.poll(tabs).toEqual([]);
+      expect(closed).toEqual(['Un.md', 'Deux.md']);
+    });
+  });
+
   it('says why a document cannot be opened', async () => {
     await start({ 'Un.md': one });
     await open('Un.md');
