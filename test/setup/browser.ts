@@ -21,6 +21,8 @@ await import(/* @vite-ignore */ entry);
 afterEach(async () => {
   document.body.replaceChildren();
   localStorage.clear();
+  // What a change of the plugins leaves for the page that loads again: it would open the settings of the next test.
+  sessionStorage.clear();
   await page.viewport(1280, 800);
   // A tooltip under the mouse would take the next Escape.
   await commands.restMouse();
