@@ -111,8 +111,9 @@ jobs:
       - name: Tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --features tauri/custom-protocol -- --show-output
 
+      # With the key of the tests, which no release has: see "Trust" in docs/plugins.md.
       - name: Compile the application
-        run: npm run desktop:build -- --no-bundle
+        run: npm run desktop:test
 
       # The application compiled above, driven from outside: see "Tests" in docs/architecture.md. No WebDriver exists for macOS.
       - name: Install what drives the application

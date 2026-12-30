@@ -1,0 +1,11 @@
+{
+  "id": "sample",
+  "version": "1.0.0",
+  "api": 1,
+  "app": "0.1.0",
+  "name": "Essai",
+  "description": "Ce que les tests attendent d’un plugin",
+  "needs": ["llm"],
+  "textTypes": [{ "name": "sample", "extensions": ["sample"], "label": "Essai", "newLabel": "Nouvel essai", "icon": "doc" }],
+  "views": [{ "id": "card", "label": "Carte", "icon": "list" }]
+}

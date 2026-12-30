@@ -18,6 +18,9 @@ const systemOf = (platform: NodeJS.Platform): System => {
   throw new Error(`The application cannot be driven on ${platform}: its web view has no WebDriver`);
 };
 
+/** The application that the scenarios start. */
+export const binary = process.env.SCRIBOUILLE_BINARY ?? join(root, 'src-tauri/target/release', systemOf(process.platform).binary);
+
 declare global {
   interface Window {
     /** What the page refused or did not catch, since the test listens. */
@@ -75,6 +78,10 @@ export class Computer {
     return join(this.system.settingsFolder(this), 'settings.json');
   }
 
+  get pluginsFolder() {
+    return this.system.pluginsFolder(this);
+  }
+
   async settings() {
     return JSON.parse(await this.read(this.settingsFile)) as { preferences: Record<string, unknown>; recentProjects: { folder: string }[] };
   }
@@ -98,8 +105,7 @@ export class Computer {
   }
 
   async start() {
-    const binary = process.env.SCRIBOUILLE_BINARY ?? join(root, 'src-tauri/target/release', this.system.binary);
-    if (!existsSync(binary)) throw new Error(`${binary} is missing: run \`npm run desktop:build -- --no-bundle\`, or give another one in SCRIBOUILLE_BINARY`);
+    if (!existsSync(binary)) throw new Error(`${binary} is missing: run \`npm run desktop:test\`, or give another one in SCRIBOUILLE_BINARY`);
     const { driver, window } = await this.system.start(this, binary);
     const application = new Application(driver, window);
     this.applications.push(application);
