@@ -308,7 +308,7 @@ export const fr = {
 
     plugins: {
       installed: 'Installés',
-      about: 'Un plugin peut lire et modifier les documents du projet ouvert. Scribouille ne lance que ceux que son auteur a signés.',
+      about: 'Un plugin peut lire et modifier les documents du projet ouvert. Scribouille ne lance que ceux que l’auteur de Scribouille a signés.',
       reloads: 'Après un changement, la fenêtre se recharge\u00a0: vos textes sont enregistrés avant, la musique s’arrête, et une relecture qui attend votre réponse est perdue.',
       reading: 'Lecture des plugins…',
       unread: 'Les plugins n’ont pas pu être lus.',
@@ -320,7 +320,7 @@ export const fr = {
       can: (needs: PluginNeed[]) => `Il peut aussi ${pluginCan(needs)}.`,
 
       catalogue: 'Catalogue',
-      asksGithub: 'Le catalogue est sur GitHub. Scribouille ne le demande que quand vous cliquez ici.',
+      asksGithub: 'Le catalogue est sur GitHub. Scribouille ne le lit que quand vous le demandez ici.',
       open: 'Voir le catalogue',
       openAgain: 'Actualiser le catalogue',
       opening: 'Chargement du catalogue…',

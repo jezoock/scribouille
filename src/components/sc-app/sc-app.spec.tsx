@@ -360,6 +360,29 @@ describe('sc-app', () => {
     expect(find('sc-settings')).toBeNull();
   });
 
+  it('saves the texts before a change of the plugins, then starts again on their settings', async () => {
+    vi.stubGlobal('sessionStorage', localStorage);
+    const { find, click, settle } = await mount();
+    const steps: string[] = [];
+    const app = find<HTMLScAppElement>('sc-app') ?? (find('sc-editor')!.closest('sc-app') as HTMLScAppElement);
+    app.reload = () => steps.push('reload');
+    const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockImplementation(async () => steps.push('save') > 0);
+    await click(find('[data-settings]')!);
+    const { changePlugins } = find<HTMLScSettingsElement>('sc-settings')!;
+    expect(await changePlugins(async () => steps.push('change'), 'Fait.')).toBe(true);
+    expect(steps).toEqual(['save', 'change', 'reload']);
+
+    // Nothing without the texts, and the page stays when nothing changed.
+    save.mockResolvedValue(false);
+    expect(await changePlugins(async () => steps.push('change'), 'Fait.')).toBe(false);
+    save.mockResolvedValue(true);
+    await expect(changePlugins(() => Promise.reject(new Error('no')), 'Fait.')).rejects.toThrow('no');
+    expect(steps).toHaveLength(3);
+    await settle();
+
+    expect((await mount()).find('[role="tab"][aria-selected="true"]')!.id).toBe('sc-settings-tab-plugins');
+  });
+
   it('keeps the synchronisation under the documents, a new one for each project', async () => {
     const { panel, click, find, choose } = await mount();
     const github = find('sc-github')!;

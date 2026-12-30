@@ -212,7 +212,7 @@ describe('sc-settings', () => {
     expect(current()).toBe('shortcuts');
     await type('{ArrowRight}');
     expect(current()).toBe('appearance');
-    await type('{ArrowUp}{ArrowLeft}');
+    await type('{ArrowUp}{ArrowLeft}{ArrowLeft}');
     await hasFocus('#sc-settings-tab-data');
     await type('{Home}');
     await go('data');
@@ -291,6 +291,82 @@ describe('sc-settings', () => {
     await expect.poll(() => query('sc-github-link')).toBeNull();
     expect(dialog()).not.toBeNull();
     await userEvent.click(dialog()!, { position: { x: -40, y: 20 }, force: true });
+    await isClosed();
+  });
+
+  it('installs, turns off and removes a plugin with the keyboard, and says so once the page is there again', async () => {
+    const plugins = fr.settings.plugins;
+    const [name, id] = ['Colonnes', 'columns'];
+    backend.controls.setCatalogue([{ id, version: '1.0.0', name, description: 'Des colonnes.', size: 12000, needs: [], refusal: null }]);
+    /** The page loads again: the application starts, with the same backend. */
+    let loads = 0;
+    const reload = () => {
+      loads++;
+      const app = document.createElement('sc-app');
+      Object.assign(app, { backend, reload });
+      document.body.replaceChildren(app);
+    };
+    Object.assign(find('sc-app'), { reload });
+    const isDone = async (news: string, count: number) => {
+      await expect.poll(() => query('.sc-settings-plugins__news')?.textContent).toBe(news);
+      expect(loads).toBe(count);
+      await isOpen();
+      expect(current()).toBe('plugins');
+    };
+    const action = (action: string) => `[data-plugin="${id}"] [data-action="${action}"], [data-plugin="${id}"] [data-action="${action}"] *`;
+    const states = async () => (await backend.plugins.list()).map(({ state }) => state.kind);
+
+    await type('Un ');
+    await shortcut();
+    await isOpen();
+    await go('plugins');
+    await tabTo('[data-action="catalogue"], [data-action="catalogue"] *');
+    await type('{Enter}');
+    await expect.poll(() => query(action('install'))).not.toBeNull();
+    // The button is still there, with the keyboard.
+    await tabTo(action('install'));
+    await type('{Enter}');
+    await isDone(plugins.wasInstalled(name, '1.0.0'), 1);
+    expect(new TextDecoder().decode(backend.controls.readFile(first))).toContain('Un ');
+    await expect.poll(() => query('.km-editor__content h1')?.textContent).toContain('Un ');
+
+    await tabTo('[role="switch"]');
+    await type(' ');
+    await isDone(plugins.wasTurned(name, false), 2);
+    expect(await states()).toEqual(['off']);
+
+    await tabTo(action('remove'));
+    await type('{Enter}');
+    await hasFocus('sc-settings-plugins [data-answer="cancel"], sc-settings-plugins [data-answer="cancel"] *');
+    // Escape closes the question, and not the settings under it.
+    await type('{Escape}');
+    await expect.poll(() => query('sc-settings-plugins dialog')).toBeNull();
+    await hasFocus(action('remove'));
+    expect(dialog()).not.toBeNull();
+    await type('{Enter}');
+    await tabTo('sc-settings-plugins [data-answer="confirm"], sc-settings-plugins [data-answer="confirm"] *');
+    await type('{Enter}');
+    await isDone(plugins.wasRemoved(name), 3);
+    expect(await states()).toEqual([]);
+    await type('{Escape}');
+    await textHasFocus();
+  });
+
+  it('keeps the keyboard on the button of a change that is refused', async () => {
+    const [name, id] = ['Colonnes', 'columns'];
+    backend.controls.setCatalogue([{ id, version: '1.0.0', name, description: 'Des colonnes.', size: 12000, needs: [], refusal: null }]);
+    await backend.plugins.catalogue();
+    await backend.plugins.install(id, '1.0.0');
+    await shortcut();
+    await isOpen();
+    await go('plugins');
+    await tabTo('[role="switch"]');
+    backend.controls.failNext({ code: 'gitBusy' });
+    await type('{Enter}');
+    await expect.poll(() => query(`[data-failure="installed-${id}"]`)?.textContent).toContain(fr.settings.plugins.notChanged);
+    await hasFocus('[role="switch"]');
+    expect(query('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+    await type('{Escape}');
     await isClosed();
   });
 

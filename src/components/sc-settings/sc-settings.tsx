@@ -3,6 +3,7 @@ import type { Backend } from '../../backend/backend';
 import type { Preferences, Project } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
 import { Dialog, openDialog } from '../dialog';
+import type { ChangePlugins } from '../sc-settings-plugins/change';
 import { SavedPreferences } from './saved-preferences';
 import { Shortcuts } from './shortcuts';
 import { settingsTabs, type SettingsTab } from './tabs';
@@ -33,6 +34,7 @@ export class ScSettings {
   @Prop() preferences!: Preferences;
   /** Shows others in the whole window. */
   @Prop() apply!: (preferences: Preferences) => void;
+  @Prop() changePlugins!: ChangePlugins;
   /** The tab that is shown. */
   @Prop({ mutable: true }) tab: SettingsTab = 'appearance';
 
@@ -99,6 +101,8 @@ export class ScSettings {
         return <sc-settings-sound />;
       case 'data':
         return <sc-settings-data backend={this.backend} project={this.project} shown={this.tab === tab} onScLinked={() => this.scProjectLinked.emit()} />;
+      case 'plugins':
+        return <sc-settings-plugins backend={this.backend} change={this.changePlugins} onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)} />;
       case 'shortcuts':
         return <Shortcuts />;
     }

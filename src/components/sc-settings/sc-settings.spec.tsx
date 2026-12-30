@@ -17,7 +17,9 @@ const full = new BackendError({ code: 'diskFailed', detail: 'full' });
 /** With the sections of the look and of the review, both seen. */
 const mount = async (backend = createSimulation(), theme: Theme = 'system') => {
   const apply: Mock<(next: Preferences) => void> = vi.fn((next: Preferences) => void setProps({ preferences: next }));
-  const { root, setProps, waitForChanges } = await render(<sc-settings backend={backend} preferences={{ ...defaultPreferences, theme }} apply={apply}></sc-settings>);
+  const { root, setProps, waitForChanges } = await render(
+    <sc-settings backend={backend} preferences={{ ...defaultPreferences, theme }} apply={apply} changePlugins={async () => false}></sc-settings>,
+  );
   const settle = async () => {
     for (let turn = 0; turn < 5; turn++) {
       await new Promise(resolve => setTimeout(resolve));
@@ -57,7 +59,7 @@ describe('sc-settings', () => {
   it('has a tab for each section, whose panel is made once and kept', async () => {
     const { root, find, click } = await mount();
     const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
-    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'IA', 'Son', 'Données', 'Raccourcis']);
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'IA', 'Son', 'Données', 'Plugins', 'Raccourcis']);
     const state = () =>
       tabs.map(tab => [tab.getAttribute('aria-selected'), tab.getAttribute('tabindex'), root.querySelector(`#${tab.getAttribute('aria-controls')}`)!.hasAttribute('hidden')]);
     const off = ['false', '-1', true];
