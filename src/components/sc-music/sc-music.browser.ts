@@ -10,7 +10,6 @@ const find = <T extends Element = HTMLElement>(selector: string): T => {
   if (!element) throw new Error(`No element matches ${selector}`);
   return element;
 };
-const button = (label: string) => find(`button[aria-label="${label}"]`);
 const line = (label: string) => find<HTMLButtonElement>(`mp-mini button[aria-label="${label}"]`);
 const visible = (selector: string) => document.querySelector<HTMLElement>(selector)?.checkVisibility() ?? false;
 const content = () => find('.km-editor__content');
@@ -71,6 +70,12 @@ const mount = async () => {
 };
 
 const names = () => find('mp-mini .mp-mini__name').title;
+
+/** Closes the project from the chooser. */
+const closeProject = async () => {
+  await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}');
+  await userEvent.click(page.getByRole('option', { name: texts.closeProject }));
+};
 
 describe('the music', () => {
   beforeEach(mount);
@@ -134,7 +139,7 @@ describe('the music', () => {
     // The line comes back with what plays.
     await expect.poll(() => visible(`mp-mini button[aria-label="${texts.player.pause}"]`)).toBe(true);
     expect(names()).toBe('Vent');
-    await userEvent.click(button(texts.closeProject));
+    await closeProject();
     await expect.poll(() => visible('sc-welcome')).toBe(true);
     await goesOn();
     expect(names()).toBe('Vent');

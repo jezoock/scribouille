@@ -6,6 +6,7 @@ import { fr as texts } from '../../i18n/fr';
 import { nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
+import { untilSeen } from '../keyboard';
 import { isMac } from '../keys';
 import type { MenuGroup, MenuItem } from '../sc-menu/sc-menu';
 import { Dialog } from './dialog';
@@ -178,6 +179,15 @@ export class ScDocuments {
   async readAgain() {
     const known = this.index;
     await this.refresh(() => this.keep([...this.index.keys()].filter(path => !known.has(path))));
+  }
+
+  /** Puts the keyboard in the tree once it is read, unless the user takes it elsewhere meanwhile. */
+  @Method()
+  async focusTree() {
+    await new Promise<void>(resolve => void this.refresh(resolve));
+    await this.rendered();
+    await untilSeen(() => this.tree ?? this.host.querySelector('.sc-documents__first'));
+    await this.focusNode();
   }
 
   @Watch('current')

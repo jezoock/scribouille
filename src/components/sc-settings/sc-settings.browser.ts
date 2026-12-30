@@ -55,6 +55,12 @@ beforeEach(async () => {
 
 afterEach(() => page.viewport(1280, 800));
 
+/** Closes the project from the chooser. */
+const closeProject = async () => {
+  await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}');
+  await userEvent.click(page.getByRole('option', { name: fr.closeProject }));
+};
+
 describe('sc-settings', () => {
   it.each([
     ['Escape', () => type('{Escape}')],
@@ -96,7 +102,7 @@ describe('sc-settings', () => {
   });
 
   it('opens without a project', async () => {
-    await userEvent.click(find(`button[aria-label="${fr.closeProject}"]`));
+    await closeProject();
     await hasFocus('sc-welcome ds-trigger');
     await shortcut();
     await isOpen();

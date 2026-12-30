@@ -85,6 +85,12 @@ beforeEach(async () => {
   await page.viewport(1280, 800);
 });
 
+/** Closes the project from the chooser. */
+const closeProject = async () => {
+  await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}');
+  await userEvent.click(page.getByRole('option', { name: fr.closeProject }));
+};
+
 describe('sc-github', () => {
   it('links the project with the keyboard, after saying what will be sent, then synchronises on demand', async () => {
     const { backend } = await start();
@@ -222,7 +228,7 @@ describe('sc-github', () => {
     await expect.poll(() => document.querySelector('sc-github dialog')).toBeNull();
     await hasFocus('.sc-github__choice');
     // Still there after the project is opened again.
-    await userEvent.click(button(fr.closeProject));
+    await closeProject();
     await userEvent.click(find('.sc-welcome__project'));
     await expect.poll(() => visible('.sc-github__choice')).toBe(true);
     await choose();
@@ -235,7 +241,7 @@ describe('sc-github', () => {
 
   it('gets a project from GitHub on the welcome screen, and opens it', async () => {
     await start();
-    await userEvent.click(button(fr.closeProject));
+    await closeProject();
     await press('[data-action="clone"]');
     await hasFocus('sc-github-clone input');
     await userEvent.keyboard('{Escape}');
@@ -255,7 +261,7 @@ describe('sc-github', () => {
     const release = backend.controls.holdNextSync();
     await press('.sc-github__sync');
     await expect.poll(state).toBe(texts.percent(texts.steps.pull, 40));
-    await userEvent.click(button(fr.closeProject));
+    await closeProject();
     release();
     await expect.poll(() => visible('sc-welcome .sc-welcome__project')).toBe(true);
     await userEvent.click(find('.sc-welcome__project'));

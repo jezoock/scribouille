@@ -141,6 +141,13 @@ export class ScEditor {
     this.changed();
   }
 
+  /** Whether a document is open, once the tabs of the last time are back. */
+  @Method()
+  async hasDocument() {
+    await this.restoring;
+    return !!this.front;
+  }
+
   /** Puts the keyboard in the text, unless the user takes it elsewhere before the text is ready. */
   @Method()
   async focusText() {

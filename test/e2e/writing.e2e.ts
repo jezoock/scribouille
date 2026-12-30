@@ -58,4 +58,40 @@ describe('writing', () => {
     await app.closeAtOnce();
     expect(await computer.read(chapter)).toBe('\uFEFF# Le départ\r\n\r\nLe train partait à six heures. Jeanne aussi.\r\n\r\nIl neigeait.\r\n');
   });
+
+  scenario('goes from one project to another and back with the keyboard, and each text is in its own file', async computer => {
+    const chapter = computer.project('Roman', 'Chapitre.md');
+    const monday = computer.project('Journal', 'Lundi.md');
+    await computer.write(chapter, 'Le train partait.\n');
+    await computer.write(monday, 'Il pleut.\n');
+    await computer.hasOpened(computer.project('Roman'), computer.project('Journal'));
+
+    const app = await computer.start();
+    const goTo = async (name: string) => {
+      await app.press('Control+Shift+O');
+      await app.until('the chooser, with the keyboard', () => document.activeElement?.matches('.sc-projects__search'));
+      await app.type(name);
+      await app.sees('.sc-projects__option[aria-selected="true"]', name);
+      await app.press('Enter');
+      await app.sees('.sc-app__switcher', name);
+    };
+
+    await app.click('.sc-welcome__project', 'Roman');
+    await app.open('Chapitre');
+    await app.press('Control+End');
+    await app.type(' Jeanne aussi.');
+    // Before the pause that saves the text.
+    await goTo('Journal');
+    await app.open('Lundi');
+    await app.press('Control+End');
+    await app.type(' On reste.');
+    await goTo('Roman');
+    // Its tab is back, with the keyboard in its text.
+    await app.canWrite('Chapitre');
+    await app.press('Control+End');
+    await app.type(' Elle part.');
+    await expect.poll(() => computer.read(chapter)).toBe('Le train partait. Jeanne aussi. Elle part.\n');
+    expect(await computer.read(monday)).toBe('Il pleut. On reste.\n');
+    await app.close();
+  });
 });

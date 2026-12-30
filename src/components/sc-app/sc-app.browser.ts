@@ -45,6 +45,12 @@ const mount = async (backend: Backend = createSimulation()) => {
 
 const shortcut = (key: string) => userEvent.keyboard(`{Control>}{Shift>}${key}{/Shift}{/Control}`);
 
+/** Closes the project from the chooser. */
+const closeProject = async () => {
+  await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}');
+  await userEvent.click(page.getByRole('option', { name: texts.closeProject }));
+};
+
 const style = (selector: string, property: 'backgroundColor' | 'color') => getComputedStyle(find(selector))[property];
 
 /** The colors of the page, of the panels and of the components of k-meleon. */
@@ -139,8 +145,11 @@ describe('sc-app', () => {
   describe('the welcome screen', () => {
     it('closes the project and opens one again, with the keyboard only', async () => {
       await mount();
-      button(texts.closeProject).focus();
+      find('.sc-app__switcher').focus();
       await userEvent.keyboard('{Enter}');
+      await hasFocus(() => find('.sc-projects__search'));
+      // The last option.
+      await userEvent.keyboard('{ArrowUp}{Enter}');
       await hasFocus(() => find('sc-welcome ds-trigger'));
       expect(find('h1').textContent).toBe(texts.appName);
       expect(find('ds-field label').textContent).toContain(texts.newProject);
@@ -154,7 +163,7 @@ describe('sc-app', () => {
 
     it('asks for the name of a new project', async () => {
       await mount();
-      await userEvent.click(button(texts.closeProject));
+      await closeProject();
       await hasFocus(() => find('sc-welcome ds-trigger'));
       await userEvent.click(find('sc-welcome .sc-welcome__create ds-trigger'));
       await expect.poll(() => find('ds-field').textContent).toContain(texts.projectNameMissing);
@@ -162,7 +171,7 @@ describe('sc-app', () => {
 
     it('takes up a recent project', async () => {
       await mount();
-      await userEvent.click(button(texts.closeProject));
+      await closeProject();
       await userEvent.click(find('.sc-welcome__project'));
       await expect.poll(() => find('h1').textContent).toBe('Le dernier train');
       await hasFocus(content);
@@ -309,7 +318,7 @@ describe('sc-app', () => {
     await shortcut('F');
     await page.viewport(720, 480);
     await page.viewport(1280, 800);
-    await userEvent.click(button(texts.closeProject));
+    await closeProject();
     await userEvent.click(find('.sc-welcome__project'));
     await expect.poll(() => visible('.sc-app__workspace')).toBe(true);
     observer.disconnect();
@@ -345,7 +354,7 @@ describe('sc-app', () => {
       await userEvent.click(radio('dark'));
       await expect.poll(async () => (await backend!.settings.read()).preferences.theme).toBe('dark');
       await userEvent.keyboard('{Escape}');
-      await userEvent.click(button(texts.closeProject));
+      await closeProject();
       await append(backend);
       await expect.poll(() => visible('sc-welcome ds-trigger')).toBe(true);
       await openSettings();
@@ -421,7 +430,7 @@ describe('sc-app', () => {
     it('keeps the welcome screen whole', async () => {
       await page.viewport(360, 240);
       await mount();
-      await userEvent.click(button(texts.closeProject));
+      await closeProject();
       await hasFocus(() => find('sc-welcome ds-trigger'));
       expect(noHorizontalScroll()).toBe(true);
       expect(find('.sc-app__welcome').scrollWidth).toBeLessThanOrEqual(360);

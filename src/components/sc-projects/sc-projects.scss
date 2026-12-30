@@ -1,0 +1,105 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+// Small and light as a menu, near the top of the window when nothing gives its place (sc-projects.tsx).
+sc-projects .sc-dialog {
+  inline-size: min(20rem, 100vw - 1rem);
+  margin-block: min(15vh, 8rem) auto;
+
+  .sc-dialog__body {
+    padding: ds.ds-spacing(1);
+  }
+
+  &::backdrop {
+    background: transparent;
+  }
+}
+
+// The field names the list: the title is only read.
+sc-projects:not(.--creating) h2 {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+sc-projects.--creating .sc-dialog__body {
+  padding: ds.ds-spacing(4);
+}
+
+.sc-projects__search {
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin-block-end: ds.ds-spacing(1);
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  border: 1px solid var(--sc-color-line);
+  border-radius: ds.ds-radius(sm);
+  background: var(--sc-color-surface);
+  color: var(--sc-color-ink);
+  font: inherit;
+
+  // Over its border, not a second line around it.
+  &:focus-visible {
+    outline-offset: -1px;
+  }
+}
+
+.sc-projects__group + .sc-projects__group {
+  margin-block-start: ds.ds-spacing(1);
+  padding-block-start: ds.ds-spacing(1);
+  border-block-start: 1px solid var(--sc-color-line);
+}
+
+.sc-projects__group.--recent {
+  overflow-y: auto;
+  max-block-size: 40vh;
+}
+
+.sc-projects__option {
+  padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  border-radius: ds.ds-radius(sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &[aria-selected='true'] {
+    background: var(--sc-color-surface-sunken);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+.sc-projects__name {
+  display: block;
+}
+
+.sc-projects__location {
+  display: block;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+sc-projects .sc-dialog .sc-projects__none {
+  margin: 0;
+  color: var(--sc-color-ink-muted);
+  font-size: ds.ds-token(font-size, 100);
+
+  &:not(:empty) {
+    padding: ds.ds-spacing(1) ds.ds-spacing(2);
+  }
+}
+
+// The field, then the way back and the button.
+.sc-projects__create {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: ds.ds-spacing(2);
+
+  ds-field {
+    flex-basis: 100%;
+  }
+}

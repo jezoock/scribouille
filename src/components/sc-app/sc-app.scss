@@ -68,6 +68,43 @@ sc-app {
   text-overflow: ellipsis;
 }
 
+// The name of the project above the tree, which opens the chooser of the projects.
+.sc-app__switcher {
+  display: flex;
+  flex: none;
+  gap: ds.ds-spacing(2);
+  align-items: center;
+  justify-content: space-between;
+
+  // Its name starts where the title of the tree does.
+  margin: ds.ds-spacing(1) ds.ds-spacing(1) 0;
+  padding: ds.ds-spacing(1);
+  border: 0;
+  border-radius: ds.ds-radius(sm);
+  background: transparent;
+  color: var(--sc-color-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--sc-color-surface-sunken);
+  }
+
+  ds-icon {
+    flex: none;
+    color: var(--sc-color-ink-muted);
+  }
+}
+
+.sc-app__switcher-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 // The only thing left in the focus mode, with the text: quiet, in the corner, always there.
 .sc-app__exit {
   position: absolute;

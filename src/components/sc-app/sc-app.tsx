@@ -8,6 +8,8 @@ import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
 import { isMac } from '../keys';
+import { enterProject, failedContext, type ProjectChoice } from '../projects';
+import type { ChooserChoice } from '../sc-projects/sc-projects';
 import type { SettingsTab } from '../sc-settings/tabs';
 import { fit, limits, loadPanels, maxWidth, narrowBelow, savePanels, sides, type Panels, type Side } from './layout';
 import { ariaShortcut, commandOf, shortcutLabel } from './shortcuts';
@@ -19,6 +21,16 @@ const panelTexts = {
   left: { name: texts.documents, width: texts.documentsWidth, show: texts.showDocuments, hide: texts.hideDocuments, command: 'documents', id: 'sc-app-documents' },
   right: { name: texts.music, width: texts.musicWidth, show: texts.showMusic, hide: texts.hideMusic, command: 'music', id: 'sc-app-music' },
 } as const;
+
+/**
+ * For what a zone of a project says: once the user went to another project, the zone is gone from the page, and what it still says
+ * is about the project that was left.
+ */
+const fromOpenProject =
+  <T,>(action: (detail: T) => void) =>
+  (event: CustomEvent<T>) => {
+    if ((event.target as Node).isConnected !== false) action(event.detail);
+  };
 
 /** A click on a button that leaves the keyboard where it was, in the text. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
@@ -37,6 +49,7 @@ export class ScApp {
   private editor?: HTMLScEditorElement;
   private welcome?: HTMLScWelcomeElement;
   private main?: HTMLElement;
+  private switcher?: HTMLElement;
   private asides: Partial<Record<Side, HTMLElement>> = {};
   /** What had the keyboard when a panel opened over the text. */
   private returnFocus?: Element | null;
@@ -44,7 +57,10 @@ export class ScApp {
   private pending: (() => void)[] = [];
   /** What had the keyboard when the settings opened. */
   private settingsFrom?: Element | null;
-  private closing = false;
+  /** What had the keyboard when the chooser of the projects opened. */
+  private chooserFrom?: Element | null;
+  /** The project is being closed, or left for another one. */
+  private leaving = false;
   private stopListening?: () => void;
   private readonly mac = isMac();
 
@@ -64,6 +80,8 @@ export class ScApp {
   @State() overlay?: Side;
   @State() focusMode = false;
   @State() settingsOpen = false;
+  /** The chooser of the projects, and what it opens under. */
+  @State() chooser?: { anchor?: HTMLElement };
   /** The one seen last. */
   @State() settingsTab: SettingsTab = 'appearance';
   @State() current?: EntryPath;
@@ -155,47 +173,102 @@ export class ScApp {
   }
 
   private closeSettings() {
-    const back = this.settingsFrom as HTMLElement | null | undefined;
+    this.giveKeyboardBack(this.settingsFrom, '[data-settings]');
     this.settingsFrom = undefined;
     this.settingsOpen = false;
+  }
+
+  /** To what had it before a dialog, once the dialog is gone. */
+  private giveKeyboardBack(from: Element | null | undefined, otherwise: string) {
+    const back = from as HTMLElement | null | undefined;
     this.pending.push(() => {
       const isThere = !!back?.isConnected && back !== document.body && back.checkVisibility();
       // The text finds its selection again by itself.
       if (this.project && (!isThere || this.isText(back))) this.focusText();
-      else (isThere ? back : this.host.querySelector<HTMLElement>('[data-settings]'))?.focus();
+      else (isThere ? back : this.host.querySelector<HTMLElement>(otherwise))?.focus();
     });
   }
 
-  private openProject(project: Project) {
+  private openChooser() {
+    if (this.chooser) return;
+    this.chooserFrom = document.activeElement;
+    this.chooser = { anchor: this.isOpen('left') ? this.switcher : undefined };
+  }
+
+  private closeChooser() {
+    this.giveKeyboardBack(this.chooserFrom, '.sc-app__switcher');
+    this.chooserFrom = undefined;
+    this.chooser = undefined;
+  }
+
+  private openProject(project: Project, focus = () => this.focusTextIfFree()) {
     this.project = project;
     this.notice = undefined;
     this.current = undefined;
     this.overlay = undefined;
+    this.chooser = undefined;
     this.waiting = 0;
-    this.pending.push(() => this.focusTextIfFree());
+    this.pending.push(focus);
+  }
+
+  /** After a change of project: in the text of its document, else in its tree. */
+  private async focusProject() {
+    await this.editor?.componentOnReady?.();
+    const hasDocument = await this.editor?.hasDocument();
+    // The user went elsewhere meanwhile.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if (hasDocument || !this.isOpen('left')) return this.focusText();
+    await this.documents?.componentOnReady?.();
+    await this.documents?.focusTree();
   }
 
   private readonly save = async () => (await this.editor?.save()) ?? true;
 
-  private readonly closeProject = async () => {
-    if (this.closing || !this.project) return;
-    this.closing = true;
+  /** What the user chose in the chooser. The open project stays, with its tabs, until another one is there. */
+  private readonly leaveProject = async (choice: ChooserChoice) => {
+    if (this.leaving || !this.project) return;
+    this.leaving = true;
     try {
-      if (!(await this.save())) return;
-      try {
-        await this.backend!.projects.close(this.project.id);
-      } catch (reason) {
-        this.report({ reason, context: texts.closeFailed });
-      }
-      this.project = undefined;
-      this.current = undefined;
-      this.overlay = undefined;
-      this.waiting = 0;
-      this.pending.push(() => this.welcome?.focusFirst());
+      if (!(await this.save())) {
+        // The message is in the page of the document.
+        this.overlay = undefined;
+        this.chooserFrom = undefined;
+        this.closeChooser();
+      } else if (choice.kind === 'close') await this.closeProject();
+      else await this.switchProject(choice);
     } finally {
-      this.closing = false;
+      this.leaving = false;
     }
   };
+
+  private async switchProject(choice: ProjectChoice) {
+    let project: Project | null;
+    try {
+      project = await enterProject(this.backend!, choice);
+    } catch (reason) {
+      this.closeChooser();
+      return this.report({ reason, context: failedContext(choice) });
+    }
+    // The user gave up in the dialog of the system: the chooser stays.
+    if (!project) return;
+    if (project.id === this.project!.id) return this.closeChooser();
+    this.openProject(project, () => void this.focusProject());
+    this.announcement = texts.projects.opened(project.name);
+  }
+
+  private async closeProject() {
+    try {
+      await this.backend!.projects.close(this.project!.id);
+    } catch (reason) {
+      this.report({ reason, context: texts.closeFailed });
+    }
+    this.project = undefined;
+    this.current = undefined;
+    this.overlay = undefined;
+    this.chooser = undefined;
+    this.waiting = 0;
+    this.pending.push(() => this.welcome?.focusFirst());
+  }
 
   /** The user closes the window, which waits for the answer. When it is not saved, the user is asked. */
   private async closeWindow() {
@@ -313,6 +386,7 @@ export class ScApp {
       event.preventDefault();
       if (event.repeat) return;
       if (command === 'settings') this.openSettings();
+      else if (command === 'projects') this.openChooser();
       else if (command === 'focusMode') this.toggleFocusMode();
       // In the focus mode there is no panel to show or hide.
       else if (!this.focusMode) this.togglePanel(command === 'documents' ? 'left' : 'right');
@@ -396,11 +470,11 @@ export class ScApp {
             <div class="sc-app__group --start">
               {project && this.renderPanelButton('left')}
               {project && (
-                <h1 class="sc-app__project" title={project.location}>
+                // Above the tree, the name is on the screen already.
+                <h1 class={{ 'sc-app__project': true, 'ds-visually-hidden': this.isOpen('left') }} title={project.location}>
                   {project.name}
                 </h1>
               )}
-              {project && <IconButton icon="logout" label={texts.closeProject} onClick={this.closeProject} />}
             </div>
             <div class="sc-app__group --end">
               <mp-mini class="sc-app__music" target="#sc-player" labels={texts.player} onMouseDown={keepFocus} />
@@ -460,6 +534,23 @@ export class ScApp {
             ref={element => (this.asides.left = element)}
           >
             {project && (
+              <button
+                key="switcher"
+                type="button"
+                class="sc-app__switcher"
+                ref={element => (this.switcher = element)}
+                aria-label={texts.projects.switcher(project.name)}
+                aria-haspopup="dialog"
+                aria-keyshortcuts={ariaShortcut('projects', this.mac)}
+                title={`${texts.projects.title} (${shortcutLabel('projects', this.mac)})`}
+                onMouseDown={keepFocus}
+                onClick={() => this.openChooser()}
+              >
+                <span class="sc-app__switcher-name">{project.name}</span>
+                <ds-icon type="chevrons"></ds-icon>
+              </button>
+            )}
+            {project && (
               <sc-documents
                 key={project.id}
                 ref={element => (this.documents = element)}
@@ -467,10 +558,10 @@ export class ScApp {
                 project={project}
                 current={this.current}
                 save={this.save}
-                onScOpenDocument={(event: CustomEvent<OpenDocumentDetail>) => this.openDocument(event.detail)}
-                onScEntryMoved={(event: CustomEvent<EntryMovedDetail>) => this.editor?.entryMoved(event.detail.from, event.detail.to)}
-                onScProjectWritten={() => this.projectWritten()}
-                onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
+                onScOpenDocument={fromOpenProject((detail: OpenDocumentDetail) => this.openDocument(detail))}
+                onScEntryMoved={fromOpenProject(({ from, to }: EntryMovedDetail) => this.editor?.entryMoved(from, to))}
+                onScProjectWritten={fromOpenProject(() => this.projectWritten())}
+                onScError={fromOpenProject((detail: ErrorDetail) => this.report(detail))}
               />
             )}
             {project && (
@@ -480,9 +571,9 @@ export class ScApp {
                 backend={backend!}
                 project={project}
                 save={this.save}
-                onScAnnounce={(event: CustomEvent<string>) => (this.announcement = event.detail)}
-                onScChoicesWaiting={(event: CustomEvent<number>) => (this.waiting = event.detail)}
-                onScEntryCreated={() => this.documents?.readAgain()}
+                onScAnnounce={fromOpenProject((sentence: string) => (this.announcement = sentence))}
+                onScChoicesWaiting={fromOpenProject((count: number) => (this.waiting = count))}
+                onScEntryCreated={fromOpenProject(() => this.documents?.readAgain())}
               />
             )}
           </aside>
@@ -496,12 +587,12 @@ export class ScApp {
                 backend={backend!}
                 project={project}
                 focusMode={focusMode}
-                onScCurrentDocument={(event: CustomEvent<EntryPath | null>) => (this.current = event.detail ?? undefined)}
-                onScEntryCreated={() => {
+                onScCurrentDocument={fromOpenProject((path: EntryPath | null) => (this.current = path ?? undefined))}
+                onScEntryCreated={fromOpenProject(() => {
                   this.documents?.readAgain();
                   this.projectWritten();
-                }}
-                onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
+                })}
+                onScError={fromOpenProject((detail: ErrorDetail) => this.report(detail))}
               />
             )}
           </main>
@@ -521,6 +612,17 @@ export class ScApp {
           </aside>
           {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
         </div>
+        {this.chooser && project && (
+          <sc-projects
+            key="projects"
+            backend={backend!}
+            current={project.id}
+            anchor={this.chooser.anchor}
+            choose={this.leaveProject}
+            onScProjectsClose={() => this.closeChooser()}
+            onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
+          />
+        )}
         {this.settingsOpen && (
           <sc-settings
             key="settings"
