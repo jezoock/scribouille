@@ -324,7 +324,26 @@ describe('sc-documents', () => {
     });
   });
 
+  it('draws an icon on each button of its header', async () => {
+    await mount();
+    const icons = [...document.querySelectorAll('.sc-documents__header ds-icon')];
+    expect(icons).toHaveLength(4);
+    const isDrawn = (icon: Element) =>
+      [icon, ...icon.querySelectorAll('*')].some(element => [null, '::before', '::after'].some(part => getComputedStyle(element, part).maskImage.startsWith('url(')));
+    await expect.poll(() => icons.filter(icon => !isDrawn(icon)).map(icon => icon.closest('button')!.getAttribute('aria-label'))).toEqual([]);
+  });
+
   describe('a document that has children', () => {
+    it('keeps the keyboard when a new folder has its name', async () => {
+      await mount();
+      backend.controls.writeFile('Lieux.md', '');
+      await appears('Lieux.md');
+      await userEvent.click(header('folder'));
+      await type('Lieux{Enter}');
+      await expect.poll(() => node('Lieux.md').hasAttribute('aria-expanded')).toBe(true);
+      await hasFocus(() => node('Lieux.md'));
+    });
+
     it('gets the first one with the keyboard, opens its text, and folds with its chevron and the arrows', async () => {
       await mount();
       await unfold('Notes');

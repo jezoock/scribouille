@@ -563,7 +563,7 @@ export class ScDocuments {
         this.tellIfKept(path);
       });
       if (!created) return this.restoreFocus();
-      await this.focusNode(path);
+      await this.focusNode(this.keyOf(path));
       if (draft.kind !== 'folder' && !this.gone) this.scOpenDocument.emit({ path });
     });
   }

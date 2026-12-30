@@ -81,24 +81,24 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 The types of the details are in `src/zones.ts`.
 
-| From           | To         | How                                                                                           |
-| -------------- | ---------- | --------------------------------------------------------------------------------------------- |
-| `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                       |
-| `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                              |
-| `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                           |
+| From           | To         | How                                                                                                                        |
+| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                                                    |
+| `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                                                           |
+| `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                                                        |
 | `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash; one for each part of a pair |
-| the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                 |
-| the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                  |
-| `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                   |
-| `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
-| `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
-| `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions   |
-| `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`          |
-| `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide       |
-| `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel               |
-| `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`  |
-| the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                       |
-| `sc-music`     | `sc-app`   | event `scMusicFailed` (what the player says, or undefined once it plays) → the message        |
+| the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                                              |
+| the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                                               |
+| `sc-app`       | the text   | `save()` before the project closes: false keeps the project                                                                |
+| `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                                                 |
+| `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                                                        |
+| `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions                                |
+| `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`                                       |
+| `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide                                    |
+| `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel                                            |
+| `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`                               |
+| the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                                                    |
+| `sc-music`     | `sc-app`   | event `scMusicFailed` (what the player says, or undefined once it plays) → the message                                     |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
 
