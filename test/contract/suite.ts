@@ -501,7 +501,8 @@ export const describeOrder = (create: () => Harness) => {
       expect(await order(harness, id)).toEqual(expected);
       const lengths = Object.values(known(harness.readFile(projectFile)).entries).map(({ rank }) => rank?.length ?? 0);
       expect(Math.max(...lengths)).toBeLessThanOrEqual(64);
-    });
+      // 700 moves: 2 s, and more when the computer is busy.
+    }, 30_000);
 
     it('ORD-4: does without a rank that is not one, and keeps the order the same when two are equal', async () => {
       const harness = create();
