@@ -588,16 +588,6 @@ export class ScApp {
     }
   }
 
-  /** The system can give the keyboard to the window after a view got it at the start, and nothing has it then. The text gets it later. */
-  @Listen('focus', { target: 'window' })
-  onWindowFocus() {
-    if (!this.view) return;
-    // Once the web view has given it back to what had it.
-    setTimeout(() => {
-      if (!this.isGone && !document.querySelector('dialog[open]')) this.focusPageIfFree();
-    });
-  }
-
   @Listen('resize', { target: 'window' })
   onResize() {
     const wasNarrow = this.narrow;
@@ -778,7 +768,7 @@ export class ScApp {
         hidden={!isShown}
         onFocusin={() => (this.overlay = undefined)}
       >
-        {this.filled.has(key) && <sc-plugin-zone point={point} onScZoneFailed={() => this.viewFailed(key)} />}
+        {this.filled.has(key) && <sc-plugin-zone point={point} onScZoneFilled={() => this.view === key && this.focusPageIfFree()} onScZoneFailed={() => this.viewFailed(key)} />}
       </main>
     );
   }
