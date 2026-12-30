@@ -9,6 +9,7 @@ import type { Plugin } from '../../src/backend/generated';
 import { fr } from '../../src/i18n/fr';
 import { buildPlugin, catalogue, sampleFolder, sha256, writeInstalled, writePlugin } from '../plugins/tools';
 import { binary, scenario, type Application, type Computer } from './computer';
+import { until } from './webdriver';
 
 declare global {
   interface Window {
@@ -191,6 +192,42 @@ describe('the plugins', () => {
     await app.type(' Encore.');
     await expect.poll(() => computer.read(computer.project('Roman', 'Notes.md'))).toBe('Il pleut. Encore.\n');
     await app.close();
+  });
+
+  scenario('that stop the page at the start are left out of the next one, and are there again after', async computer => {
+    await prepare(computer, { 'Notes.md': 'Il pleut.\n' });
+    await buildPlugin(sampleFolder, computer.pluginsFolder);
+    await writeInstalled(computer.pluginsFolder, 'sample');
+    const first = await computer.start();
+    await first.sees('.sc-app__line', 'Essai en cours');
+    const mark = (await first.run(() => localStorage.getItem('sc-start')))!;
+    // As a plugin that never gives the page back. The user then waits, and ends the application.
+    await first.run(
+      () =>
+        void setTimeout(() => {
+          for (;;);
+        }, 100),
+    );
+    await until('the mark of the start on the disk', () => computer.keeps(mark));
+    await first.kill();
+
+    const safe = await computer.start();
+    await safe.sees('.sc-app__notice', fr.startedWithoutPlugins);
+    await openSettings(safe);
+    await safe.sees(theirs('[role="switch"]'), fr.settings.plugins.on);
+    await safe.press('Escape');
+    await safe.click('.sc-welcome__project', 'Roman');
+    await safe.open('Notes');
+    await safe.press('Control+End');
+    await safe.type(' Encore.');
+    await expect.poll(() => computer.read(computer.project('Roman', 'Notes.md'))).toBe('Il pleut. Encore.\n');
+    await safe.seesNo('.sc-app__line');
+    await safe.close();
+
+    const usual = await computer.start();
+    await usual.sees('.sc-app__line', 'Essai en cours');
+    await usual.seesNo('.sc-app__notice');
+    await usual.close();
   });
 
   scenario('do not run when they are not signed, or not whole, and the application works', async computer => {

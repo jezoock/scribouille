@@ -135,7 +135,7 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 
 A plugin that stops the page at each start would lock the user out. So `sc-app` leaves a mark in `localStorage` (`sc-start`) before the plugins can run, and removes it 10 seconds after the first display, or when the window closes or loads again: a page that is stopped does none of these. When the mark is there at the next start, this one is without plugins and says so, and where one can be turned off or removed: the settings list them as usual. The one after has them again. The page that loads again after a change of the plugins ends its start as usual.
 
-Their documents are then plain texts, and what they kept is untouched. An application that is killed in its first 10 seconds also starts once without plugins: this costs nothing, and nothing can tell the two apart.
+Their documents are then plain texts, and what they kept is untouched. An application that is killed in its first 10 seconds also starts once without plugins: this costs nothing, and nothing can tell the two apart. The web view writes the mark on the disk a moment after the page, up to some seconds: ended before that, the application starts with its plugins again.
 
 ### Its elements
 
