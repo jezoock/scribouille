@@ -59,3 +59,45 @@ T06 (thème) et T07 (plugin Rust) de mPlay3r ont été fondues dans T15 et T05, 
 2. Le travail est poussé à chaque étape qui se tient : une interruption ne coûte que l'étape en cours.
 3. Une relecture, puis la pull request.
 4. CI verte : le propriétaire du dépôt merge, et les tâches qui en dépendent démarrent.
+
+# Phase 2 : une application modulable
+
+La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'outil qui lui convient, pour écrire ou pour prendre des notes.
+
+## Décisions de la phase 2
+
+| #   | Sujet                 | Décision                                                                                                                                                                                                                                                    |
+| --- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D10 | La base               | L'éditeur (texte et Markdown), l'arborescence, les tags et le changement de projet. Le principe 3 (« trois fonctions, pas plus ») vaut maintenant pour la base ; les autres fonctions sont des plugins                                                      |
+| D11 | Les plugins           | Un plugin ajoute un type de texte, une vue, un panneau, des réglages ou des raccourcis. Il apporte l'interface et la logique ; le code natif reste dans l'app, inactif tant qu'aucun plugin ne s'en sert                                                    |
+| D12 | Leurs auteurs         | Un catalogue officiel, validé par le propriétaire du dépôt. L'interface de programmation est documentée et pensée pour d'autres auteurs, mais ouverte plus tard                                                                                             |
+| D13 | Leur installation     | Un clic télécharge le plugin depuis GitHub et vérifie son empreinte. L'app ne contacte GitHub que lorsque l'utilisateur ouvre le catalogue. Les plugins officiels sont dans ce dépôt                                                                        |
+| D14 | GitHub                | La synchronisation devient un plugin. Un projet déjà lié le reste                                                                                                                                                                                           |
+| D15 | Projets               | Un seul ouvert à la fois, avec un sélecteur et un raccourci ; chacun retrouve ses onglets                                                                                                                                                                   |
+| D16 | Cartes                | Un document et un dossier du même nom (`Chapitre 1.md` et `Chapitre 1/`) ne font qu'un, dans toutes les vues : une carte a un texte et des enfants, avec des fichiers ordinaires. Déplacer, renommer ou supprimer l'un emporte l'autre                      |
+| D17 | Ordre                 | Libre, dans `.scribouille/project.json`, commun à toutes les vues. Aucun fichier n'est renommé pour l'ordre                                                                                                                                                 |
+| D18 | Vue en colonnes       | À la manière de Gingko, à la place de l'arborescence et de l'éditeur. Tout se fait au clavier, et on écrit dans la carte. Au repos, une carte montre ses premières lignes ; la carte active se déplie en entier                                             |
+| D19 | Signature des plugins | Chaque plugin officiel est signé par le propriétaire du dépôt, avec une clé qui reste sur son ordinateur et n'est jamais dans GitHub. L'app refuse un plugin sans signature valable. Une seconde clé est gardée à part, au cas où la première serait perdue |
+
+## Tâches de la phase 2
+
+| ID  | Livrable                                                                                                       | Dépend de     | Statut       |
+| --- | -------------------------------------------------------------------------------------------------------------- | ------------- | ------------ |
+| T26 | Essai technique : un plugin chargé depuis le disque, sous Windows et Linux, sans affaiblir la sécurité         | –             | terminée     |
+| T30 | Sélecteur de projets                                                                                           | –             | en relecture |
+| T31 | Ordre libre, et paires document + dossier, dans l'arborescence                                                 | –             | en cours     |
+| T27 | Contrat des plugins : ce qu'ils ajoutent, ce qu'ils peuvent demander                                           | T26           | à faire      |
+| T41 | Un document ouvert, partagé entre les onglets et une vue : un seul enregistrement automatique, un seul conflit | T26           | à faire      |
+| T28 | Catalogue, téléchargement, vérification, mise à jour, retrait                                                  | T27           | à faire      |
+| T29 | Fenêtre construite à partir des plugins installés, onglet « Plugins » des réglages                             | T27, T30      | à faire      |
+| T32 | Plugin Scénario                                                                                                | T28, T29      | à faire      |
+| T33 | Plugin Musique                                                                                                 | T28, T29      | à faire      |
+| T34 | Plugin Relecture par un CLI                                                                                    | T28, T29      | à faire      |
+| T35 | Plugin GitHub                                                                                                  | T28, T29      | à faire      |
+| T36 | Plugin Colonnes : affichage et navigation                                                                      | T29, T31, T41 | à faire      |
+| T37 | Plugin Colonnes : écrire, créer, déplacer, supprimer                                                           | T36           | à faire      |
+| T38 | Plugin Relecture par API, avec la clé dans le trousseau du système                                             | T34           | à faire      |
+| T39 | Release 0.2.0 ; depuis la 0.1.0, l'app propose d'installer les plugins des fonctions déjà utilisées            | T32 à T38     | à faire      |
+| T40 | Site de présentation et documentation, sur GitHub Pages                                                        | –             | en relecture |
+
+T26 a répondu oui, à des conditions : voir [plugins.md](plugins.md) (en anglais), qui contient aussi l'ébauche du contrat de T27. Le repli, livrer les plugins avec l'app et les activer, n'est pas nécessaire. Un plugin installé peut faire tout ce que fait l'app : c'est pourquoi le catalogue reste officiel (D12). Une vue ne peut pas écrire un document en même temps que son onglet : T41 vient donc avant les colonnes.
