@@ -86,8 +86,8 @@ La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'o
 | T26 | Essai technique : un plugin chargé depuis le disque, sous Windows et Linux, sans affaiblir la sécurité         | –             | terminée |
 | T30 | Sélecteur de projets                                                                                           | –             | terminée |
 | T31 | Ordre libre, et paires document + dossier, dans l'arborescence                                                 | –             | terminée |
-| T27 | Contrat des plugins : ce qu'ils ajoutent, ce qu'ils peuvent demander                                           | T26           | à faire  |
-| T41 | Un document ouvert, partagé entre les onglets et une vue : un seul enregistrement automatique, un seul conflit | T26           | à faire  |
+| T27 | Contrat des plugins : ce qu'ils ajoutent, ce qu'ils peuvent demander                                           | T26           | terminée |
+| T41 | Un document ouvert, partagé entre les onglets et une vue : un seul enregistrement automatique, un seul conflit | T26           | terminée |
 | T28 | Catalogue, téléchargement, vérification, mise à jour, retrait                                                  | T27           | à faire  |
 | T29 | Fenêtre construite à partir des plugins installés, onglet « Plugins » des réglages                             | T27, T30      | à faire  |
 | T32 | Plugin Scénario                                                                                                | T28, T29      | à faire  |

@@ -19,6 +19,15 @@ export const shortNameOf = (name: string) => {
   return typeOfName(name) && short === short.trim() && !typeOfName(short) ? short : name;
 };
 
+/** `path` is this folder or this document, or something under it. */
+export const isWithin = (path: EntryPath, folder: EntryPath) => path === folder || path.startsWith(`${folder}/`);
+
+/** The paths next to a document where a copy of it can go, the first one first. `label` gives what is added to its name. */
+export function* copyPaths(path: EntryPath, label: (number: number) => string): Generator<EntryPath> {
+  const dot = path.lastIndexOf('.');
+  for (let number = 1; number < 1000; number++) yield `${path.slice(0, dot)} (${label(number)})${path.slice(dot)}`;
+}
+
 /** The folder whose content the tree shows under an entry: its own path, the folder of a pair, or none. */
 export const contentsOf = (entry: Entry): EntryPath | null => (entry.kind === 'folder' ? entry.path : entry.children && entry.folder);
 

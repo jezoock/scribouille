@@ -33,7 +33,8 @@ describe('a review by a program', () => {
     await claude.will('signedOut');
     await clean(app, { isFirst: true });
     await app.sees('.sc-review__line', fr.errors.llmSignedOut({ code: 'llmSignedOut', provider: 'claude' }));
-    expect((await computer.settings()).preferences.provider).toBe('claude');
+    // The page does not wait for this write before it starts the program.
+    await expect.poll(async () => (await computer.settings()).preferences.provider).toBe('claude');
 
     await claude.will('answer');
     await app.click('.sc-review__line [data-action="again"]');

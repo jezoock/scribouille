@@ -40,6 +40,7 @@ Add or update an npm package with npm 11 (`npx npm@11 install …`): npm 10 fail
 - `src/libraries.ts`: the libraries whose components the build includes.
 - `scss/_palette.scss`: every color, light and dark. `scss/theme.spec.ts` checks the contrast.
 - `src/backend/`: what the interface asks to the shell (`Backend`), the desktop client, the simulation. `generated.ts` is written by `cargo test`.
+- `src/documents/`: the live documents of the project, that the tabs and any other view share. The page writes the text of a document through them only.
 - `test/contract/`: the rules of `docs/contracts.md` as tests, and the files both languages check.
 - `test/e2e/`: what a writer does with the compiled application, on a home folder of its own.
 - `site/`: the website, on GitHub Pages. `guide/*.md` is the user guide, in French; `docs/` and `CHANGELOG.md` are rendered from where they are.

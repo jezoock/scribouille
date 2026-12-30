@@ -1,8 +1,9 @@
-import { Component, Element, Host, Listen, Prop, State, Watch, h } from '@stencil/core';
+import { Component, Element, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
 import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/generated';
 import { loadBackend } from '../../backend/load';
+import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
 import { PluginHost } from '../../plugins/host';
 import { applyPreferences, defaultPreferences } from '../../preferences';
@@ -64,6 +65,8 @@ export class ScApp {
   private leaving = false;
   private stopListening?: () => void;
   private plugins?: PluginHost;
+  /** The live documents of the open project. */
+  private store?: DocumentStore;
   private readonly mac = isMac();
 
   @Element() host!: HTMLElement;
@@ -114,13 +117,9 @@ export class ScApp {
     if (last) await this.reopen(last);
   }
 
-  @Watch('project')
-  onProjectChange(project?: Project) {
-    this.plugins?.setProject(project ?? null);
-  }
-
   disconnectedCallback() {
     this.stopListening?.();
+    this.store?.close();
   }
 
   componentDidLoad() {
@@ -145,9 +144,16 @@ export class ScApp {
     return !this.focusMode && (this.narrow ? this.overlay === side : this.panels[side].open);
   }
 
+  private setProject(project?: Project) {
+    this.store?.close();
+    this.store = project && new DocumentStore(this.backend!, project.id);
+    this.project = project;
+    this.plugins?.setProject(project ?? null);
+  }
+
   private async reopen(id: ProjectId) {
     try {
-      this.project = await this.backend!.projects.reopen(id);
+      this.setProject(await this.backend!.projects.reopen(id));
     } catch (reason) {
       // The name, when the project is still in the list, says which one is missing.
       const recent = await this.backend!.projects.recent().catch(() => []);
@@ -212,7 +218,7 @@ export class ScApp {
   }
 
   private openProject(project: Project, focus = () => this.focusTextIfFree()) {
-    this.project = project;
+    this.setProject(project);
     this.notice = undefined;
     this.current = undefined;
     this.overlay = undefined;
@@ -272,7 +278,7 @@ export class ScApp {
     } catch (reason) {
       this.report({ reason, context: texts.closeFailed });
     }
-    this.project = undefined;
+    this.setProject(undefined);
     this.current = undefined;
     this.overlay = undefined;
     this.chooser = undefined;
@@ -596,6 +602,7 @@ export class ScApp {
                 ref={element => (this.editor = element)}
                 backend={backend!}
                 project={project}
+                store={this.store!}
                 focusMode={focusMode}
                 onScCurrentDocument={fromOpenProject((path: EntryPath | null) => (this.current = path ?? undefined))}
                 onScEntryCreated={fromOpenProject(() => {

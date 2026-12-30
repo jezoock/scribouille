@@ -130,12 +130,12 @@ The system does not wait for the application at the end of the session, nor when
 
 ## The life of a document
 
-What `sc-editor` does with these commands, for each open document ([editor.md](editor.md)):
+What the page (`src/documents/`) does with these commands, for each open document ([editor.md](editor.md)):
 
 1. **Read**: keep the text and its `revision`. The document is saved.
 2. **Edit**: the document is to be saved.
-3. **Autosave**: after a pause, `document_write` with the last revision; the answer is the next one. One write at a time for a document: a change made in between waits for the next one. Save before closing a tab, a project or the window, and before a synchronisation.
-4. **Failure**: the text stays in the editor, still to be saved. Never close the tab.
+3. **Autosave**: after a pause, `document_write` with the last revision; the answer is the next one. One write at a time for a document: a change made in between waits for the next one. Save before closing a document, a project or the window, and before a synchronisation.
+4. **Failure**: the text stays in the editor, still to be saved. Never close the document.
 5. **Conflict**, from a write: stop the autosave of this document and let the user choose. _Keep mine_: read again, then write the text with this new revision. _Take theirs_: read again and replace the text. _Keep both_: `document_create` under another name.
 6. **Change on the disk** (`project-changed` with the path, a folder above it, or no path at all): read again. The same revision: nothing to do. Another one: replace the text when everything was saved, else it is a conflict. `notFound`: keep the text, and offer to create the document again.
 7. **Move**, from the application: save, move, then go on with the new path and the same revision. So do the documents under a folder that moves, the one of a pair included. The type may change with the extension.

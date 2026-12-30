@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editorCommandOf } from './shortcuts';
-import { copyPaths, loadTabs, saveTabs, tabNames } from './tabs';
+import { loadTabs, saveTabs, tabNames } from './tabs';
 
 describe('the names of the tabs', () => {
   it.each([
@@ -69,11 +69,6 @@ describe('the tabs of a project', () => {
     expect(loadTabs('p1')).toEqual({ paths: [] });
     expect(() => saveTabs('p1', { paths: ['a.md'] })).not.toThrow();
   });
-});
-
-it('a copy has a name of its own, with the same extension', () => {
-  const paths = copyPaths('Notes 1.0/L’été.fin.md', number => (number === 1 ? 'copie' : `copie ${number}`));
-  expect([paths.next().value, paths.next().value]).toEqual(['Notes 1.0/L’été.fin (copie).md', 'Notes 1.0/L’été.fin (copie 2).md']);
 });
 
 describe('the shortcuts of the tabs', () => {

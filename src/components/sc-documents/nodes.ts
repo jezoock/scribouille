@@ -3,7 +3,7 @@ import type { Components } from 'dot-stash';
 import type { DocumentType, Entry, EntryPath, Tag } from '../../backend/generated';
 import { kindOf } from '../../document-types';
 import { fr as texts } from '../../i18n/fr';
-import { compareEntries, compareNames, contentsOf, nameOf, shortNameOf, splitName, typeOfName } from '../../names';
+import { compareEntries, compareNames, contentsOf, isWithin, nameOf, shortNameOf, splitName, typeOfName } from '../../names';
 import { compareTags } from './tags';
 
 export type TreeNode = Exclude<Components.DsTree['items'], string | undefined>[number];
@@ -32,8 +32,6 @@ const draftName = '.new';
 export const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 
 export const join = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
-
-export const isWithin = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
 
 export const draftKey = (folder: string) => join(folder, draftName);
 

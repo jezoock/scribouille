@@ -164,7 +164,7 @@ npx tauri signer generate -w ~/scribouille-2.key
 ```ts
 interface PluginApi {
   readonly documents: {
-    /** The same live document as in the tabs: autosave, conflicts, undo. */
+    /** The same live document as in the tabs: one text, one autosave, one conflict. */
     use(path: EntryPath): Promise<LiveDocument>;
     show(path: EntryPath): void;
     saveAll(): Promise<boolean>;
@@ -181,7 +181,7 @@ interface PluginApi {
 }
 ```
 
-- **`documents`** (T36): T41 makes the live documents (`LiveDocument`) that the tabs and a view share.
+- **`documents`** (T36): the live documents that the tabs and a view share are there, with the type `LiveDocument` ([editor.md](editor.md#the-live-documents)). A plugin does not get them yet.
 - **`entries`** (T36), **`confirm`** (T29).
 - **`registerEditorPanel`** (T34) also gives the document to `mount(element, document)`. The review reads the text or the selection, puts a proposal in the place of the text, and replaces it in one undo step.
 - **`needs`** gets `music` (T33: reads the audio files that the user chose) and `llmApi` (T38: sends a text to a service, with the key in Rust).
