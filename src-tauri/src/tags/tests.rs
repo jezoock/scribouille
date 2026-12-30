@@ -139,7 +139,7 @@ fn tag_3_the_tags_follow_a_move_and_go_to_the_trash() {
     for entry in ["Notes", "Notes/a.md", "Notes 2.md"] {
         put(&project, entry, &[&end.id]).expect("assigned");
     }
-    documents::rename(project.app(), project.id(), path("Notes"), path("Archives")).expect("moved");
+    documents::rename(project.app(), project.id(), path("Notes"), path("Archives"), None).expect("moved");
     let entry: &[&Tag] = &[&end];
     assert_eq!(
         tags(&project).assigned,

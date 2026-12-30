@@ -31,7 +31,7 @@ fn write(project: &Opened, at: &str, text: &str) {
 }
 
 fn rename(project: &Opened, from: &str, to: &str) {
-    documents::rename(project.app(), project.id(), path(from), path(to)).expect("moved");
+    documents::rename(project.app(), project.id(), path(from), path(to), None).expect("moved");
 }
 
 #[test]

@@ -18,20 +18,23 @@ commands! {
     /// Closes the project, which is then no longer the last one of the settings.
     projects::close as project_close(project: ProjectId) -> ();
 
-    /// The folders and files of the project, in no particular order.
+    /// The folders and files of the project, in the order of the project (ORD-1). A document and the folder of the same name are one
+    /// entry (PAR-1).
     documents::tree as tree_read(project: ProjectId) -> Vec<Entry>;
-    /// Creates an empty folder. Its parent exists.
+    /// Creates an empty folder. Its parent exists, or is the folder of a document, which is then created too.
     documents::create_folder as folder_create(project: ProjectId, path: EntryPath) -> ();
-    /// Renames or moves a document or a folder, and never replaces another one. The tags follow: see `ProjectTags`.
-    documents::rename as entry_move(project: ProjectId, from: EntryPath, to: EntryPath) -> ();
-    /// Sends a document or a folder to the trash of the system. Never deletes it for good.
+    /// Renames or moves a document or a folder, with the other part of a pair, and never replaces another one. The tags follow: see
+    /// `ProjectTags`. `beside` also gives its place in the order; with the same path twice, it changes nothing else.
+    documents::rename as entry_move(project: ProjectId, from: EntryPath, to: EntryPath, beside: Option<Beside>) -> ();
+    /// Sends a document or a folder, with the other part of a pair, to the trash of the system. Never deletes it for good.
     documents::trash as entry_trash(project: ProjectId, path: EntryPath) -> ();
     /// Reads a document.
     documents::read as document_read(project: ProjectId, path: EntryPath) -> DocumentContent;
     /// Writes a document that has not changed on the disk since the revision `base`: else, it is a `conflict` and nothing is
     /// written. Gives the new revision.
     documents::write as document_write(project: ProjectId, path: EntryPath, text: String, base: Revision) -> Revision;
-    /// Creates a document, and never replaces another one.
+    /// Creates a document, and never replaces another one. Its parent exists, or is the folder of a document, which is then created
+    /// too. With the name of a folder, it becomes its text.
     documents::create as document_create(project: ProjectId, path: EntryPath, text: String) -> Revision;
 
     /// The tags of the project and the entries that have them.

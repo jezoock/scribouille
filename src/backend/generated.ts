@@ -6,10 +6,15 @@
 export type Action = { "kind": "clean" } | { "kind": "improve" } | { "kind": "modify", instruction: string, };
 
 /**
+ * A place in the order of a folder: just before or after another of its entries.
+ */
+export type Beside = { path: EntryPath, side: Side, };
+
+/**
  * Why a command failed: a stable code, and what a message needs. `src/i18n/fr.ts` has a text for each code. The `detail` of a
  * technical error is in the language of the program that failed.
  */
-export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
+export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
 
 /**
  * A document that both sides changed, in ways that cannot be put together.
@@ -41,13 +46,21 @@ export type DocumentType = "markdown" | "plain" | "screenplay";
 
 /**
  * A folder or a file of the project. The hidden ones, whose name starts with a dot, the links and the names that are not an
- * `EntryPath` are left out.
+ * `EntryPath` are left out. A document and the folder of the same name beside it are one entry: a `file` with `children`.
  */
 export type Entry = { "kind": "folder", path: EntryPath, children: Array<Entry>, } | { "kind": "file", path: EntryPath, 
 /**
  * Null: the application shows the file but cannot edit it.
  */
-type: DocumentType | null, };
+type: DocumentType | null, 
+/**
+ * Where its children go: the folder of its name, that exists or not. Null: it cannot have any.
+ */
+folder: EntryPath | null, 
+/**
+ * What `folder` holds. Null: the folder does not exist.
+ */
+children: Array<Entry> | null, };
 
 /**
  * The path of a document or of a folder, relative to the project, with `/` between its segments: `Chapitres/01.md`.
@@ -161,7 +174,7 @@ export type ProjectId = string;
  *
  * They belong to a path. `entry_move` moves those of a document, or of a folder and all it holds, to the new path; `entry_trash`
  * removes them. What another application moves or removes keeps its tags at the old path: they are not lost, and come back with
- * the entry. Read them again after both commands.
+ * the entry. Those of the folder of a document are at the path of the document. Read them again after both commands.
  */
 export type ProjectTags = { 
 /**
@@ -220,6 +233,8 @@ customCommand: CustomCommand | null,
  * The project that was open last, to open it again. Null when the user closed it.
  */
 lastProject: ProjectId | null, };
+
+export type Side = "before" | "after";
 
 export type SyncProgress = { step: SyncStep, 
 /**
@@ -284,20 +299,23 @@ export interface Commands {
   project_reopen: { arguments: { project: ProjectId; }; events: never; result: Project };
   /** Closes the project, which is then no longer the last one of the settings. */
   project_close: { arguments: { project: ProjectId; }; events: never; result: null };
-  /** The folders and files of the project, in no particular order. */
+  /** The folders and files of the project, in the order of the project (ORD-1). A document and the folder of the same name are one
+   * entry (PAR-1). */
   tree_read: { arguments: { project: ProjectId; }; events: never; result: Array<Entry> };
-  /** Creates an empty folder. Its parent exists. */
+  /** Creates an empty folder. Its parent exists, or is the folder of a document, which is then created too. */
   folder_create: { arguments: { project: ProjectId; path: EntryPath; }; events: never; result: null };
-  /** Renames or moves a document or a folder, and never replaces another one. The tags follow: see `ProjectTags`. */
-  entry_move: { arguments: { project: ProjectId; from: EntryPath; to: EntryPath; }; events: never; result: null };
-  /** Sends a document or a folder to the trash of the system. Never deletes it for good. */
+  /** Renames or moves a document or a folder, with the other part of a pair, and never replaces another one. The tags follow: see
+   * `ProjectTags`. `beside` also gives its place in the order; with the same path twice, it changes nothing else. */
+  entry_move: { arguments: { project: ProjectId; from: EntryPath; to: EntryPath; beside: Beside | null; }; events: never; result: null };
+  /** Sends a document or a folder, with the other part of a pair, to the trash of the system. Never deletes it for good. */
   entry_trash: { arguments: { project: ProjectId; path: EntryPath; }; events: never; result: null };
   /** Reads a document. */
   document_read: { arguments: { project: ProjectId; path: EntryPath; }; events: never; result: DocumentContent };
   /** Writes a document that has not changed on the disk since the revision `base`: else, it is a `conflict` and nothing is
    * written. Gives the new revision. */
   document_write: { arguments: { project: ProjectId; path: EntryPath; text: string; base: Revision; }; events: never; result: Revision };
-  /** Creates a document, and never replaces another one. */
+  /** Creates a document, and never replaces another one. Its parent exists, or is the folder of a document, which is then created
+   * too. With the name of a folder, it becomes its text. */
   document_create: { arguments: { project: ProjectId; path: EntryPath; text: string; }; events: never; result: Revision };
   /** The tags of the project and the entries that have them. */
   tag_list: { arguments: { project: ProjectId; }; events: never; result: ProjectTags };

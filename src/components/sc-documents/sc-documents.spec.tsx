@@ -106,6 +106,127 @@ describe('sc-documents', () => {
     expect((await mount(open)).tree().expanded).toEqual(['Notes']);
   });
 
+  describe('the free order', () => {
+    it('gives a place to what is moved, in its folder or another one that is open', async () => {
+      const { backend, project, say, top, save, moved, nodes } = await start();
+      const move = vi.spyOn(backend.documents, 'move');
+      await say('itemMove', { keys: ['Carte.png'], parent: null, index: 1 });
+      expect(top()).toEqual(['Chapitres', 'Carte.png', 'Notes', 'Scénario']);
+      await say('itemMove', { keys: ['Carte.png'], parent: null, index: 0 });
+      expect(top()).toEqual(['Carte.png', 'Chapitres', 'Notes', 'Scénario']);
+      // The texts do not change.
+      expect(save).not.toHaveBeenCalled();
+      expect(moved).not.toHaveBeenCalled();
+
+      await say('expandChange', { key: 'Notes', expanded: true, keys: ['Notes'] });
+      await say('itemMove', { keys: ['Carte.png'], parent: 'Notes', index: 1 });
+      expect(move).toHaveBeenLastCalledWith(project.id, 'Carte.png', 'Notes/Carte.png', { path: 'Notes/Idées.txt', side: 'after' });
+      expect(
+        nodes()[1]
+          .children!.map(({ key }) => key)
+          .slice(0, 2),
+      ).toEqual(['Notes/Idées.txt', 'Notes/Carte.png']);
+      await say('itemMove', { keys: ['Notes/Carte.png'], parent: 'Chapitres', index: 3 });
+      expect(move).toHaveBeenLastCalledWith(project.id, 'Notes/Carte.png', 'Chapitres/Carte.png', undefined);
+    });
+
+    it('gives none while the tree shows another order or a filter', async () => {
+      const { backend, project, say, click, find } = await start();
+      const move = vi.spyOn(backend.documents, 'move');
+      await click(find('[data-action="view"]')!);
+      await click(find('[data-id="sort:name"]')!);
+      await say('itemMove', { keys: ['Carte.png'], parent: null, index: 0 });
+      expect(move).not.toHaveBeenCalled();
+      await click(find('[data-action="view"]')!);
+      await click(find('[data-id="sort:free"]')!);
+      await click(find('[data-action="view"]')!);
+      await click(find('[data-id="filter:brouillon"]')!);
+      await say('itemMove', { keys: ['Scénario'], parent: 'Chapitres', index: 0 });
+      expect(move).toHaveBeenLastCalledWith(project.id, 'Scénario', 'Chapitres/Scénario', undefined);
+    });
+
+    it('puts a new document after the one selected', async () => {
+      const { backend, project, say, click, find, top, nodes } = await start();
+      const move = vi.spyOn(backend.documents, 'move');
+      await say('selectedChange', { keys: ['Carte.png'] });
+      await say('itemMove', { keys: ['Carte.png'], parent: null, index: 1 });
+      await click(find('[data-action="new"]')!);
+      await click(find('[data-id="new:markdown"]')!);
+      expect(nodes()[2].label).toBe('');
+      await say('itemRename', { key: '.new', label: 'Zone', previousLabel: '' });
+      expect(top()).toEqual(['Chapitres', 'Carte.png', 'Zone.md', 'Notes', 'Scénario']);
+      expect(move).toHaveBeenLastCalledWith(project.id, 'Zone.md', 'Zone.md', { path: 'Carte.png', side: 'after' });
+    });
+  });
+
+  describe('a document that has children', () => {
+    const withPair = async () => {
+      const open = await openProject();
+      open.backend.controls.writeFile('Chapitres.md', 'Le résumé.');
+      return mount(open);
+    };
+
+    it('is one node, that opens its text, and folds by itself', async () => {
+      const { top, nodes, tree, say, opened, enter, project, backend, settle } = await withPair();
+      expect(top()).toEqual(['Notes', 'Scénario', 'Carte.png', 'Chapitres.md']);
+      expect(nodes()[3].children).toHaveLength(3);
+      await enter('Chapitres.md');
+      expect(opened).toHaveBeenCalledExactlyOnceWith('Chapitres.md');
+      expect(tree().expanded).toEqual([]);
+      await say('expandChange', { key: 'Chapitres.md', expanded: true, keys: ['Chapitres.md'] });
+      expect(tree().expanded).toEqual(['Chapitres.md']);
+      expect(storage.get(`sc-expanded:${project.id}`)).toBe('["Chapitres"]');
+
+      // Its text goes away elsewhere: a folder is left, still open and selected.
+      backend.controls.removeEntry('Chapitres.md');
+      await settle();
+      expect(top()).toEqual(['Chapitres', 'Notes', 'Scénario', 'Carte.png']);
+      expect(tree().expanded).toEqual(['Chapitres']);
+    });
+
+    it('moves with what it holds, and tells both parts', async () => {
+      const { say, moved, tree, backend, top } = await withPair();
+      await say('selectedChange', { keys: ['Chapitres/01 - Le départ.md'] });
+      await say('expandChange', { key: 'Chapitres.md', expanded: true, keys: ['Chapitres.md'] });
+      await say('itemRename', { key: 'Chapitres.md', label: 'Livre', previousLabel: 'Chapitres' });
+      expect(moved.mock.calls).toEqual([[{ from: 'Chapitres.md', to: 'Livre.md' }], [{ from: 'Chapitres', to: 'Livre' }]]);
+      expect(backend.controls.readFile('Livre/01 - Le départ.md')).toBeDefined();
+      expect(top()).toContain('Livre.md');
+      expect(tree().expanded).toContain('Livre.md');
+      expect(tree().selected).toEqual(['Livre/01 - Le départ.md']);
+    });
+
+    it('goes to the trash with what it holds, after a question that counts it', async () => {
+      const { choose, find, click, moved, top } = await withPair();
+      await choose('Chapitres.md', 'trash');
+      expect(find('dialog')!.textContent).toContain(texts.trashDocumentTitle('Chapitres.md'));
+      expect(find('dialog')!.textContent).toContain(texts.trashFolderContent(3, 0));
+      await click(find('[data-answer="confirm"]')!);
+      expect(moved.mock.calls.map(([{ from }]) => from)).toEqual(['Chapitres.md', 'Chapitres']);
+      expect(top()).toEqual(['Notes', 'Scénario', 'Carte.png']);
+    });
+
+    it('gets its first child from its menu, in a folder made for it', async () => {
+      const { choose, say, tree, nodes, backend, opened } = await start();
+      await say('expandChange', { key: 'Notes', expanded: true, keys: ['Notes'] });
+      await choose('Notes/Idées.txt', 'new:markdown');
+      expect(tree().expanded).toEqual(['Notes', 'Notes/Idées.txt']);
+      await say('itemRename', { key: 'Notes/Idées/.new', label: 'Le train', previousLabel: '' });
+      expect(backend.controls.readFile('Notes/Idées/Le train.md')).toBeDefined();
+      const ideas = nodes()[1].children!.find(({ key }) => key === 'Notes/Idées.txt')!;
+      expect(ideas.children).toMatchObject([{ key: 'Notes/Idées/Le train.md' }]);
+      expect(opened).toHaveBeenLastCalledWith('Notes/Idées/Le train.md');
+    });
+
+    it('is made from a folder that gets a text', async () => {
+      const { choose, top, opened, tree } = await start();
+      await choose('Notes', 'text');
+      expect(top()).toEqual(['Chapitres', 'Scénario', 'Carte.png', 'Notes.md']);
+      expect(opened).toHaveBeenCalledExactlyOnceWith('Notes.md');
+      expect(tree().selected).toEqual(['Notes.md']);
+    });
+  });
+
   describe('the changes of the user', () => {
     it('saves, moves on the disk, tells it, then reads the tree again', async () => {
       const { backend, save, moved, say, top, tree } = await start();
@@ -119,7 +240,7 @@ describe('sc-documents', () => {
 
       await say('itemMove', { keys: ['Carte.png'], parent: 'Carnets', index: 0 });
       expect(moved).toHaveBeenLastCalledWith({ from: 'Carte.png', to: 'Carnets/Carte.png' });
-      // The order of a folder is the one of the names.
+      // Only its place in the folder changes: no document moves.
       await say('itemMove', { keys: ['Carnets/Carte.png'], parent: 'Carnets', index: 3 });
       expect(moved).toHaveBeenCalledTimes(2);
     });
@@ -222,10 +343,10 @@ describe('sc-documents', () => {
       app.backend.controls.writeFile('a.md', '');
       await app.settle();
       app.backend.controls.writeFile('b.md', '');
-      answers[0]([{ kind: 'file', path: 'a.md', type: 'markdown' }]);
+      answers[0]([{ kind: 'file', path: 'a.md', type: 'markdown', folder: 'a', children: null }]);
       await app.settle();
       expect(app.top()).toHaveLength(4);
-      answers[1]([{ kind: 'file', path: 'b.md', type: 'markdown' }]);
+      answers[1]([{ kind: 'file', path: 'b.md', type: 'markdown', folder: 'b', children: null }]);
       await app.settle();
       expect(app.top()).toEqual(['b.md']);
       expect(reads).toHaveBeenCalledTimes(2);
@@ -331,6 +452,17 @@ describe('sc-documents', () => {
       held.splice(0).forEach(resolve => resolve());
       await settle();
       expect(badges(nodes()[1])).toEqual([texts.tagsBadge, 'Nouveau']);
+    });
+
+    it('offers the free order first, and only sorts without a tag', async () => {
+      const open = await openProject();
+      open.backend.controls.writeFile('.scribouille/project.json', '{ "version": 1 }');
+      const { click, find } = await mount(open);
+      await click(find('[data-action="view"]')!);
+      expect(items(find)).toEqual(['sort:free', 'sort:name']);
+      expect(find('[data-id="sort:free"]')!.getAttribute('aria-checked')).toBe('true');
+      await click(find('[data-id="sort:name"]')!);
+      expect(storage.get(`sc-sort:${open.project.id}`)).toBe('name');
     });
 
     it('keeps the order of the tree of each project', async () => {

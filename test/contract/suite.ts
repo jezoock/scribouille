@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Backend } from '../../src/backend/backend';
 import { BackendError, type ErrorCode } from '../../src/backend/errors';
 import type { CommandError, Entry, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
+import names from './names.json';
 import paths from './paths.json';
 
 /**
@@ -38,7 +39,9 @@ const refusal = async (promise: Promise<unknown>): Promise<ErrorCode> => {
   return (reason as BackendError).details.code;
 };
 
-const flat = (entries: Entry[]): string[] => entries.flatMap(entry => [entry.path, ...(entry.kind === 'folder' ? flat(entry.children) : [])]).sort();
+const listed = (entries: Entry[]): string[] => entries.flatMap(entry => [entry.path, ...listed(entry.children ?? [])]);
+
+const flat = (entries: Entry[]) => listed(entries).sort();
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -159,10 +162,10 @@ export const describeDocuments = (create: () => Harness) => {
       });
       const tree = await backend.documents.tree(id);
       expect(tree.sort((a, b) => (a.path < b.path ? -1 : 1))).toEqual([
-        { kind: 'folder', path: 'Chapitres', children: [{ kind: 'file', path: 'Chapitres/01.md', type: 'markdown' }] },
-        { kind: 'file', path: 'carte.png', type: null },
-        { kind: 'file', path: 'film.fountain', type: 'screenplay' },
-        { kind: 'file', path: 'notes.TXT', type: 'plain' },
+        { kind: 'folder', path: 'Chapitres', children: [{ kind: 'file', path: 'Chapitres/01.md', type: 'markdown', folder: 'Chapitres/01', children: null }] },
+        { kind: 'file', path: 'carte.png', type: null, folder: null, children: null },
+        { kind: 'file', path: 'film.fountain', type: 'screenplay', folder: 'film', children: null },
+        { kind: 'file', path: 'notes.TXT', type: 'plain', folder: 'notes', children: null },
       ]);
     });
 
@@ -298,6 +301,231 @@ export const describeDocuments = (create: () => Harness) => {
       const { backend, openProject } = create();
       const { id } = await openProject('Roman', { 'a.md': new Uint8Array(100 * 2 ** 20 + 1) });
       expect(await refusal(backend.documents.read(id, 'a.md'))).toBe('tooLarge');
+    });
+  });
+};
+
+const projectFile = '.scribouille/project.json';
+const known = (content: Uint8Array | undefined) => JSON.parse(new TextDecoder().decode(content)) as { version: number; entries: Record<string, { tags: string[]; rank?: string }> };
+
+export const describePairs = (create: () => Harness) => {
+  describe('pairs', () => {
+    it('PAR-1: a document and the folder of its name are one entry', async () => {
+      const { backend, openProject } = create();
+      const { id } = await openProject('Roman', {
+        'Un.txt': '',
+        'Un.md': '',
+        'Un/a.md': '',
+        'Un/a/b.md': '',
+        // Neither another case, nor another writing of the accents, nor a file that is not a document.
+        'deux.md': '',
+        'Deux/a.md': '',
+        'été.md': '',
+        'e\u0301te\u0301/a.md': '',
+        'Trois.png': '',
+        'Trois/a.md': '',
+        // The name of its folder is taken.
+        'Quatre.md': '',
+        'Quatre': '',
+      });
+      const tree = await backend.documents.tree(id);
+      const find = (path: string) => tree.find(entry => entry.path === path);
+      expect(find('Un.md')).toMatchObject({ kind: 'file', type: 'markdown', folder: 'Un', children: [{ path: 'Un/a.md', folder: 'Un/a', children: [{ path: 'Un/a/b.md' }] }] });
+      expect(find('Un.txt')).toMatchObject({ folder: null, children: null });
+      expect(find('Un')).toBeUndefined();
+      for (const path of ['Deux', 'e\u0301te\u0301', 'Trois']) expect(find(path), path).toMatchObject({ kind: 'folder' });
+      for (const path of ['deux.md', 'été.md']) expect(find(path), path).toMatchObject({ children: null });
+      expect(find('Quatre.md')).toMatchObject({ folder: null });
+    });
+
+    it('PAR-2: moves, renames and trashes both parts, with their tags, under either path', async () => {
+      const { backend, openProject, readFile } = create();
+      const { id } = await openProject('Roman', { 'Un.md': 'un', 'Un/a.md': 'a', 'Archives/x.md': '' });
+      const { documents, tags } = backend;
+      const { id: tag } = await tags.create(id, 'Fini', 'green');
+      await tags.assign(id, 'Un.md', [tag]);
+      await tags.assign(id, 'Un/a.md', [tag]);
+
+      await documents.move(id, 'Un.md', 'Archives/Deux.txt');
+      expect(flat(await documents.tree(id))).toEqual(['Archives', 'Archives/Deux.txt', 'Archives/Deux/a.md', 'Archives/x.md']);
+      expect(readFile('Archives/Deux.txt')).toEqual(bytes('un'));
+      expect((await tags.list(id)).assigned).toEqual({ 'Archives/Deux.txt': [tag], 'Archives/Deux/a.md': [tag] });
+
+      await documents.move(id, 'Archives/Deux', 'Trois');
+      expect(flat(await documents.tree(id))).toEqual(['Archives', 'Archives/x.md', 'Trois.txt', 'Trois/a.md']);
+      expect(await refusal(documents.move(id, 'Trois.txt', 'Trois/Trois.txt'))).toBe('invalidPath');
+
+      await documents.trash(id, 'Trois.txt');
+      expect(flat(await documents.tree(id))).toEqual(['Archives', 'Archives/x.md']);
+      expect((await tags.list(id)).assigned).toEqual({});
+    });
+
+    it('PAR-3: a move neither makes a pair nor breaks one', async () => {
+      const { backend, openProject } = create();
+      const files = { 'Un.md': '', 'Un/a.md': '', 'Un.txt': '', 'Deux/a.md': '', 'Trois.md': '', 'Quatre.md': '', 'Cinq.txt': '', 'Cinq/a.md': '', 'Six.md': '' };
+      const { id } = await openProject('Roman', files);
+      const { documents } = backend;
+      const before = flat(await documents.tree(id));
+      for (const [from, to] of [
+        ['Trois.md', 'Deux.md'],
+        ['Deux', 'Trois'],
+        // The folder of another document.
+        ['Trois.md', 'Cinq.md'],
+        // The document that is there would take the folder.
+        ['Un.md', 'Un.fountain'],
+        ['Cinq.txt', 'Six.txt'],
+        // One of the parts has no place.
+        ['Un.md', 'Deux.md'],
+      ])
+        expect(await refusal(documents.move(id, from, to)), `${from} → ${to}`).toBe('alreadyExists');
+      expect(await refusal(documents.move(id, 'Cinq.txt', 'Cinq.png'))).toBe('notEditable');
+      // Neither does a creation take the folder of another document.
+      expect(await refusal(documents.create(id, 'Cinq.md', ''))).toBe('alreadyExists');
+      expect(flat(await documents.tree(id))).toEqual(before);
+
+      await documents.move(id, 'Cinq.txt', 'Cinq.fountain');
+      expect((await documents.tree(id)).find(({ path }) => path === 'Cinq.fountain')?.children).toHaveLength(1);
+      await documents.create(id, 'Deux.md', 'Le texte du dossier.');
+      expect((await documents.tree(id)).find(({ path }) => path === 'Deux.md')?.children).toHaveLength(1);
+    });
+
+    it('PAR-4: makes the folder of a document with its first child', async () => {
+      const { backend, openProject } = create();
+      const { id } = await openProject('Roman', { 'Un.md': '', 'Deux.md': '', 'Trois.md': '' });
+      const { documents } = backend;
+      await documents.create(id, 'Un/a.md', '');
+      await documents.createFolder(id, 'Deux/Notes');
+      await documents.move(id, 'Trois.md', 'Un/a/Trois.md');
+      expect(flat(await documents.tree(id))).toEqual(['Deux.md', 'Deux/Notes', 'Un.md', 'Un/a.md', 'Un/a/Trois.md']);
+
+      expect(await refusal(documents.move(id, 'Deux.md', 'Deux/Deux.md'))).toBe('invalidPath');
+      expect(await refusal(documents.move(id, 'Un/a/Trois.md', 'Un/a/Trois/Trois.md'))).toBe('invalidPath');
+      expect(await refusal(documents.create(id, 'Quatre/a.md', ''))).toBe('notFound');
+      expect(flat(await documents.tree(id))).toHaveLength(5);
+    });
+
+    it('PAR-5: follows the pairs that another application makes and breaks, with the tags and the place of both parts', async () => {
+      const { backend, openProject, writeFile, removeEntry } = create();
+      const { id } = await openProject('Roman', { 'Un/a.md': '', 'Zoé.md': '' });
+      const { documents, tags } = backend;
+      const draft = await tags.create(id, 'Brouillon', 'gray');
+      const final = await tags.create(id, 'Fini', 'green');
+      await tags.assign(id, 'Un', [draft.id]);
+      await documents.move(id, 'Un', 'Un', { path: 'Zoé.md', side: 'after' });
+
+      writeFile('Un.md', 'Le texte.');
+      expect((await documents.tree(id)).map(({ path }) => path)).toEqual(['Zoé.md', 'Un.md']);
+      expect((await tags.list(id)).assigned).toEqual({ 'Un.md': [draft.id] });
+      await tags.assign(id, 'Un.md', [final.id]);
+      expect((await tags.list(id)).assigned).toEqual({ 'Un.md': [final.id] });
+
+      removeEntry('Un.md');
+      expect((await documents.tree(id)).find(({ path }) => path === 'Un')).toMatchObject({ kind: 'folder' });
+    });
+  });
+};
+
+export const describeOrder = (create: () => Harness) => {
+  describe('order', () => {
+    const order = async ({ backend }: Harness, id: string, folder?: string) => {
+      const tree = await backend.documents.tree(id);
+      return (folder === undefined ? tree : tree.find(({ path }) => path === folder)!.children!).map(({ path }) => path.slice(path.lastIndexOf('/') + 1));
+    };
+
+    it('ORD-1: lists the folders, then the names as a French reader sorts them, until something is moved', async () => {
+      const harness = create();
+      const files = Object.fromEntries([...names].reverse().map(name => [`${name}.md`, '']));
+      const { id } = await harness.openProject('Roman', { ...files, 'zz/a.md': '', 'Notes 10/a.md': '', 'Notes 2/a.md': '', 'Яша.md': '', 'Яша/a.md': '' });
+      expect(await order(harness, id)).toEqual(['Notes 2', 'Notes 10', 'zz', ...names.map(name => `${name}.md`), 'Яша.md']);
+      expect(harness.readFile(projectFile)).toBeUndefined();
+    });
+
+    it('ORD-2: puts an entry before or after another one, and can move it there', async () => {
+      const harness = create();
+      const { id } = await harness.openProject('Roman', { 'a.md': 'a', 'b.md': 'b', 'c.md': 'c', 'Notes/x.md': 'x', 'Notes/y.md': 'y' });
+      const { documents } = harness.backend;
+      await documents.move(id, 'c.md', 'c.md', { path: 'a.md', side: 'before' });
+      expect(await order(harness, id)).toEqual(['Notes', 'c.md', 'a.md', 'b.md']);
+      // The folders are not put aside any more.
+      await documents.move(id, 'Notes', 'Notes', { path: 'a.md', side: 'after' });
+      expect(await order(harness, id)).toEqual(['c.md', 'a.md', 'Notes', 'b.md']);
+      await documents.move(id, 'c.md', 'Notes/c.md', { path: 'Notes/x.md', side: 'after' });
+      expect(await order(harness, id, 'Notes')).toEqual(['x.md', 'c.md', 'y.md']);
+      expect(harness.readFile('Notes/c.md')).toEqual(bytes('c'));
+
+      const { documents: refused } = harness.backend;
+      expect(await refusal(refused.move(id, 'a.md', 'Notes/a.md', { path: 'b.md', side: 'after' }))).toBe('notFound');
+      expect(await refusal(refused.move(id, 'a.md', 'a.md', { path: 'a.md', side: 'after' }))).toBe('notFound');
+      expect(await refusal(refused.move(id, 'a.md', 'a.md', { path: '../b.md', side: 'after' }))).not.toBe('notFound');
+      expect(await order(harness, id)).toEqual(['a.md', 'Notes', 'b.md']);
+    });
+
+    it('ORD-3: changes the entry that moves and the ones that need a rank, and nothing when the place is the same', async () => {
+      const harness = create();
+      const { id } = await harness.openProject('Roman', { 'a.md': '', 'b.md': '', 'c.md': '', 'd.md': '', 'Notes/x.md': '' });
+      const { documents } = harness.backend;
+      const ranks = () => Object.fromEntries(Object.entries(known(harness.readFile(projectFile)).entries).map(([path, { rank }]) => [path, rank]));
+
+      await documents.move(id, 'c.md', 'c.md', { path: 'b.md', side: 'after' });
+      expect(harness.readFile(projectFile)).toBeUndefined();
+
+      await documents.move(id, 'c.md', 'c.md', { path: 'a.md', side: 'after' });
+      const first = ranks();
+      expect(Object.keys(first).sort()).toEqual(['Notes', 'a.md', 'c.md']);
+      await documents.move(id, 'c.md', 'c.md', { path: 'Notes', side: 'before' });
+      expect(await order(harness, id)).toEqual(['c.md', 'Notes', 'a.md', 'b.md', 'd.md']);
+      expect(ranks()).toEqual({ ...first, 'c.md': expect.any(String) });
+
+      // The rank follows a new name, and not a move to another folder.
+      await documents.move(id, 'c.md', 'C2.md');
+      expect(await order(harness, id)).toEqual(['C2.md', 'Notes', 'a.md', 'b.md', 'd.md']);
+      await documents.move(id, 'C2.md', 'Notes/C2.md');
+      expect(Object.keys(ranks()).sort()).toEqual(['Notes', 'a.md']);
+      expect(known(harness.readFile(projectFile)).version).toBe(1);
+    });
+
+    it('ORD-3: finds room for any number of moves', async () => {
+      const harness = create();
+      const all = Array.from({ length: 60 }, (_, at) => `${at}.md`);
+      const { id } = await harness.openProject('Roman', Object.fromEntries(all.map(path => [path, ''])));
+      const expected = [...all];
+      const put = async (path: string, beside: string, side: 'before' | 'after') => {
+        await harness.backend.documents.move(id, path, path, { path: beside, side });
+        expected.splice(expected.indexOf(path), 1);
+        expected.splice(expected.indexOf(beside) + Number(side === 'after'), 0, path);
+      };
+      for (let turn = 0; turn < 400; turn++) await put(all[(turn * 7) % 59], all[59], turn % 2 ? 'before' : 'after');
+      for (let turn = 0; turn < 300; turn++) await put(expected[59], expected[0], 'before');
+      expect(await order(harness, id)).toEqual(expected);
+      const lengths = Object.values(known(harness.readFile(projectFile)).entries).map(({ rank }) => rank?.length ?? 0);
+      expect(Math.max(...lengths)).toBeLessThanOrEqual(64);
+    });
+
+    it('ORD-4: does without a rank that is not one, and keeps the order the same when two are equal', async () => {
+      const harness = create();
+      const entry = (rank: unknown) => ({ tags: [], rank });
+      const { id } = await harness.openProject('Roman', { 'a.md': '', 'b.md': '', 'c.md': '', 'd.md': '', 'e.md': '', 'f.md': '', 'g.md': '' });
+      const entries = {
+        'g.md': entry('b'),
+        'f.md': entry('b'),
+        'a.md': entry(3),
+        'b.md': entry('b0'),
+        'c.md': entry('A é'),
+        'd.md': entry(''),
+        'e.md': entry('b'.repeat(100_000)),
+        'absent.md': entry('c'),
+      };
+      harness.writeFile(projectFile, JSON.stringify({ version: 1, entries }));
+      expect(await order(harness, id)).toEqual(['f.md', 'g.md', 'a.md', 'b.md', 'c.md', 'd.md', 'e.md']);
+
+      await harness.backend.documents.move(id, 'a.md', 'a.md', { path: 'f.md', side: 'after' });
+      expect(await order(harness, id)).toEqual(['f.md', 'a.md', 'g.md', 'b.md', 'c.md', 'd.md', 'e.md']);
+      const after = known(harness.readFile(projectFile)).entries;
+      for (const path of ['b.md', 'c.md', 'e.md', 'absent.md'] as const) expect(after[path], path).toEqual(entries[path]);
+
+      harness.writeFile(projectFile, '{');
+      expect(await order(harness, id)).toEqual(['a.md', 'b.md', 'c.md', 'd.md', 'e.md', 'f.md', 'g.md']);
+      expect(await refusal(harness.backend.documents.move(id, 'g.md', 'g.md', { path: 'a.md', side: 'before' }))).toBe('projectFileInvalid');
     });
   });
 };
@@ -679,6 +907,8 @@ export const describeWindow = (create: () => Harness) => {
 export const describeBackend = (create: () => Harness) => {
   describeProjects(create);
   describeDocuments(create);
+  describePairs(create);
+  describeOrder(create);
   describeTags(create);
   describeLlm(create);
   describeGit(create);

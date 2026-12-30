@@ -1,9 +1,12 @@
 import type { Documents } from '../backend';
-import { documentTypes, type DocumentType, type Entry } from '../generated';
+import { nameOf, splitName, typeOfName } from '../../names';
+import type { Entry } from '../generated';
 import type { Disk } from './disk';
-import { isEntryPath, isInside, parentOf } from './paths';
-import { fail, type State } from './state';
-import { moveTags } from './tags';
+import { putBeside, setRank, sortNodes } from './order';
+import { childrenOf, documentOf, folderOf, nodeAt, nodesOf } from './pairs';
+import { isInside, parentOf } from './paths';
+import { fail, type Folder, type State } from './state';
+import { readFile, relocate, updateFile, type ProjectFile } from './tags';
 
 /** What a file keeps when its text changes. */
 interface Format {
@@ -14,12 +17,7 @@ interface Format {
 
 const newFormat: Format = { bom: false, lineEnd: '\n', finalNewline: true };
 
-const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-
-export const typeOf = (path: string): DocumentType | null => {
-  const [, extension] = /^.+\.([^.]+)$/.exec(nameOf(path)) ?? [];
-  return (extension && documentTypes[extension.toLowerCase()]) || null;
-};
+export const typeOf = (path: string) => typeOfName(nameOf(path));
 
 /** In bytes. */
 const largestFile = 100 * 2 ** 20;
@@ -47,11 +45,22 @@ const encode = (text: string, { bom, lineEnd, finalNewline }: Format): Uint8Arra
   return new TextEncoder().encode((bom ? '\ufeff' : '') + lines.replaceAll('\n', lineEnd));
 };
 
-const treeOf = (disk: Disk, folder: string): Entry[] =>
-  disk
-    .paths()
-    .filter(path => parentOf(path) === folder && isEntryPath(path))
-    .map(path => (disk.isFolder(path) ? { kind: 'folder', path, children: treeOf(disk, path) } : { kind: 'file', path, type: typeOf(path) }));
+const treeOf = (disk: Disk, file: ProjectFile, folder: string): Entry[] =>
+  sortNodes(
+    file,
+    nodesOf(childrenOf(disk, folder), path => disk.isFolder(path)),
+  ).map(({ kind, path, folder, hasFolder }) =>
+    kind === 'folder' ? { kind, path, children: treeOf(disk, file, path) } : { kind, path, type: typeOf(path), folder, children: hasFolder ? treeOf(disk, file, folder!) : null },
+  );
+
+/** Without a file that can be read, the order is the one of the names. */
+const readOrder = (folder: Folder): ProjectFile => {
+  try {
+    return readFile(folder);
+  } catch {
+    return { version: 1, tags: {}, entries: {} };
+  }
+};
 
 export const simulateDocuments = (state: State): Documents => {
   // A revision is a number for the bytes, then the format, so that a document keeps its format even when a write leaves it empty.
@@ -79,36 +88,63 @@ export const simulateDocuments = (state: State): Documents => {
     return revisionOf(bytes, format);
   };
 
-  /** Checks that nothing is at a path, and that its folder exists. */
+  /** Checks that nothing is at a path, and that its folder exists, or is the one of a document. */
   const checkFree = (disk: Disk, path: string) => {
     if (disk.has(path)) fail({ code: 'alreadyExists', path });
-    if (!disk.isFolder(parentOf(path))) fail({ code: 'notFound', path: parentOf(path) });
+    const parent = parentOf(path);
+    if (!disk.isFolder(parent) && (disk.has(parent) || !documentOf(parent, childrenOf(disk, parentOf(parent))))) fail({ code: 'notFound', path: parent });
   };
 
   return {
     async tree(project) {
-      const { disk } = await state.startIn(project);
-      return treeOf(disk, '');
+      const folder = await state.startIn(project);
+      return treeOf(folder.disk, readOrder(folder), '');
     },
     async createFolder(project, path) {
       const { disk } = await state.startIn(project, path);
       checkFree(disk, path);
       disk.addFolder(path);
     },
-    async move(project, from, to) {
-      const folder = await state.startIn(project, from, to);
-      if (!folder.disk.has(from)) fail({ code: 'notFound', path: from });
-      if (from === to) return;
-      if (isInside(to, from)) fail({ code: 'invalidPath', path: to });
-      checkFree(folder.disk, to);
-      moveTags(folder, from, to);
-      folder.disk.move(from, to);
+    async move(project, from, to, beside) {
+      const folder = await state.startIn(project, from, to, ...(beside ? [beside.path] : []));
+      const { disk } = folder;
+      const node = nodeAt(disk, from);
+      // The folder of a pair names its document.
+      const target = from === node.path ? to : to + splitName(nameOf(node.path))[1];
+      if (target === node.path && !beside) return;
+      if (node.hasFolder && node.kind === 'file' && !typeOf(target)) fail({ code: 'notEditable', path: target });
+      if (isInside(target, node.path) || (node.folder && isInside(target, node.folder))) fail({ code: 'invalidPath', path: target });
+
+      const moves = [[node.path, target]];
+      if (node.kind === 'file' && node.hasFolder) moves.push([node.folder!, folderOf(target)]);
+      const changes = moves.filter(([before, after]) => before !== after);
+      changes.forEach(([, after]) => checkFree(disk, after));
+
+      const siblings = childrenOf(disk, parentOf(target)).filter(path => !moves.some(([before]) => before === path));
+      const moved = new Map(moves.map(([before, after]) => [after, disk.isFolder(before)]));
+      const nodes = nodesOf([...siblings, ...moved.keys()], path => moved.get(path) ?? disk.isFolder(path));
+      const next = nodes.find(({ path }) => path === target);
+      // A folder would get another document, or a document another folder.
+      if (!next) fail({ code: 'alreadyExists', path: documentOf(target, siblings)! });
+      if (next!.hasFolder !== node.hasFolder) fail({ code: 'alreadyExists', path: node.hasFolder ? documentOf(folderOf(target), siblings)! : next!.folder! });
+      if (beside && !nodes.some(other => other !== next && (other.path === beside.path || (other.hasFolder && other.folder === beside.path))))
+        fail({ code: 'notFound', path: beside.path });
+
+      updateFile(folder, file => {
+        changes.forEach(([before, after]) => relocate(file, before, after));
+        // A rank has no meaning in another folder.
+        if (parentOf(target) !== parentOf(node.path)) setRank(file, next!);
+        if (beside) putBeside(file, nodes, next!, beside);
+      });
+      disk.addFolder(parentOf(target));
+      changes.forEach(([before, after]) => disk.move(before, after));
     },
     async trash(project, path) {
       const folder = await state.startIn(project, path);
-      if (!folder.disk.has(path)) fail({ code: 'notFound', path });
-      moveTags(folder, path, null);
-      folder.disk.remove(path);
+      const node = nodeAt(folder.disk, path);
+      const parts = node.hasFolder ? [node.path, node.folder!] : [node.path];
+      updateFile(folder, file => parts.forEach(part => relocate(file, part, null)));
+      parts.forEach(part => folder.disk.remove(part));
     },
     async read(project, path) {
       const { disk } = await state.startIn(project, path);
@@ -128,6 +164,10 @@ export const simulateDocuments = (state: State): Documents => {
       const { disk } = await state.startIn(project, path);
       if (!typeOf(path)) fail({ code: 'notEditable', path });
       checkFree(disk, path);
+      const siblings = childrenOf(disk, parentOf(path));
+      const other = disk.isFolder(folderOf(path)) && documentOf(folderOf(path), siblings);
+      // It would take the folder of another document.
+      if (other && documentOf(folderOf(path), [...siblings, path]) === path) fail({ code: 'alreadyExists', path: other });
       return writeFile(disk, path, text, newFormat);
     },
   };

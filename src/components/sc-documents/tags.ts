@@ -1,5 +1,6 @@
 // The tags of the entries: how they are ordered, and which entries a filter shows. No state, no page.
 import type { Entry, EntryPath, ProjectTags, Tag, TagColor, TagId } from '../../backend/generated';
+import { contentsOf } from '../../names';
 
 /** In the order they are offered: the first one that no tag has is the color of a new tag. */
 export const tagColors: readonly TagColor[] = ['blue', 'orange', 'green', 'purple', 'red', 'gray'];
@@ -37,7 +38,7 @@ export interface Filtered {
 }
 
 /**
- * What a filter shows: the entries that have one of the tags, a folder with all it holds, and the folders that lead to them. `kept`
+ * What a filter shows: the entries that have one of the tags with all they hold, and the ones that lead to them. `kept`
  * are shown too: what the user made or changed since the filter was set.
  */
 export const filterEntries = (entries: Entry[], byPath: Map<EntryPath, Tag[]>, wanted: readonly TagId[], kept: readonly EntryPath[] = []): Filtered => {
@@ -46,20 +47,21 @@ export const filterEntries = (entries: Entry[], byPath: Map<EntryPath, Tag[]>, w
   let found = false;
   const showAll = (entry: Entry) => {
     shown.add(entry.path);
-    if (entry.kind === 'folder') entry.children.forEach(showAll);
+    entry.children?.forEach(showAll);
   };
   const keep = new Set(kept);
   /** Whether the entry is shown. */
   const visit = (entry: Entry): boolean => {
+    const folder = contentsOf(entry);
     if (hasOneOf(byPath.get(entry.path), wanted)) {
       found = true;
       showAll(entry);
-      if (entry.kind === 'folder') open.push(entry.path);
+      if (folder) open.push(folder);
       return true;
     }
     // Every child is visited, whatever the first ones say.
-    const leads = entry.kind === 'folder' && entry.children.map(visit).includes(true);
-    if (leads) open.push(entry.path);
+    const leads = !!entry.children?.map(visit).includes(true);
+    if (leads) open.push(folder!);
     if (leads || keep.has(entry.path)) shown.add(entry.path);
     return shown.has(entry.path);
   };

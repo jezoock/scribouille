@@ -44,6 +44,9 @@ const errors: ErrorTexts = {
   tooLarge: ({ path }) => `«\u00a0${path}\u00a0» dépasse 100\u00a0Mo. C’est trop pour Scribouille, qui le laisse tel quel.`,
   accessDenied: ({ path }) => `L’accès à «\u00a0${path}\u00a0» est refusé.`,
   trashUnavailable: ({ path }) => `«\u00a0${path}\u00a0» ne peut pas aller à la corbeille. Il n’a pas été supprimé.`,
+  moveIncomplete: ({ path, folder }) =>
+    `«\u00a0${path}\u00a0» n’a pas pu suivre ce qu’il contient, qui est maintenant dans «\u00a0${folder}\u00a0». Rien n’est perdu, mais les deux sont séparés.`,
+  trashIncomplete: ({ path }) => `Ce que contenait «\u00a0${path}\u00a0» est à la corbeille, mais pas son texte, qui est resté à sa place.`,
   diskFailed: ({ detail }) => `Le disque a renvoyé une erreur\u00a0: ${detail}`,
 
   projectNotOpen: () => 'Ce projet n’est pas ouvert.',
@@ -119,6 +122,8 @@ export const fr = {
   newScreenplay: 'Nouveau scénario',
   newPlainText: 'Nouveau texte brut',
   newFolder: 'Nouveau dossier',
+  newInside: 'Nouveau document à l’intérieur',
+  giveText: 'Donner un texte à ce dossier',
   nodeActions: 'Renommer, déplacer, supprimer',
   nodeMenu: (name: string) => `Actions sur «\u00a0${name}\u00a0»`,
   insideFolder: (name: string) => `Dans «\u00a0${name}\u00a0»`,
@@ -152,7 +157,8 @@ export const fr = {
   move: 'Déplacer',
   cancel: 'Annuler',
   treeLabels: {
-    instructions: 'Pour déplacer un élément\u00a0: appuyez sur Ctrl ou Commande et X, allez à sa destination, puis appuyez sur Ctrl ou Commande et V. Échap annule.',
+    instructions:
+      'Pour déplacer un élément\u00a0: appuyez sur Ctrl ou Commande et X, allez à sa destination, puis appuyez sur Ctrl ou Commande et V. Échap annule. Alt et les flèches haut et bas changent sa place dans son dossier.',
     grabbed: '{label} est prêt à être déplacé.',
     moved: '{label} déplacé dans {parent}.',
     movedToTop: '{label} déplacé à la racine du projet.',
@@ -173,9 +179,10 @@ export const fr = {
   tagsTitle: (names: string[]) => `Tags\u00a0: ${names.join(', ')}`,
   newTag: 'Nouveau tag…',
   manageTags: 'Gérer les tags…',
-  viewMenu: 'Filtrer et trier par tag',
+  viewMenu: 'Filtrer et trier',
   filterGroup: 'Afficher avec l’un de ces tags',
   sortGroup: 'Trier',
+  sortFreely: 'Ordre libre',
   sortByName: 'Par nom',
   sortByTag: 'Par tag',
   activeFilter: (names: string[]) => `${names.length > 1 ? 'Tags' : 'Tag'}\u00a0: ${names.join(' ou ')}`,

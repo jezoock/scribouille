@@ -35,7 +35,7 @@ export const createTauriBackend = (): Backend => ({
   documents: {
     tree: project => call('tree_read', { project }),
     createFolder: (project, path) => run('folder_create', { project, path }),
-    move: (project, from, to) => run('entry_move', { project, from, to }),
+    move: (project, from, to, beside) => run('entry_move', { project, from, to, beside: beside ?? null }),
     trash: (project, path) => run('entry_trash', { project, path }),
     read: (project, path) => call('document_read', { project, path }),
     write: (project, path, text, base) => call('document_write', { project, path, text, base }),

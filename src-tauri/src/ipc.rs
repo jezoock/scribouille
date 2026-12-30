@@ -9,7 +9,7 @@ use std::any::TypeId;
 use tauri::ipc::{Channel, CommandArg, CommandItem, Invoke, InvokeError};
 use tauri::{AppHandle, Emitter, Runtime};
 
-use crate::documents::{DocumentContent, Entry, Revision};
+use crate::documents::{Beside, DocumentContent, Entry, Revision};
 use crate::error::{Error, Result};
 use crate::git::{ConflictSide, GitStatus, OtherVersion, Repository, SyncProgress};
 use crate::llm::{Provider, RunEvent, RunId, RunRequest};

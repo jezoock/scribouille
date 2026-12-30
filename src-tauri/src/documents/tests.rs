@@ -22,7 +22,15 @@ impl Opened {
     }
 
     fn rename(&self, from: &str, to: &str) -> Result<()> {
-        rename(self.app(), self.id(), path(from), path(to))
+        rename(self.app(), self.id(), path(from), path(to), None)
+    }
+
+    fn put(&self, from: &str, to: &str, side: Side, other: &str) -> Result<()> {
+        let beside = Beside {
+            path: path(other),
+            side,
+        };
+        rename(self.app(), self.id(), path(from), path(to), Some(beside))
     }
 
     fn trash(&self, at: &str) -> Result<()> {
@@ -30,6 +38,13 @@ impl Opened {
     }
 
     fn tree(&self) -> Vec<String> {
+        let mut paths = self.order();
+        paths.sort();
+        paths
+    }
+
+    /// Every entry, in the order of the project.
+    fn order(&self) -> Vec<String> {
         fn add(entries: Vec<Entry>, paths: &mut Vec<String>) {
             for entry in entries {
                 match entry {
@@ -37,13 +52,15 @@ impl Opened {
                         paths.push(path.to_string());
                         add(children, paths);
                     }
-                    Entry::File { path, .. } => paths.push(path.to_string()),
+                    Entry::File { path, children, .. } => {
+                        paths.push(path.to_string());
+                        add(children.unwrap_or_default(), paths);
+                    }
                 }
             }
         }
         let mut paths = Vec::new();
         add(tree(self.app(), self.id()).expect("the tree"), &mut paths);
-        paths.sort();
         paths
     }
 }
@@ -83,23 +100,29 @@ fn doc_2_the_tree_has_the_folders_and_the_files_with_their_type() {
     entries.sort_by_key(|entry| match entry {
         Entry::Folder { path, .. } | Entry::File { path, .. } => path.to_string(),
     });
-    let file = |at: &str, document_type| Entry::File {
+    let file = |at: &str, document_type, folder: Option<&str>| Entry::File {
         path: path(at),
         document_type,
+        folder: folder.map(path),
+        children: None,
     };
     assert_eq!(
         entries,
         [
             Entry::Folder {
                 path: path("Chapitres"),
-                children: vec![file("Chapitres/01.md", Some(DocumentType::Markdown))]
+                children: vec![file(
+                    "Chapitres/01.md",
+                    Some(DocumentType::Markdown),
+                    Some("Chapitres/01")
+                )]
             },
             Entry::Folder {
                 path: path("Vide"),
                 children: vec![]
             },
-            file("carte.png", None),
-            file("notes.TXT", Some(DocumentType::Plain)),
+            file("carte.png", None, None),
+            file("notes.TXT", Some(DocumentType::Plain), Some("notes")),
         ]
     );
 }
@@ -505,6 +528,373 @@ fn doc_10_an_entry_goes_to_the_trash_with_what_it_holds() {
     computer.remove_trash();
     assert_eq!(code(project.trash("Notes 2")), "trashUnavailable");
     assert_eq!(project.all_files(), ["Notes 2", "Notes 2/a.md"]);
+}
+
+#[test]
+fn par_1_a_document_and_its_folder_are_one_entry() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[
+            ("Un.md", b""),
+            ("Un/a.md", b""),
+            ("Un.txt", b""),
+            ("Deux.md", b""),
+            ("Trois.png", b""),
+            ("Trois/a.md", b""),
+        ],
+    );
+    assert_eq!(
+        project.order(),
+        [
+            "Trois",
+            "Trois/a.md",
+            "Deux.md",
+            "Trois.png",
+            "Un.md",
+            "Un/a.md",
+            "Un.txt"
+        ]
+    );
+    let entries = tree(project.app(), project.id()).expect("the tree");
+    let folders = entries.iter().filter_map(|entry| match entry {
+        Entry::File { folder, children, .. } => {
+            Some((folder.as_ref().map(EntryPath::as_str), children.as_ref().map(Vec::len)))
+        }
+        Entry::Folder { .. } => None,
+    });
+    assert_eq!(
+        folders.collect::<Vec<_>>(),
+        [(Some("Deux"), None), (None, None), (Some("Un"), Some(1)), (None, None)]
+    );
+}
+
+#[test]
+fn par_1_a_folder_that_is_a_link_makes_no_pair() {
+    let computer = Computer::new();
+    let outside = computer.folder("Ailleurs", &[("secret.md", b"secret")]);
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Notes/a.md", b"a"), ("Deux.md", b"deux")]);
+    if !link(&outside, &project.folder.join("Un")) {
+        return;
+    }
+    link(&project.folder.join("Notes"), &project.folder.join("Deux"));
+    assert_eq!(project.tree(), ["Deux.md", "Notes", "Notes/a.md", "Un.md"]);
+    let folder = |at: &str| node_at(&project.shared(), &path(at)).expect("an entry").folder;
+    assert_eq!([folder("Un.md"), folder("Deux.md")], [None, None]);
+
+    assert_eq!(code(project.create("Un/b.md", "")), "outsideProject");
+    assert_eq!(code(project.rename("Deux.md", "Un/Deux.md")), "outsideProject");
+    // The document goes alone, and the link stays.
+    project.rename("Un.md", "Trois.md").expect("moved");
+    project.trash("Trois.md").expect("in the trash");
+    assert!(project
+        .folder
+        .join("Un")
+        .symlink_metadata()
+        .expect("a link")
+        .is_symlink());
+    assert_eq!(fs::read(outside.join("secret.md")).expect("still there"), b"secret");
+}
+
+#[test]
+fn par_2_both_parts_move_together() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Un/a.md", b"a"), ("Notes/x.md", b"x")]);
+    project.rename("Un.md", "Notes/Deux.txt").expect("moved");
+    assert_eq!(
+        project.all_files(),
+        ["Notes", "Notes/Deux", "Notes/Deux.txt", "Notes/Deux/a.md", "Notes/x.md"]
+    );
+    assert_eq!(project.read_file("Notes/Deux.txt"), b"un");
+    project.rename("Notes/Deux", "deux").expect("moved");
+    // Another case, for both.
+    project.rename("deux.txt", "DEUX.txt").expect("moved");
+    assert_eq!(
+        project.all_files(),
+        ["DEUX", "DEUX.txt", "DEUX/a.md", "Notes", "Notes/x.md"]
+    );
+
+    for to in ["DEUX/DEUX.txt", "DEUX/b/c.txt", "DEUX.txt/a.txt"] {
+        assert_eq!(code(project.rename("DEUX.txt", to)), "invalidPath", "{to}");
+    }
+    project.trash("DEUX.txt").expect("in the trash");
+    assert_eq!(project.all_files(), ["Notes", "Notes/x.md"]);
+    assert_eq!(computer.trashed(), 2);
+}
+
+/// On Windows, both names are the same place for the disk. For the project they never make a pair, and nothing is replaced.
+#[test]
+fn par_1_a_folder_of_another_case_stays_apart() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("un/a.md", b"a"), ("Deux.md", b"deux")]);
+    assert_eq!(project.order(), ["un", "un/a.md", "Deux.md", "Un.md"]);
+
+    project.create("Un/b.md", "b").expect("created");
+    let _ = project.create("Un/a.md", "autre");
+    let _ = project.rename("Deux.md", "UN.md");
+    project.rename("Un.md", "Trois.md").expect("moved");
+    assert_eq!(project.read_file("Trois.md"), b"un");
+    assert_eq!(project.read_file("un/a.md"), b"a");
+    let files = project.all_files();
+    assert!(
+        files.contains(&"Deux.md".into()) || files.contains(&"UN.md".into()),
+        "{files:?}"
+    );
+    project.trash("un").expect("in the trash");
+    assert_eq!(project.read_file("Trois.md"), b"un");
+}
+
+/// The folder has the longest name of the disk, that the one of the document would exceed.
+#[test]
+fn par_2_the_folder_comes_back_when_the_document_cannot_follow() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Un/a.md", b"a"), ("Deux.md", b"")]);
+    let before = project.all_files();
+    let long = "a".repeat(254);
+    let refused = code(project.rename("Un.md", &format!("{long}.md")));
+    assert!(["invalidPath", "notFound"].contains(&refused.as_str()), "{refused}");
+    // In the folder that a document does not have yet.
+    assert!(project.rename("Un.md", &format!("Deux/{long}.md")).is_err());
+    assert_eq!(project.all_files(), before);
+    assert_eq!(project.read_file("Un/a.md"), b"a");
+}
+
+#[test]
+fn par_2_both_parts_come_back_when_project_json_cannot_be_written() {
+    let computer = Computer::new();
+    let file = br#"{ "version": 1, "entries": { "Un.md": { "rank": "i" }, "Un/a.md": { "rank": "i" } } }"#;
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Un/a.md", b"a"), (PROJECT_FILE, file)]);
+    let before = project.all_files();
+    let at = project.folder.join(PROJECT_FILE);
+    let writable = fs::metadata(&at).expect("the file").permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&at, read_only).expect("read-only");
+
+    assert_eq!(code(project.rename("Un.md", "Deux.md")), "accessDenied");
+    assert_eq!(project.all_files(), before);
+    assert_eq!(project.read_file(PROJECT_FILE), file);
+    fs::set_permissions(&at, writable).expect("writable");
+}
+
+#[test]
+fn par_2_what_does_not_come_back_is_told() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Un/a.md", b"a")]);
+    let shared = project.shared();
+    let room = Room::of(&shared, &path("Deux.md")).expect("a room");
+    let part = |from: &str, to: &str| Move::new(&shared, &room, path(from), path(to)).expect("a part");
+    let parts = [part("Un", "Deux"), part("Un.md", "Deux.md")];
+    assert!(parts.iter().all(|part| part.rename(&part.source, &part.target).is_ok()));
+    // Another application takes the place of the folder meanwhile.
+    project.write_file("Un", b"");
+    assert_eq!(put_back(&parts), 1);
+    assert_eq!(
+        separated(&parts),
+        Error::MoveIncomplete {
+            path: "Un.md".into(),
+            folder: "Deux".into()
+        }
+    );
+    assert_eq!(project.all_files(), ["Deux", "Deux/a.md", "Un", "Un.md"]);
+}
+
+/// The disk as a crash leaves it between the two parts: the folder is at its new name, and nothing else has changed.
+#[test]
+fn par_2_a_crash_between_the_two_parts_loses_nothing() {
+    let computer = Computer::new();
+    let file = br#"{ "version": 1, "entries": { "Un.md": { "rank": "i" }, "Un/a.md": { "rank": "i" } } }"#;
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Un/a.md", b"a"), (PROJECT_FILE, file)]);
+    fs::rename(project.folder.join("Un"), project.folder.join("Deux")).expect("moved");
+
+    assert_eq!(project.order(), ["Un.md", "Deux", "Deux/a.md"]);
+    assert_eq!(project.read("Un.md").expect("a document").text, "un");
+    assert_eq!(project.read("Deux/a.md").expect("a document").text, "a");
+    assert_eq!(project.read_file(PROJECT_FILE), file);
+    // Neither is taken for the other part by a move.
+    assert_eq!(code(project.rename("Un.md", "Deux.md")), "alreadyExists");
+    project.rename("Un.md", "Trois.md").expect("moved");
+    assert_eq!(project.tree(), ["Deux", "Deux/a.md", "Trois.md"]);
+}
+
+#[test]
+fn par_2_the_trash_tells_when_only_one_part_could_go() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Un.md", b"un"), ("Un/a.md", b"a")]);
+    computer.keep_from_trash("Un");
+    assert_eq!(code(project.trash("Un.md")), "trashUnavailable");
+    assert_eq!(project.all_files(), ["Un", "Un.md", "Un/a.md"]);
+
+    computer.keep_from_trash("Un.md");
+    computer.settle();
+    assert_eq!(code(project.trash("Un.md")), "trashIncomplete");
+    assert_eq!(project.all_files(), ["Un.md"]);
+    assert_eq!(computer.trashed(), 1);
+    // The page learns it as a change of another application: it asked for something else.
+    computer.wait_for_change(|change| change["paths"] == serde_json::json!(["Un"]));
+}
+
+#[test]
+fn par_3_a_move_neither_makes_a_pair_nor_breaks_one() {
+    let computer = Computer::new();
+    let files: Vec<_> = [
+        "Un.md",
+        "Un/a.md",
+        "Un.txt",
+        "Deux/a.md",
+        "Trois.md",
+        "Cinq.txt",
+        "Cinq/a.md",
+        "Six.md",
+        "image.png",
+    ]
+    .map(|path| (path, &b""[..]))
+    .into();
+    let project = computer.open("Roman", &files);
+    let before = project.all_files();
+    let refused = |from: &str, to: &str, path: &str| {
+        let result = project.rename(from, to);
+        assert_eq!(result, Err(Error::AlreadyExists { path: path.into() }), "{from} {to}");
+    };
+    refused("Trois.md", "Deux.md", "Deux");
+    refused("Un/a.md", "Deux.md", "Deux");
+    refused("image.png", "Deux.txt", "Deux");
+    refused("Deux", "Trois", "Trois.md");
+    refused("Trois.md", "Cinq.md", "Cinq");
+    refused("Un.md", "Un.fountain", "Un.txt");
+    refused("Cinq.txt", "Six.txt", "Six.md");
+    refused("Un.md", "Deux.md", "Deux");
+    assert_eq!(code(project.rename("Cinq.txt", "Cinq.png")), "notEditable");
+    assert_eq!(
+        project.create("Cinq.md", ""),
+        Err(Error::AlreadyExists {
+            path: "Cinq.txt".into()
+        })
+    );
+    assert_eq!(project.all_files(), before);
+
+    // Beside a pair that keeps its document.
+    project.rename("Trois.md", "Un.fountain").expect("moved");
+    project.rename("Un.txt", "Trois.txt").expect("moved");
+    project.rename("Cinq.txt", "Cinq.md").expect("moved");
+    project.create("Cinq.txt", "").expect("created");
+    project.create("Deux.txt", "").expect("created");
+    let pair = |at: &str| node_at(&project.shared(), &path(at)).expect("an entry").path;
+    assert_eq!(
+        [pair("Un"), pair("Cinq"), pair("Deux")],
+        [path("Un.md"), path("Cinq.md"), path("Deux.txt")]
+    );
+}
+
+#[test]
+fn par_4_the_first_child_makes_the_folder_of_a_document() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("Un.md", b""), ("Deux.md", b""), ("image.png", b"")]);
+    computer.settle();
+    project.create("Un/a.md", "a").expect("created");
+    project.create_folder("Un/a/Notes").expect("created");
+    project.rename("Deux.md", "Un/a/Notes/Deux.md").expect("moved");
+    project.rename("image.png", "Un/a/Notes/Deux/image.png").expect("moved");
+    assert_eq!(
+        project.tree(),
+        [
+            "Un.md",
+            "Un/a.md",
+            "Un/a/Notes",
+            "Un/a/Notes/Deux.md",
+            "Un/a/Notes/Deux/image.png"
+        ]
+    );
+    // The page did it all.
+    assert_eq!(computer.changes(), Vec::<serde_json::Value>::new());
+
+    // Nothing is left of a creation that fails.
+    assert_eq!(code(project.create("Un/a/Notes/Deux.md", "")), "alreadyExists");
+    assert!(project
+        .create(&format!("Un/a/Notes/b/{}.md", "b".repeat(300)), "")
+        .is_err());
+    project.create("b.md", "").expect("created");
+    assert!(project.create(&format!("b/{}.md", "b".repeat(300)), "").is_err());
+    assert!(!project.folder.join("b").exists());
+    assert_eq!(code(project.create("absent/a.md", "")), "notFound");
+    assert_eq!(code(project.rename("b.md", "b/b.md")), "invalidPath");
+}
+
+#[test]
+fn ord_2_an_entry_moves_and_gets_its_place_at_once() {
+    let computer = Computer::new();
+    let project = computer.open(
+        "Roman",
+        &[
+            ("Notes/a.md", b""),
+            ("Notes/b.md", b""),
+            ("c.md", b"c"),
+            ("c/d.md", b"d"),
+        ],
+    );
+    project
+        .put("c.md", "Notes/c.md", Side::Before, "Notes/a.md")
+        .expect("moved");
+    assert_eq!(
+        project.order(),
+        ["Notes", "Notes/c.md", "Notes/c/d.md", "Notes/a.md", "Notes/b.md"]
+    );
+    project
+        .put("Notes/a.md", "Notes/a.md", Side::After, "Notes/b.md")
+        .expect("moved");
+    assert_eq!(project.order()[3..], ["Notes/b.md", "Notes/a.md"]);
+
+    let before = project.all_files();
+    for (to, other) in [
+        ("a.md", "Notes/b.md"),
+        ("Notes/a.md", "Notes/x.md"),
+        ("Notes/a.md", "Notes/a.md"),
+    ] {
+        assert_eq!(
+            code(project.put("Notes/a.md", to, Side::After, other)),
+            "notFound",
+            "{to} {other}"
+        );
+    }
+    assert_eq!(project.all_files(), before);
+}
+
+#[test]
+fn ord_3_opening_and_moving_without_a_place_write_no_order() {
+    let computer = Computer::new();
+    let project = computer.open("Roman", &[("a.md", b""), ("b.md", b""), ("Notes/c.md", b"")]);
+    assert_eq!(project.order(), ["Notes", "Notes/c.md", "a.md", "b.md"]);
+    project.put("b.md", "b.md", Side::After, "a.md").expect("nothing to do");
+    project.rename("b.md", "Notes/b.md").expect("moved");
+    project.create("0.md", "").expect("created");
+    assert!(!project.folder.join(PROJECT_FILE).exists());
+
+    project.put("a.md", "a.md", Side::Before, "Notes").expect("moved");
+    let version_1 = r#"{
+  "version": 1,
+  "tags": {},
+  "entries": {
+    "a.md": {
+      "tags": [],
+      "rank": "i"
+    }
+  }
+}
+"#;
+    assert_eq!(
+        String::from_utf8(project.read_file(PROJECT_FILE)).expect("UTF-8"),
+        version_1
+    );
+    // Another folder: the rank means nothing there, and nothing is left to say.
+    project.rename("a.md", "Notes/a.md").expect("moved");
+    assert_eq!(
+        project.order(),
+        ["Notes", "Notes/a.md", "Notes/b.md", "Notes/c.md", "0.md"]
+    );
+    assert!(project_file::load(&project.shared())
+        .expect("a valid file")
+        .entries
+        .is_empty());
 }
 
 #[test]

@@ -2,7 +2,7 @@
 import type { Components } from 'dot-stash';
 import type { DocumentType, Entry, EntryPath, Tag } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
-import { nameOf, shortNameOf, splitName, typeOfName } from '../../names';
+import { compareEntries, compareNames, contentsOf, nameOf, shortNameOf, splitName, typeOfName } from '../../names';
 import { compareTags } from './tags';
 
 export type TreeNode = Exclude<Components.DsTree['items'], string | undefined>[number];
@@ -15,6 +15,8 @@ export interface Draft {
   /** The folder it is created in: '' for the project. */
   folder: string;
   kind: NewKind;
+  /** The entry it comes after, with the free order. */
+  after?: EntryPath;
   /** The name the user typed, while it is being created. */
   name?: string;
 }
@@ -54,25 +56,20 @@ export const renamedTo = (entry: Entry, typed: string) => {
   return typed + splitName(nameOf(entry.path))[1];
 };
 
-const collator = new Intl.Collator('fr', { numeric: true });
-
 const shortName = (entry: Entry) => (entry.kind === 'folder' ? nameOf(entry.path) : shortNameOf(nameOf(entry.path)));
 
 /** By the first tag, those without one last. */
 const compareFirstTags = (a?: Tag[], b?: Tag[]) => (a && b ? compareTags(a[0], b[0]) : Number(!a) - Number(!b));
 
-/**
- * Folders first, then files, as a French reader sorts them: 2 before 10, "Chapitre" before "Chapitre 2". With `tags`, those of the
- * first tag come first, then those of the next one.
- */
-export const sortEntries = (entries: Entry[], tags?: Map<EntryPath, Tag[]>) =>
-  [...entries].sort(
-    (a, b) =>
-      Number(a.kind === 'file') - Number(b.kind === 'file') ||
-      (tags ? compareFirstTags(tags.get(a.path), tags.get(b.path)) : 0) ||
-      collator.compare(shortName(a), shortName(b)) ||
-      collator.compare(nameOf(a.path), nameOf(b.path)),
-  );
+/** `free` is the one of the project, which the user makes by moving the entries. */
+export type Order = 'free' | 'name' | 'tag';
+
+/** By name and by tag, the folders come first. By tag, those of the first tag come first, then those of the next one. */
+export const sortEntries = (entries: Entry[], order: Order, tags?: Map<EntryPath, Tag[]>) => {
+  if (order === 'free') return entries;
+  if (order === 'name') return [...entries].sort(compareEntries);
+  return [...entries].sort((a, b) => Number(a.kind === 'file') - Number(b.kind === 'file') || compareFirstTags(tags?.get(a.path), tags?.get(b.path)) || compareNames(a, b));
+};
 
 const fold = (label: string) => label.normalize('NFC').toLocaleLowerCase('fr');
 
@@ -98,7 +95,7 @@ export const labelsOf = (entries: Entry[]) => {
 export const indexEntries = (entries: Entry[], index = new Map<EntryPath, Entry>()) => {
   for (const entry of entries) {
     index.set(entry.path, entry);
-    if (entry.kind === 'folder') indexEntries(entry.children, index);
+    if (entry.children) indexEntries(entry.children, index);
   }
   return index;
 };
@@ -130,54 +127,70 @@ export interface NodeOptions {
   current?: EntryPath;
   draft?: Draft;
   tags?: Map<EntryPath, Tag[]>;
-  byTag?: boolean;
+  order?: Order;
   /** What a filter leaves. Without it, everything is shown. */
   shown?: Set<EntryPath>;
 }
 
 /** The nodes of `ds-tree` for the entries of a project: their keys are the paths. */
-export const toNodes = (entries: Entry[], { current, draft, tags, byTag, shown }: NodeOptions = {}): TreeNode[] => {
+export const toNodes = (entries: Entry[], { current, draft, tags, order = 'free', shown }: NodeOptions = {}): TreeNode[] => {
   // The folder of a draft is shown, whatever the filter says.
-  const isShown = (path: string) => !shown || shown.has(path) || (!!draft && isWithin(draft.folder, path));
+  const isShown = (entry: Entry) => !shown || shown.has(entry.path) || (!!draft && isWithin(draft.folder, folderOf(entry) ?? entry.path));
+  /** Undefined for what has no chevron. A document has one with the draft of its first child. */
+  const childrenOf = (entry: Entry) => {
+    const folder = folderOf(entry);
+    return folder && (entry.children || folder === draft?.folder) ? { children: level(entry.children ?? [], folder) } : undefined;
+  };
   const level = (entries: Entry[], folder: string): TreeNode[] => {
     // Of all the entries, so that a filter changes no label.
     const labels = labelsOf(entries);
-    const visible = sortEntries(entries, byTag ? tags : undefined).filter(entry => isShown(entry.path));
-    const nodes = visible.map(entry => ({
+    const visible = sortEntries(entries, order, tags).filter(isShown);
+    const nodes = visible.map((entry): TreeNode => ({
       key: entry.path,
       label: labels.get(entry.path)!,
       icon: entry.kind === 'folder' ? 'folder-empty' : entry.type ? icons[entry.type] : 'file-other',
       badges: badgesOf(entry, current, tags?.get(entry.path)),
-      ...(entry.kind === 'folder' && { children: level(entry.children, entry.path) }),
+      ...childrenOf(entry),
     }));
     if (draft?.folder === folder) {
-      // Where the user looks: first among the folders, or first among the files.
-      const at = draft.kind === 'folder' ? 0 : visible.filter(entry => entry.kind === 'folder').length;
-      nodes.splice(at, 0, draftNode(draft) as (typeof nodes)[number]);
+      // Where it will be, or else where the user looks: first among the folders, or first among the files.
+      const before = visible.findIndex(entry => entry.path === draft.after);
+      const file = draft.kind === 'folder' ? 0 : visible.findIndex(entry => entry.kind === 'file');
+      nodes.splice(before >= 0 ? before + 1 : file >= 0 ? file : nodes.length, 0, draftNode(draft));
     }
     return nodes;
   };
   return level(entries, '');
 };
 
+/** The folder a new entry goes in when it is made inside another one. For a document, it may not exist yet. */
+export const folderOf = (entry: Entry): EntryPath | null => (entry.kind === 'folder' ? entry.path : entry.folder);
+
+/** What moves with an entry: itself, and the folder of a pair. */
+export const partsOf = (entry: Entry, to: EntryPath | null): { from: EntryPath; to: EntryPath | null }[] => {
+  const folder = contentsOf(entry);
+  const parts = [{ from: entry.path, to }];
+  if (folder && folder !== entry.path) parts.push({ from: folder, to: to && join(parentOf(to), splitName(nameOf(to))[0]) });
+  return parts.filter(part => part.from !== part.to);
+};
+
 /** The paths after a move of `from` to `to`, or after it went to the trash (`to` null). */
 export const remap = (paths: string[], from: string, to: string | null) => paths.flatMap(path => (!isWithin(path, from) ? [path] : to ? [to + path.slice(from.length)] : []));
 
-/** What a folder holds, at any depth: documents, and files that are not. */
+/** What entries hold, at any depth: documents, and files that are not. */
 export const countFiles = (entries: Entry[]): { documents: number; others: number } =>
   entries.reduce(
     (total, entry) => {
       if (entry.kind === 'file') total[entry.type ? 'documents' : 'others']++;
-      else {
-        const inside = countFiles(entry.children);
-        total.documents += inside.documents;
-        total.others += inside.others;
-      }
-      return total;
+      const inside = countFiles(entry.children ?? []);
+      return { documents: total.documents + inside.documents, others: total.others + inside.others };
     },
     { documents: 0, others: 0 },
   );
 
 /** The folders in the order of the tree, with their depth from 0. */
-export const listFolders = (entries: Entry[], depth = 0): { path: EntryPath; name: string; depth: number }[] =>
-  sortEntries(entries).flatMap(entry => (entry.kind === 'folder' ? [{ path: entry.path, name: nameOf(entry.path), depth }, ...listFolders(entry.children, depth + 1)] : []));
+export const listFolders = (entries: Entry[], order: Order, depth = 0): { path: EntryPath; name: string; depth: number }[] =>
+  sortEntries(entries, order === 'free' ? 'free' : 'name').flatMap(entry => {
+    const path = contentsOf(entry);
+    return path === null ? [] : [{ path, name: nameOf(path), depth }, ...listFolders(entry.children ?? [], order, depth + 1)];
+  });

@@ -47,6 +47,12 @@ pub enum Error {
     /// The system cannot put this in its trash. It was not deleted.
     #[error("{path} cannot go to the trash")]
     TrashUnavailable { path: String },
+    /// The folder of a document was moved to `folder`, and neither could the document follow, nor the folder come back.
+    #[error("{path} is no longer beside its folder, which is {folder}")]
+    MoveIncomplete { path: String, folder: String },
+    /// The folder of a document is in the trash, and the document could not follow. It was not deleted.
+    #[error("the folder of {path} is in the trash without it")]
+    TrashIncomplete { path: String },
     /// Another failure of the disk: full, disconnected…
     #[error("{detail}")]
     DiskFailed { detail: String },

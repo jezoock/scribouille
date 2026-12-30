@@ -33,6 +33,8 @@ const callEverything = async () => {
     await documents.tree(project),
     await documents.createFolder(project, 'Chapitres'),
     await documents.move(project, path, 'Chapitres/02.md'),
+    await documents.move(project, path, path, { path: 'Chapitres/02.md', side: 'before' }),
+    await documents.move(project, path, path, { path: 'Chapitres/02.md', side: 'after' }),
     await documents.trash(project, path),
     await documents.read(project, path),
     await documents.write(project, path, 'Il était', 'r1'),

@@ -1,5 +1,5 @@
 // The names of the entries of a project, as the user reads them. No state, no page.
-import { documentTypes, type DocumentType } from './backend/generated';
+import { documentTypes, type DocumentType, type Entry, type EntryPath } from './backend/generated';
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
@@ -17,3 +17,21 @@ export const shortNameOf = (name: string) => {
   const [short] = splitName(name);
   return typeOfName(name) && short === short.trim() && !typeOfName(short) ? short : name;
 };
+
+/** The folder whose content the tree shows under an entry: its own path, the folder of a pair, or none. */
+export const contentsOf = (entry: Entry): EntryPath | null => (entry.kind === 'folder' ? entry.path : entry.children && entry.folder);
+
+const collator = new Intl.Collator('fr', { numeric: true });
+
+interface Named {
+  kind: 'folder' | 'file';
+  path: EntryPath;
+}
+
+const readName = ({ kind, path }: Named) => (kind === 'folder' ? nameOf(path) : shortNameOf(nameOf(path)));
+
+/** By name, as a French reader sorts them: 2 before 10, "Chapitre" before "Chapitre 2". */
+export const compareNames = (a: Named, b: Named) => collator.compare(readName(a), readName(b)) || collator.compare(nameOf(a.path), nameOf(b.path));
+
+/** The order of the entries that nobody has moved: folders first, then files. Rust gives the same one (ORD-1). */
+export const compareEntries = (a: Named, b: Named) => Number(a.kind === 'file') - Number(b.kind === 'file') || compareNames(a, b);

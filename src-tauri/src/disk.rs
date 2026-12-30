@@ -21,6 +21,17 @@ pub struct Place {
     pub key: String,
 }
 
+impl Place {
+    /// The place of another name in the same folder.
+    pub fn beside(&self, name: &str) -> Self {
+        let folder = self.key.rfind('/').map_or("", |slash| &self.key[..=slash]);
+        Self {
+            path: self.path.with_file_name(name),
+            key: format!("{folder}{name}"),
+        }
+    }
+}
+
 impl Root {
     pub fn new(folder: &Path) -> io::Result<Self> {
         let folder = fs::canonicalize(folder)?;

@@ -35,7 +35,26 @@
     {
       "project": "p1",
       "from": "Chapitres/01.md",
-      "to": "Chapitres/02.md"
+      "to": "Chapitres/02.md",
+      "beside": null
+    },
+    {
+      "project": "p1",
+      "from": "Chapitres/01.md",
+      "to": "Chapitres/01.md",
+      "beside": {
+        "path": "Chapitres/02.md",
+        "side": "before"
+      }
+    },
+    {
+      "project": "p1",
+      "from": "Chapitres/01.md",
+      "to": "Chapitres/01.md",
+      "beside": {
+        "path": "Chapitres/02.md",
+        "side": "after"
+      }
     }
   ],
   "entry_trash": [

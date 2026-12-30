@@ -1,6 +1,7 @@
 // The folders the user left open and the order of the tree, kept per project between two starts. A detail of the window, not a setting of the contract:
 // what is read may be anything, and nothing depends on it.
 import type { ProjectId } from '../../backend/generated';
+import type { Order } from './nodes';
 
 const keyOf = (project: ProjectId) => `sc-expanded:${project}`;
 
@@ -23,21 +24,22 @@ export const saveExpanded = (project: ProjectId, paths: string[]) => {
   }
 };
 
-/** The order of the tree, kept as the open folders are: by name, or by tag. */
+/** The order of the tree, kept as the open folders are. */
 const sortKeyOf = (project: ProjectId) => `sc-sort:${project}`;
 
-export const loadSortByTag = (project: ProjectId) => {
+export const loadOrder = (project: ProjectId): Order => {
   try {
-    return globalThis.localStorage?.getItem(sortKeyOf(project)) === 'tag';
+    const value = globalThis.localStorage?.getItem(sortKeyOf(project));
+    return value === 'tag' || value === 'name' ? value : 'free';
   } catch {
-    return false;
+    return 'free';
   }
 };
 
-export const saveSortByTag = (project: ProjectId, byTag: boolean) => {
+export const saveOrder = (project: ProjectId, order: Order) => {
   try {
-    globalThis.localStorage?.setItem(sortKeyOf(project), byTag ? 'tag' : 'name');
+    globalThis.localStorage?.setItem(sortKeyOf(project), order);
   } catch {
-    // Without storage, the next start sorts by name.
+    // Without storage, the next start has the free order.
   }
 };

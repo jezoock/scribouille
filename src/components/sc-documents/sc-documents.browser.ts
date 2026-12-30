@@ -324,6 +324,81 @@ describe('sc-documents', () => {
     });
   });
 
+  it('draws an icon on each button of its header', async () => {
+    await mount();
+    const icons = [...document.querySelectorAll('.sc-documents__header ds-icon')];
+    expect(icons).toHaveLength(4);
+    const isDrawn = (icon: Element) =>
+      [icon, ...icon.querySelectorAll('*')].some(element => [null, '::before', '::after'].some(part => getComputedStyle(element, part).maskImage.startsWith('url(')));
+    await expect.poll(() => icons.filter(icon => !isDrawn(icon)).map(icon => icon.closest('button')!.getAttribute('aria-label'))).toEqual([]);
+  });
+
+  describe('a document that has children', () => {
+    it('keeps the keyboard when a new folder has its name', async () => {
+      await mount();
+      backend.controls.writeFile('Lieux.md', '');
+      await appears('Lieux.md');
+      await userEvent.click(header('folder'));
+      await type('Lieux{Enter}');
+      await expect.poll(() => node('Lieux.md').hasAttribute('aria-expanded')).toBe(true);
+      await hasFocus(() => node('Lieux.md'));
+    });
+
+    it('gets the first one with the keyboard, opens its text, and folds with its chevron and the arrows', async () => {
+      await mount();
+      await unfold('Notes');
+      await openMenu('Notes/Idées.txt');
+      await userEvent.keyboard('{ArrowDown}');
+      await hasFocus(() => item('new:markdown'));
+      expect(item('new:markdown').textContent).toContain(texts.newInside);
+      await userEvent.keyboard('{Enter}');
+      await type('Le train{Enter}');
+      await appears('Notes/Idées/Le train.md');
+      await expect.poll(() => opened).toEqual(['Notes/Idées/Le train.md']);
+      const inText = () => expect.poll(() => document.activeElement?.closest('sc-document')).toBeTruthy();
+      await inText();
+      const ideas = () => node('Notes/Idées.txt');
+      expect(ideas().contains(node('Notes/Idées/Le train.md'))).toBe(true);
+
+      await userEvent.click(label('Notes/Idées.txt'));
+      await expect.poll(() => opened).toEqual(['Notes/Idées/Le train.md', 'Notes/Idées.txt']);
+      expect(ideas().getAttribute('aria-expanded')).toBe('true');
+      await inText();
+      await focusNode('Notes/Idées.txt');
+      await userEvent.keyboard('{ArrowLeft}');
+      await expect.poll(() => ideas().getAttribute('aria-expanded')).toBe('false');
+      await userEvent.keyboard('{ArrowRight}');
+      await expect.poll(() => exists('Notes/Idées/Le train.md')).toBe(true);
+      await userEvent.keyboard('{ArrowRight}');
+      await hasFocus(() => node('Notes/Idées/Le train.md'));
+      await userEvent.click(find('.ds-tree__item[data-key="Notes/Idées.txt"] > .ds-tree__row .ds-tree__toggle'));
+      await expect.poll(() => ideas().getAttribute('aria-expanded')).toBe('false');
+      expect(opened).toHaveLength(2);
+    });
+
+    it('takes the tabs of its children with it', async () => {
+      await mount();
+      await openMenu('Notes');
+      await userEvent.click(item('text'));
+      await expect.poll(() => opened).toEqual(['Notes.md']);
+      await userEvent.click(find('.ds-tree__item[data-key="Notes.md"] > .ds-tree__row .ds-tree__toggle'));
+      await appears('Notes/Idées.txt');
+      await userEvent.click(label('Notes/Idées.txt'));
+      await expect.poll(() => opened).toHaveLength(2);
+      const badge = () => row('Carnet/Idées.txt').textContent;
+      await startRename('Notes.md');
+      await type('Carnet{Enter}');
+      await appears('Carnet/Idées.txt');
+      expect(moved).toEqual([
+        ['Notes.md', 'Carnet.md'],
+        ['Notes', 'Carnet'],
+      ]);
+      // Still the document of the middle.
+      await expect.poll(badge).toContain(texts.currentBadge);
+      expect(notice()).toBe('');
+    });
+  });
+
   describe('moving', () => {
     it('moves with Ctrl+X and Ctrl+V, the document following the keyboard', async () => {
       await mount();
@@ -344,6 +419,39 @@ describe('sc-documents', () => {
       await userEvent.dragAndDrop(row('Notes/Carte.png'), row('Scénario'), { targetPosition: { x: 40, y: 1 } });
       await appears('Carte.png');
       expect(opened).toEqual([]);
+    });
+
+    it('puts an entry where it is dropped, pasted or stepped, and finds it there at the next start', async () => {
+      await mount();
+      const top = () => keys().filter(key => !key!.includes('/'));
+      await userEvent.dragAndDrop(row('Carte.png'), row('Notes'), { targetPosition: { x: 40, y: 1 } });
+      await expect.poll(top).toEqual(['Chapitres', 'Carte.png', 'Notes', 'Scénario']);
+      await focusNode('Scénario');
+      await userEvent.keyboard('{Control>}x{/Control}');
+      await focusNode('Carte.png');
+      await userEvent.keyboard('{Control>}v{/Control}');
+      await expect.poll(top).toEqual(['Chapitres', 'Carte.png', 'Scénario', 'Notes']);
+      await hasFocus(() => node('Scénario'));
+
+      // Beside a folder too, where pasting would put it inside.
+      await focusNode('Notes');
+      for (const order of [
+        ['Chapitres', 'Carte.png', 'Notes', 'Scénario'],
+        ['Chapitres', 'Notes', 'Carte.png', 'Scénario'],
+        ['Notes', 'Chapitres', 'Carte.png', 'Scénario'],
+        ['Notes', 'Chapitres', 'Carte.png', 'Scénario'],
+      ]) {
+        await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
+        await expect.poll(top).toEqual(order);
+        await hasFocus(() => node('Notes'));
+      }
+      await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+      await expect.poll(top).toEqual(['Chapitres', 'Notes', 'Carte.png', 'Scénario']);
+      expect(moved).toEqual([]);
+
+      const { projects, documents } = backend;
+      const [{ id }] = await projects.recent();
+      expect((await documents.tree(id)).map(({ path }) => path)).toEqual(['Chapitres', 'Notes', 'Carte.png', 'Scénario']);
     });
 
     it('moves from the menu, in a list of the folders', async () => {

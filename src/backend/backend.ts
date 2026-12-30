@@ -1,4 +1,5 @@
 import type {
+  Beside,
   ConflictSide,
   CustomCommand,
   DocumentContent,
@@ -51,7 +52,7 @@ export interface Projects {
 export interface Documents {
   tree(project: ProjectId): Promise<Entry[]>;
   createFolder(project: ProjectId, path: EntryPath): Promise<void>;
-  move(project: ProjectId, from: EntryPath, to: EntryPath): Promise<void>;
+  move(project: ProjectId, from: EntryPath, to: EntryPath, beside?: Beside): Promise<void>;
   trash(project: ProjectId, path: EntryPath): Promise<void>;
   read(project: ProjectId, path: EntryPath): Promise<DocumentContent>;
   write(project: ProjectId, path: EntryPath, text: string, base: Revision): Promise<Revision>;

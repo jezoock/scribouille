@@ -42,8 +42,16 @@ pub struct TagDefinition {
 pub struct EntryData {
     #[serde(default)]
     pub tags: Vec<TagId>,
+    /// With its `rank`, which may be anything in a file from elsewhere: see `order.rs`.
     #[serde(flatten)]
     pub other: Map<String, Value>,
+}
+
+impl EntryData {
+    /// Whether nothing is known of the entry any more.
+    pub fn is_empty(&self) -> bool {
+        self.tags.is_empty() && self.other.is_empty()
+    }
 }
 
 impl ProjectFile {
@@ -254,28 +262,35 @@ mod tests {
     #[test]
     fn tag_3_the_tags_follow_what_the_page_moves_and_go_away_with_the_trash() {
         let computer = Computer::new();
-        let project = tagged(&computer, &["Notes", "Notes/a.md", "Notes 2/a.md", "Notes.md"]);
+        let project = tagged(&computer, &["Notes", "Notes/a.md", "Notes 2/a.md", "Notes bis.md"]);
 
-        documents::rename(project.app(), project.id(), path("Notes"), path("Archives")).expect("moved");
+        documents::rename(project.app(), project.id(), path("Notes"), path("Archives"), None).expect("moved");
         assert_eq!(
             entries(&project),
-            ["Archives", "Archives/a.md", "Notes 2/a.md", "Notes.md"]
+            ["Archives", "Archives/a.md", "Notes 2/a.md", "Notes bis.md"]
         );
-        documents::rename(project.app(), project.id(), path("Notes.md"), path("notes.md")).expect("moved");
+        documents::rename(
+            project.app(),
+            project.id(),
+            path("Notes bis.md"),
+            path("notes bis.md"),
+            None,
+        )
+        .expect("moved");
         documents::trash(project.app(), project.id(), path("Archives")).expect("in the trash");
-        assert_eq!(entries(&project), ["Notes 2/a.md", "notes.md"]);
+        assert_eq!(entries(&project), ["Notes 2/a.md", "notes bis.md"]);
     }
 
     #[test]
     fn tag_3_the_file_is_not_touched_when_no_tag_moves() {
         let computer = Computer::new();
         let project = computer.open("Roman", &[("a.md", b"")]);
-        documents::rename(project.app(), project.id(), path("a.md"), path("b.md")).expect("moved");
+        documents::rename(project.app(), project.id(), path("a.md"), path("b.md"), None).expect("moved");
         assert_eq!(project.all_files(), ["b.md"]);
 
         // Written in another way than the one of the application.
         project.write_file(PROJECT_FILE, br#"{"version":1}"#);
-        documents::rename(project.app(), project.id(), path("b.md"), path("c.md")).expect("moved");
+        documents::rename(project.app(), project.id(), path("b.md"), path("c.md"), None).expect("moved");
         assert_eq!(project.read_file(PROJECT_FILE), br#"{"version":1}"#);
     }
 
@@ -289,7 +304,7 @@ mod tests {
         read_only.set_readonly(true);
         fs::set_permissions(&file, read_only).expect("read-only");
 
-        let result = documents::rename(project.app(), project.id(), path("Notes"), path("Archives"));
+        let result = documents::rename(project.app(), project.id(), path("Notes"), path("Archives"), None);
         assert_eq!(code(result), "accessDenied");
         assert_eq!(
             project.all_files(),
@@ -325,7 +340,7 @@ mod tests {
                 Ok(())
             };
             assert_eq!(code(update(&shared, &mut shared.change(), edit)), expected);
-            let moved = documents::rename(project.app(), project.id(), path("a.md"), path("b.md"));
+            let moved = documents::rename(project.app(), project.id(), path("a.md"), path("b.md"), None);
             assert_eq!(code(moved), expected);
             assert_eq!(
                 code(documents::trash(project.app(), project.id(), path("a.md"))),
