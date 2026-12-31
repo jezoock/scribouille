@@ -65,7 +65,7 @@ export default defineVitestConfig({
         plugins: [stencilVitestPlugin()],
         test: {
           name: 'unit',
-          include: ['src/**/*.spec.{ts,tsx}'],
+          include: ['{src,plugins}/**/*.spec.{ts,tsx}'],
           environment: 'stencil',
           // The modules of the editor that protection.ts reads: they are written for a bundler.
           server: { deps: { inline: [/k-meleon/] } },
@@ -98,7 +98,7 @@ export default defineVitestConfig({
         // machine, instead of the one `npx playwright install chromium` downloads for the version of Playwright of the project.
         test: {
           name: 'browser',
-          include: ['src/**/*.browser.ts'],
+          include: ['{src,plugins}/**/*.browser.ts'],
           setupFiles: ['./test/setup/browser.ts'],
           // A busy machine, as those of the CI, takes more than the second there is by default.
           expect: { poll: { timeout: 4000 } },

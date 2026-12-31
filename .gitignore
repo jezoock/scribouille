@@ -2,6 +2,7 @@
 node_modules/
 www/
 site/dist/
+plugins/dist/
 .stencil/
 components.d.ts
 src-tauri/target/

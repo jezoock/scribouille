@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['www/', 'site/dist/', '.stencil/', 'catalogue/', '**/components.d.ts', 'src/backend/generated.ts', 'src-tauri/'],
+    ignores: ['www/', 'site/dist/', '.stencil/', 'catalogue/', 'plugins/dist/', '**/components.d.ts', 'src/backend/generated.ts', 'src-tauri/'],
   },
   eslint.configs.recommended,
   tseslint.configs.recommended,

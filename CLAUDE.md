@@ -23,6 +23,7 @@ npm run test:site            # builds it and opens every page: links, images, ne
 npm run screenshots:site     # needs the build: takes its images again. Look at them, then commit them
 npm run test:e2e             # the compiled application, on Linux: needs `desktop:test` or SCRIBOUILLE_BINARY=…
 
+npm run build:plugins        # plugins/dist/, the official plugins: `npm run build` does it too
 node scripts/plugin.mjs <folder> --key <private key>   # builds and signs a plugin: docs/plugins.md
 node scripts/catalogue.mjs build                       # the catalogue of the plugins: only its owner signs and publishes it
 
@@ -45,6 +46,7 @@ Add or update an npm package with npm 11 (`npx npm@11 install …`): npm 10 fail
 - `test/contract/`: the rules of `docs/contracts.md` as tests, and the files both languages check.
 - `test/e2e/`: what a writer does with the compiled application, on a home folder of its own.
 - `site/`: the website, on GitHub Pages. `guide/*.md` is the user guide, in French; `docs/` and `CHANGELOG.md` are rendered from where they are.
+- `plugins/<id>/`: an official plugin, with its tests. It imports types and pure functions of `src/` only.
 - `src/plugins/`: what a plugin gets (`api.ts`), and the host. `test/plugins/sample/` is an example.
 - `src-tauri/src/commands.rs`: every command of the shell. A file per domain (`documents.rs`, `llm.rs`…) does the work. `src-tauri/capabilities/`: what the page may call.
 

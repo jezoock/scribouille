@@ -18,8 +18,8 @@ export type Point<Kind extends 'views' | 'panels' | 'bar' | 'settings' = 'views'
   readonly plugin: RunningPlugin;
 };
 
-const page: PluginLoader = {
-  importModule: address => import(address),
+export const pageLoader: PluginLoader = {
+  importModule: address => import(/* @vite-ignore */ address),
   addStyle: address =>
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
@@ -60,7 +60,7 @@ export class PluginHost {
     const { listeners } = this;
     const project = () => this.openProject;
     const around: Surroundings = {
-      ...page,
+      ...pageLoader,
       ...this.options,
       get project() {
         return project();

@@ -79,7 +79,6 @@ The page gets them at `/plugins/<id>/<version>/<file>`, from our own provider of
 - **A file that is missing is a `200` with `index.html`**, as for any address of Tauri. Its import fails all the same. A plugin cannot rely on a `404`.
 - **Only `.js` and `.css`**: Tauri guesses the type from the name, then from the first bytes, and sends the policy with `.html` files only. A plugin puts its images in its CSS, as `data:`.
 - **`worker-src 'none'` and `frame-src 'none'`** are for the plugins. The policy of the page does not follow a worker nor a frame: in the trial, the request of both left the computer. No library of the page uses one.
-- `npm start` and `tauri dev` take the page from the server of Stencil, which has no plugin. T32 decides how to serve the first official one there. Until then, use the compiled application.
 
 ## The code
 
@@ -184,6 +183,15 @@ The folder has a `plugin.json` without `main`, `styles` nor `files`, an `index.t
 - The components have their own runtime of Stencil, cut down to what they use: 14 kB for a small one. Those of the application cannot be shared: it has the lazy runtime, under names that change with each build.
 - Without `--key`, it is not signed.
 - To try it, copy the folder in `plugins/`, write `installed.json`, and start an application that has the public key. With the key of the tests, that is `npm run desktop:test`, and `--key test/plugins/protects-nothing.key`.
+
+### The official ones
+
+They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.browser.ts`), and checked as `src/` is. `npm run build` also builds them, without a signature, in `plugins/dist/`, which has their list as the page gets it (`list.json`). After a change, `npm run build:plugins` is enough. Everything takes them from there:
+
+- `npm start`, whose simulation has them all, installed. `tauri dev` has the plugins that Rust finds, whose files the server of Stencil does not have: use the compiled application;
+- a browser test: `controls.setPlugins(await officialPlugins('screenplay'))` and `app.pluginLoader = officialLoader` (`test/plugins/official.ts`);
+- a scenario: `await installOfficial(computer.pluginsFolder, 'screenplay')`, signed with the key of the tests (`test/plugins/tools.ts`);
+- the images of the site.
 
 ## Publishing
 

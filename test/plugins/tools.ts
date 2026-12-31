@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -15,6 +16,17 @@ export const sampleFolder = join(import.meta.dirname, 'sample');
 /** Builds a plugin of the repository as its owner does: gives what the script said. */
 export const buildPlugin = async (folder: string, out: string) =>
   (await run(process.execPath, [join(root, 'scripts/plugin.mjs'), folder, '--key', key, '--out', out], { env })).stdout;
+
+/** Installs an official plugin, that `npm run build` made, beside the others: only its signature is new. */
+export const installOfficial = async (plugins: string, id: string) => {
+  const { version } = JSON.parse(await readFile(join(root, 'plugins', id, 'plugin.json'), 'utf8')) as { version: string };
+  const folder = join(plugins, id, version);
+  await cp(join(root, 'plugins/dist', id, version), folder, { recursive: true });
+  await sign(join(folder, 'plugin.json'));
+  const file = join(plugins, 'installed.json');
+  const before = existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as { plugins: object }).plugins : {};
+  await writeFile(file, JSON.stringify({ version: 1, plugins: { ...before, [id]: { version, on: true } } }));
+};
 
 /** Does a step of the publication, as its owner does. */
 export const catalogue = async (step: 'build' | 'sign', out: string, options: { from?: string; signed?: boolean } = {}) => {
