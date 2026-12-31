@@ -41,6 +41,7 @@ const pluginRefused = (reason: PluginRefusal) => (pluginRefusals[reason.code] as
 const pluginNeeds: Record<PluginNeed, string> = {
   llm: 'lancer votre programme d’IA sur cet ordinateur',
   git: 'synchroniser le projet avec GitHub',
+  music: 'lire les fichiers audio que vous choisissez',
 };
 
 const pluginCan = (needs: PluginNeed[]) => new Intl.ListFormat('fr').format(needs.map(need => pluginNeeds[need]));

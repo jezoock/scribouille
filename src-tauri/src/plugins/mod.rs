@@ -9,6 +9,7 @@ mod change;
 mod download;
 pub mod keys;
 pub mod manifest;
+pub mod sleeping;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,7 +31,8 @@ use manifest::{is_name, Manifest, Version};
 pub use catalogue::AvailablePlugin;
 pub use change::{catalogue, install, remove, switch};
 
-/// Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`.
+/// Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`, or the plugin of Tauri that
+/// `lib.rs` puts to sleep under this name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(rename = "PluginNeed"))]
@@ -40,6 +42,8 @@ pub enum Need {
     Llm,
     /// Synchronises a project with GitHub.
     Git,
+    /// Opens and plays the audio files that the user chooses.
+    Music,
 }
 
 /// The domains whose functions are still in the application, which needs them without any plugin. T34 (reviews) and T35 (GitHub) take
@@ -51,6 +55,7 @@ impl Need {
         match domain {
             "llm" => Some(Self::Llm),
             "git" => Some(Self::Git),
+            "music" => Some(Self::Music),
             _ => None,
         }
     }
@@ -442,4 +447,4 @@ pub fn check_awake<R: Runtime>(app: &AppHandle<R>, domain: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

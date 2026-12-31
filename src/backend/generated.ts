@@ -203,9 +203,10 @@ settings: Array<PluginPoint>, shortcuts: Array<ShortcutPoint>, editorPanels: Arr
 files: { [key in string]: string }, };
 
 /**
- * Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`.
+ * Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`, or the plugin of Tauri that
+ * `lib.rs` puts to sleep under this name.
  */
-export type PluginNeed = "llm" | "git";
+export type PluginNeed = "llm" | "git" | "music";
 
 export type PluginPoint = { id: string, label: string, };
 

@@ -122,6 +122,14 @@ fn plugins(folder: &Path, key: &Key, always_awake: &'static [Need]) -> Plugins {
     }
 }
 
+/// The plugins of an application that has one, which needs this and nothing else.
+pub fn plugins_that_need(need: &str) -> Plugins {
+    let mut disk = Disk::new();
+    disk.install("one", json!({ "needs": [need] }));
+    disk.read();
+    plugins(disk.folder.path(), &disk.key, &[])
+}
+
 /// Why a plugin that has these fields is refused. Null: it is ready.
 fn refusal(changes: Value) -> Value {
     let mut disk = Disk::new();
@@ -540,7 +548,7 @@ fn a_domain_sleeps_until_a_plugin_that_is_on_asks_for_it() {
     let awake = |plugins: Plugins| {
         let app = tauri::test::mock_app();
         app.manage(plugins);
-        ["llm", "git", "documents"].map(|domain| match check_awake(app.handle(), domain) {
+        ["llm", "git", "music", "documents"].map(|domain| match check_awake(app.handle(), domain) {
             Err(error) => {
                 let need = Need::of_domain(domain).expect("a domain that sleeps");
                 assert_eq!(error, Error::Asleep { need });
@@ -551,10 +559,19 @@ fn a_domain_sleeps_until_a_plugin_that_is_on_asks_for_it() {
     };
     let mut disk = Disk::new();
     let nothing = disk.folder.path().join("nothing");
-    assert_eq!(awake(plugins(&nothing, &disk.key, &[Need::Git])), [false, true, true]);
+    assert_eq!(
+        awake(plugins(&nothing, &disk.key, &[Need::Git])),
+        [false, true, false, true]
+    );
     disk.install("review", json!({ "needs": ["llm"] }));
     disk.read();
-    assert_eq!(awake(plugins(disk.folder.path(), &disk.key, &[])), [true, false, true]);
+    assert_eq!(
+        awake(plugins(disk.folder.path(), &disk.key, &[])),
+        [true, false, false, true]
+    );
     // What the application still uses by itself.
-    assert_eq!(awake(plugins(&nothing, &disk.key, ALWAYS_AWAKE)), [true; 3]);
+    assert_eq!(
+        awake(plugins(&nothing, &disk.key, ALWAYS_AWAKE)),
+        [true, true, false, true]
+    );
 }

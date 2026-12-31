@@ -129,7 +129,10 @@ mod tests {
     use serde_json::json;
     use tauri::test::{get_ipc_response, mock_builder, MockRuntime, INVOKE_KEY};
     use tauri::webview::InvokeRequest;
-    use tauri::{WebviewWindow, WebviewWindowBuilder};
+    use tauri::{Manager, WebviewWindow, WebviewWindowBuilder};
+
+    use crate::plugins::sleeping::Sleeping;
+    use crate::plugins::tests::plugins_that_need;
 
     /// The application with its real capabilities, and a page in the window of this name.
     fn page(window: &str, handler: impl Fn(Invoke<MockRuntime>) -> bool + Send + Sync + 'static) -> Page {
@@ -137,16 +140,21 @@ mod tests {
         context.config_mut().app.windows.clear();
         let app = mock_builder()
             .invoke_handler(handler)
+            // In the place of the player, which only runs in the real window.
+            .plugin(Sleeping {
+                plugin: tauri::plugin::Builder::new("mplay3r").invoke_handler(reached).build(),
+                domain: "music",
+            })
             .build(context)
             .expect("the application builds");
         let window = WebviewWindowBuilder::new(&app, window, Default::default())
             .build()
             .expect("the window opens");
-        Page { _app: app, window }
+        Page { app, window }
     }
 
     struct Page {
-        _app: tauri::App<MockRuntime>,
+        app: tauri::App<MockRuntime>,
         window: WebviewWindow<MockRuntime>,
     }
 
@@ -183,8 +191,8 @@ mod tests {
         for command in COMMANDS {
             assert_eq!(page.invoke(command, json!({})), Ok(json!("reached")), "{command}");
         }
-        // The player: allowed, but its plugin is not in this application.
-        for command in [
+        // The player: allowed, once a plugin asks for it.
+        let player = [
             "get_app_info",
             "pick_audio_files",
             "pick_audio_folder",
@@ -193,9 +201,15 @@ mod tests {
             "save_playlist_file",
             "load_persisted_state",
             "save_persisted_state",
-        ] {
-            let answer = page.invoke(&format!("plugin:mplay3r|{command}"), json!({}));
-            assert_eq!(answer, Err(json!("plugin mplay3r not found")), "{command}");
+        ]
+        .map(|command| format!("plugin:mplay3r|{command}"));
+        for command in &player {
+            let refusal = json!({ "code": "asleep", "need": "music" });
+            assert_eq!(page.invoke(command, json!({})), Err(refusal), "{command}");
+        }
+        page.app.manage(plugins_that_need("music"));
+        for command in &player {
+            assert_eq!(page.invoke(command, json!({})), Ok(json!("reached")), "{command}");
         }
         for command in [
             "a_command_without_permission",
