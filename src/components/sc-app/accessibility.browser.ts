@@ -1,20 +1,11 @@
-import axe, { type Result } from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { problems } from '../../../test/accessibility';
 import type { AvailablePlugin, Plugin, PluginManifest } from '../../backend/generated';
 import type { Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 
 // The rules of WCAG 2.2, A and AA, that a program can check, on every state of the interface. A new state: a line in `states`.
-
-const rules = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-/** What a rule says of the elements of a library, that only the library can change, or that is wrong. */
-const known: Record<string, string> = {
-  // An open folder has the name of its label. The text that the rule sees in it is the one of its children.
-  // The player says in other words what its short labels are ("EQ", "Toggle equalizer").
-  'label-content-name-mismatch': '.ds-tree__item[aria-expanded="true"], mplay3r-app *',
-};
 
 const first = 'Chapitres/01 - Le départ.md';
 const files = [first, 'Scénario/La gare.fountain', 'Notes/Idées.txt', 'Notes/Protégé.md'];
@@ -59,14 +50,14 @@ const mount = async (front: string | null = first) => {
   await appears(front ? 'sc-document:not([hidden]) km-editor' : '.sc-editor__empty');
 };
 
-/** Shows a panel, which covers the text in a narrow window. */
-const show = async (side: 'left' | 'right') => {
-  if (query(`[data-panel="${side}"]`)!.getAttribute('aria-expanded') === 'false') await click(`[data-panel="${side}"]`);
-  await appears(`.sc-app__side.--${side}`);
+/** Shows the documents, which cover the text in a narrow window. */
+const showDocuments = async () => {
+  if (query('[data-panel="left"]')!.getAttribute('aria-expanded') === 'false') await click('[data-panel="left"]');
+  await appears('.sc-app__side.--left');
 };
 
 const menu = async (selector: string) => {
-  await show('left');
+  await showDocuments();
   await press(selector);
   await appears('.sc-menu__item');
 };
@@ -83,7 +74,7 @@ const linked = async () => {
   const [{ id }] = await backend.projects.recent();
   await backend.git.link(id, 'moi/roman');
   backend.controls.writeFile('Notes/Lien.md', 'x');
-  await show('left');
+  await showDocuments();
   await appears('.sc-github__sync');
 };
 
@@ -134,7 +125,7 @@ const states: Record<string, () => Promise<unknown>> = {
   },
   'a project without a document open': async () => {
     await mount(null);
-    await show('left');
+    await showDocuments();
   },
   'a document': () => mount(),
   'a screenplay': () => mount(files[1]),
@@ -142,18 +133,18 @@ const states: Record<string, () => Promise<unknown>> = {
   'a protected document': async () => {
     await mount();
     backend.controls.writeFile(files[3], '<div>\n  <p>Un</p>\n</div>\n\nDeux _mots_.\n');
-    await show('left');
+    await showDocuments();
     await click(`${node(files[3])} .ds-tree__label`);
     await expect.poll(() => query('sc-document:not([hidden]) .sc-document__messages')?.textContent).toContain(texts.isProtected);
   },
   'the tree with its tags': async () => {
     await mount();
-    await show('left');
+    await showDocuments();
     await appears(node(first));
   },
   'the menu of a document': async () => {
     await mount();
-    await show('left');
+    await showDocuments();
     (await appears(node(first))).focus();
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
     await appears('.sc-menu__item');
@@ -178,7 +169,7 @@ const states: Record<string, () => Promise<unknown>> = {
   },
   'a name typed in the tree': async () => {
     await mount();
-    await show('left');
+    await showDocuments();
     await press('[data-action="folder"]');
     await appears('.ds-tree__input');
   },
@@ -203,14 +194,13 @@ const states: Record<string, () => Promise<unknown>> = {
   },
   'the settings, appearance': () => settings('appearance'),
   'the settings, AI': () => settings('ai'),
-  'the settings, sound': () => settings('sound'),
   'the settings, data': () => settings('data'),
   'the settings, plugins': async () => {
     await mount();
     backend.controls.setPlugins(plugins());
     backend.controls.setCatalogue([
       { ...available, version: '1.1.0', needs: ['llm'] },
-      { ...available, id: 'music' },
+      { ...available, id: 'radio' },
     ]);
     await click('[data-settings]');
     await click('#sc-settings-tab-plugins');
@@ -225,7 +215,7 @@ const states: Record<string, () => Promise<unknown>> = {
   'the settings, shortcuts': () => settings('shortcuts'),
   'the link to a repository': async () => {
     await mount();
-    await show('left');
+    await showDocuments();
     await click('.sc-github__offer');
     await appears(dialog);
   },
@@ -277,46 +267,6 @@ const states: Record<string, () => Promise<unknown>> = {
     await userEvent.keyboard('{Control>}{Shift>}F{/Shift}{/Control}');
     await appears('.sc-app__exit');
   },
-  'the music': async () => {
-    await mount();
-    await show('right');
-    await appears('mplay3r-app .mp-app__shell');
-  },
-};
-
-const settled = async () => {
-  // A tooltip stays a moment once the pointer left it, over what is under its button.
-  await expect.poll(() => query('.ds-tooltip.--is-shown:not(:focus-within)')).toBeNull();
-  await Promise.all(document.getAnimations().map(animation => animation.effect?.getComputedTiming().iterations !== Infinity && animation.finished.catch(() => {})));
-};
-
-const describeNodes = ({ id, help, nodes }: Result) =>
-  nodes
-    .filter(({ element }) => !known[id] || !element!.matches(known[id]))
-    .map(({ element, failureSummary }) => `${id}: ${help}\n${(element!.cloneNode() as Element).outerHTML}\n${failureSummary}`);
-
-/** Something is above it, such as what goes with a panel over the text of a narrow window: nobody reads it. */
-const isCovered = (element: Element) => {
-  const { x, y, width, height } = element.getBoundingClientRect();
-  return !element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-};
-
-/** Nothing to compute, and what the opaque panel of a review leaves in sight behind it. */
-const harmless = ['emptyValue', 'elmPartiallyObscuring'];
-
-/** What the page breaks, and the texts whose contrast could not be computed. In the dark mode only the colors change. */
-const problems = async (scheme: 'light' | 'dark') => {
-  await commands.emulateColorScheme(scheme);
-  // The rules do not know that a modal dialog is above everything.
-  document.querySelectorAll<HTMLElement>('dialog:modal').forEach(({ style }) => (style.zIndex = '9999'));
-  await settled();
-  const { violations, incomplete } = await axe.run(document, {
-    runOnly: scheme === 'light' ? rules : { type: 'rule', values: ['color-contrast'] },
-    resultTypes: ['violations', 'incomplete'],
-    elementRef: true,
-  });
-  const unsure = incomplete.map(result => ({ ...result, nodes: result.nodes.filter(({ any, element }) => !harmless.includes(any[0]?.data?.messageKey) && !isCovered(element!)) }));
-  return [...violations, ...unsure].flatMap(describeNodes);
 };
 
 afterEach(() => document.body.replaceChildren());
@@ -346,22 +296,18 @@ describe('with the keyboard alone', () => {
     else await mount(path);
     await click(text);
     await userEvent.keyboard('{Escape}{Tab}');
-    await expect.poll(() => document.activeElement?.tagName).toBe('SC-SPLITTER');
+    // The end of the window.
+    await expect.poll(() => document.activeElement).toBe(document.body);
   });
 
   // A tooltip drawn in a hidden panel takes the place of its button, then loses the keyboard: a defect of dot-stash 0.6.0.
-  it.each([
-    ['left', 5],
-    ['right', 12],
-  ] as const)('goes from button to button in the %s panel, hidden at the start', async (side, stops) => {
+  it('goes from button to button in the documents, hidden at the start', async () => {
     await page.viewport(720, 800);
     await mount();
-    await appears('.mp-mini__button');
-    await expect.poll(() => query('mplay3r-app .mp-app__shell')).not.toBeNull();
-    await userEvent.click(query(`[data-panel="${side}"]`)!);
-    const panel = await appears(`.sc-app__side.--${side}`);
+    await userEvent.click(query('[data-panel="left"]')!);
+    const panel = await appears('.sc-app__side.--left');
     await expect.poll(() => document.activeElement === panel).toBe(true);
-    for (let count = 0; count < stops; count++) {
+    for (let count = 0; count < 5; count++) {
       await userEvent.keyboard('{Tab}');
       expect(panel.contains(document.activeElement)).toBe(true);
       expect(document.activeElement!.matches('.ds-tooltip')).toBe(false);

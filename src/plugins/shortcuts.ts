@@ -38,6 +38,7 @@ export const findShortcuts = (plugins: RunningPlugin[], mac = isMac()): PluginSh
   const taken = new Map<string, string>();
   for (const { label, keys } of shortcutGroups.flatMap(({ shortcuts }) => shortcuts)) for (const key of keys) taken.set(normal(key, mac), label);
   for (const name of Object.keys(others) as (keyof typeof others)[]) for (const key of others[name]) taken.set(normal(key, mac), texts.others[name]);
+  for (const { label, keys } of plugins.flatMap(({ manifest }) => manifest.panels.flatMap(({ shortcuts }) => shortcuts))) taken.set(normal(keys, mac), label);
   return plugins.flatMap(plugin => {
     const { id: name, views, shortcuts } = plugin.manifest;
     const declared = [

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { rightSideLoader, withRightSide } from '../../../test/plugins/right-side';
 import type { Backend } from '../../backend/backend';
 import type { Theme } from '../../backend/generated';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
@@ -25,6 +26,7 @@ const hasFocus = (element: () => Element) => expect.poll(() => document.activeEl
 const append = async (backend?: Backend) => {
   const app = document.createElement('sc-app');
   app.backend = backend;
+  app.pluginLoader = rightSideLoader();
   document.body.replaceChildren(app);
   await customElements.whenDefined('sc-app');
   await (app as unknown as StencilElement).componentOnReady();
@@ -107,13 +109,13 @@ const noHorizontalScroll = () => [document.documentElement, find('.sc-app__page'
 
 describe('sc-app', () => {
   describe('at start', () => {
-    it('opens the last project, with the documents beside a centred column of 65 to 75 characters, also with the music', async () => {
-      await mount();
+    it.each([false, true])('opens the last project, with the documents beside a centred column of 65 to 75 characters, a panel at the right: %s', async hasRight => {
+      await mount(hasRight ? withRightSide() : undefined);
       expect(visible('.sc-app__side.--right')).toBe(false);
       await shortcut('M');
-      await expect.poll(() => visible('.sc-app__side.--right')).toBe(true);
+      await expect.poll(() => visible('.sc-app__side.--right')).toBe(hasRight);
       expect(find('h1').textContent).toBe('Le dernier train');
-      expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right'), visible('km-toolbar')]).toEqual([true, true, true]);
+      expect([visible('.sc-app__side.--left'), visible('km-toolbar')]).toEqual([true, true]);
       const page = find('.sc-app__page').getBoundingClientRect();
       const column = content().querySelector('p')!.getBoundingClientRect();
       expect(column.left - page.left).toBeGreaterThan(8);
@@ -122,7 +124,7 @@ describe('sc-app', () => {
       expect([toolbar.left, toolbar.right]).toEqual([page.left, page.right]);
       // The application takes the window, and only the zones scroll.
       expect(find('sc-app').getBoundingClientRect().height).toBe(window.innerHeight);
-      await commands.drag('sc-splitter.--right', 800);
+      if (hasRight) await commands.drag('sc-splitter.--right', 800);
       expect(measure()).toBeGreaterThanOrEqual(65);
       expect(measure()).toBeLessThanOrEqual(76);
     });
@@ -189,7 +191,7 @@ describe('sc-app', () => {
     });
 
     it('fold and unfold with the shortcuts, from the text, without losing the keyboard', async () => {
-      await mount();
+      await mount(withRightSide());
       await shortcut('M');
       await shortcut('D');
       await shortcut('M');
@@ -201,11 +203,11 @@ describe('sc-app', () => {
       // From inside the panel that folds, the keyboard goes to its button.
       panel('right').focus();
       await shortcut('M');
-      await hasFocus(() => button(texts.music));
+      await hasFocus(() => button('Notes'));
     });
 
     it('are resized with the pointer, within their bounds', async () => {
-      await mount();
+      await mount(withRightSide());
       const start = width(panel('left'));
       await commands.drag('sc-splitter.--left', 60);
       await expect.poll(() => width(panel('left'))).toBe(start + 60);
@@ -248,7 +250,7 @@ describe('sc-app', () => {
     });
 
     it('are found again as they were left at the next start', async () => {
-      const { backend } = await mount();
+      const { backend } = await mount(withRightSide());
       await commands.drag('sc-splitter.--left', 50);
       await shortcut('M');
       const left = width(panel('left'));
@@ -260,7 +262,7 @@ describe('sc-app', () => {
 
   describe('the focus mode', () => {
     it('leaves only the text and the way out, and keeps the keyboard in the text', async () => {
-      await mount();
+      await mount(withRightSide());
       await userEvent.click(button(texts.focusMode));
       await expect.poll(() => [visible('header'), visible('.sc-app__side.--left'), visible('km-toolbar'), visible('sc-splitter')]).toEqual([false, false, false, false]);
       expect(visible(`button[aria-label="${texts.leaveFocusMode}"]`)).toBe(true);
@@ -308,11 +310,13 @@ describe('sc-app', () => {
   });
 
   it('never moves nor remakes the zones: what plays keeps playing, the keyboard stays', async () => {
-    await mount();
+    await mount(withRightSide());
+    await shortcut('M');
+    await expect.poll(() => visible('#test-note')).toBe(true);
     const removed: Node[] = [];
     const observer = new MutationObserver(records => records.forEach(record => removed.push(...record.removedNodes)));
-    observer.observe(find('.sc-app__workspace'), { childList: true });
-    const music = find('sc-music');
+    for (const parent of ['sc-app', '.sc-app__workspace']) observer.observe(find(parent), { childList: true });
+    const note = find('#test-note');
     await shortcut('M');
     await shortcut('F');
     await shortcut('F');
@@ -322,8 +326,8 @@ describe('sc-app', () => {
     await userEvent.click(find('.sc-welcome__project'));
     await expect.poll(() => visible('.sc-app__workspace')).toBe(true);
     observer.disconnect();
-    expect(removed.filter(node => node instanceof HTMLElement && !node.matches('.sc-app__scrim'))).toEqual([]);
-    expect(find('sc-music')).toBe(music);
+    expect(removed.filter(node => node.contains(note))).toEqual([]);
+    expect(find('#test-note')).toBe(note);
   });
 
   describe('the theme', () => {
@@ -392,7 +396,7 @@ describe('sc-app', () => {
 
     it('opens one panel at a time over the text, and gives the keyboard back', async () => {
       await page.viewport(720, 480);
-      await mount();
+      await mount(withRightSide());
       const text = width(find('.sc-app__page'));
       await shortcut('D');
       await expect.poll(() => visible('.sc-app__side.--left')).toBe(true);
@@ -403,7 +407,7 @@ describe('sc-app', () => {
       await hasFocus(content);
 
       await userEvent.click(button(texts.documents));
-      await userEvent.click(button(texts.music));
+      await userEvent.click(button('Notes'));
       expect([visible('.sc-app__side.--left'), visible('.sc-app__side.--right')]).toEqual([false, true]);
       await userEvent.click(find('.sc-app__scrim'), { position: { x: 40, y: 200 } });
       await expect.poll(() => visible('.sc-app__side.--right')).toBe(false);
@@ -419,7 +423,7 @@ describe('sc-app', () => {
     });
 
     it('finds the panels of the wide window again', async () => {
-      await mount();
+      await mount(withRightSide());
       await shortcut('M');
       await page.viewport(720, 480);
       await expect.poll(() => visible('.sc-app__side.--left')).toBe(false);
@@ -434,6 +438,59 @@ describe('sc-app', () => {
       await hasFocus(() => find('sc-welcome ds-trigger'));
       expect(noHorizontalScroll()).toBe(true);
       expect(find('.sc-app__welcome').scrollWidth).toBeLessThanOrEqual(360);
+    });
+  });
+
+  describe('without a panel at the right', () => {
+    /** What the window has there, and an empty space that it would leave. */
+    const rightSide = () => [
+      document.querySelectorAll('.--right, [data-panel="right"]').length,
+      window.innerWidth - Math.round(find('.sc-app__page').getBoundingClientRect().right),
+    ];
+    /** Every stop of Tab, from the first one to the end of the window. */
+    const stops = async () => {
+      find('header button').focus();
+      const seen: Element[] = [];
+      while (document.activeElement !== document.body && seen.length < 60) {
+        seen.push(document.activeElement!);
+        // In the text, Tab is for the editor.
+        if (document.activeElement === content()) await userEvent.keyboard('{Escape}');
+        await userEvent.keyboard('{Tab}');
+      }
+      return seen;
+    };
+
+    it.each([
+      [1280, 800],
+      [720, 480],
+      [360, 240],
+    ])('the text goes to the edge of a window of %i by %i pixels, and its shortcut does nothing', async (w, h) => {
+      await page.viewport(w, h);
+      await mount();
+      expect(rightSide()).toEqual([0, 0]);
+      const before = localStorage.getItem('sc-layout');
+      await shortcut('M');
+      await hasFocus(content);
+      expect([rightSide(), visible('.sc-app__scrim'), localStorage.getItem('sc-layout')]).toEqual([[0, 0], false, before]);
+      expect(noHorizontalScroll()).toBe(true);
+
+      await shortcut('F');
+      await expect.poll(() => visible('header')).toBe(false);
+      await shortcut('M');
+      await hasFocus(content);
+      expect(rightSide()).toEqual([0, 0]);
+      await shortcut('F');
+      await expect.poll(() => visible('header')).toBe(true);
+      await hasFocus(content);
+    });
+
+    it.each(['no-preference', 'reduce'] as const)('Tab goes through all the window up to the text, the motion being %s', async motion => {
+      await commands.reduceMotion(motion);
+      await mount();
+      const seen = await stops();
+      expect(seen.every(element => element.checkVisibility())).toBe(true);
+      expect(seen).toEqual(expect.arrayContaining([button(texts.focusMode), find('.sc-app__switcher'), separator('left')]));
+      expect(seen.at(-1)).toBe(content());
     });
   });
 
@@ -509,10 +566,10 @@ describe('sc-app', () => {
   });
 
   it('has the landmarks of a page', async () => {
-    await mount();
+    await mount(withRightSide());
     expect(find('header').querySelector('h1')).not.toBeNull();
     expect(panel('left').matches(`aside[aria-label="${texts.documents}"]`)).toBe(true);
-    expect(panel('right').matches(`aside[aria-label="${texts.music}"]`)).toBe(true);
+    expect(panel('right').matches(`aside[aria-label="Notes"]`)).toBe(true);
     expect([...document.querySelectorAll('main')].filter(main => main.checkVisibility())).toHaveLength(1);
     // Every control has a name.
     const unnamed = [...document.querySelectorAll<HTMLElement>('sc-app button, sc-app input, [role="separator"][tabindex]')].filter(

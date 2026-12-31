@@ -42,6 +42,16 @@ describe.concurrent('the build of a plugin', { timeout: 60_000 }, () => {
     expect(main.length).toBeLessThan(80_000);
   });
 
+  // The names of its elements are those of mPlay3r, for this plugin alone (see `libraryTags`).
+  it('lets the plugin of the music bring its player, without the elements of the application', async () => {
+    await buildPlugin(join(import.meta.dirname, '../../plugins/music'), join(work, 'player'));
+    const [version] = await readdir(join(work, 'player/music'));
+    const main = await readFile(join(work, 'player/music', version, 'main.js'), 'utf8');
+    for (const tag of ['music-panel', 'music-settings', 'mplay3r-app', 'mp-mini']) expect(main).toContain(tag);
+    // A copy of those of dot-stash that the player uses would weigh more than the player.
+    expect(main.length).toBeLessThan(200_000);
+  });
+
   it('works without a component nor a stylesheet', async () => {
     await build('small', { 'index.ts': nothing });
     expect(await readManifest(join(work, 'out/small/1.0.0'))).toMatchObject({ styles: [], files: { 'main.js': expect.any(String) } });
@@ -53,6 +63,8 @@ describe.concurrent('the build of a plugin', { timeout: 60_000 }, () => {
     ['inside', { 'index.ts': nothing, 'inside-card.tsx': `import 'dot-stash/components/ds-icon.js';\n${component('inside-card')}` }, 'is in the application'],
     ['whole', { 'index.ts': `import 'dot-stash';\n${nothing}`, 'whole-card.tsx': component('whole-card') }, /is in the application|start with "whole-"/],
     ['other', { 'index.ts': nothing, 'ds-icon.tsx': component('ds-icon') }, 'start with "other-": ds-icon'],
+    ['jukebox', { 'index.ts': nothing, 'jukebox-card.tsx': `import 'mplay3r';\n${component('jukebox-card')}` }, /is in the application|start with "jukebox-"/],
+    ['music', { 'index.ts': nothing, 'radio-card.tsx': component('radio-card') }, 'start with "music-": radio-card'],
   ])('refuses the components of the libraries, and a tag without its prefix: %s', async (id, files, message) => {
     await expect(build(id, files)).rejects.toThrow(message);
   });

@@ -2,7 +2,7 @@
 
 How a plugin extends the application: what is true now, then what is still a draft, with the task that builds it. The reasons and the measures come from the trial (T26), whose prototype is at commit [`743921f`](https://github.com/jezoock/scribouille/commit/743921f8c37f0bf0ed70a71175937732421868b2).
 
-**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). There is no official plugin, no catalogue and no key: a release starts no plugin, and its catalogue is empty.
+**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). The first official one is « Musique ». There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
 
 | What                                                 | Where                                                                      |
 | ---------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -63,12 +63,12 @@ Its types are generated from Rust: `PluginManifest` in `src/backend/generated.ts
 - **`id`**, and the name or the id of each point: words of `a-z` and `0-9`, a letter first, with a hyphen between two words, 32 characters at most. The id is also the name of the folder and the prefix of the elements.
 - **`version`** and **`app`**: three numbers, `1.10.2`, and nothing else. `app` is the oldest version of the application that it works with.
 - **`api`**: `1`.
-- **`needs`**: the native code that it uses, `llm` or `git`. A name that Rust does not know is refused.
+- **`needs`**: the native code that it uses, `llm`, `git` or `music`. A name that Rust does not know is refused.
 - **`files`**: every file that the page may get, with its SHA-256, 100 at most. `.js` and `.css` only, in a path that keeps the rules of an [`EntryPath`](security.md#paths) and is made of `a-z`, `A-Z`, `0-9`, `-`, `_` and `.`. `main` and `styles` are in this list.
 - **The points**: 20 of a kind at most, each with a text of 60 characters at most.
 - **`extensions`**: `[a-z0-9]{1,16}`, and none of those that a system runs or opens as a page (`exe`, `sh`, `js`, `html`, `svg`…), even signed.
 - **`icon`**: the name of one that the application draws (`scss/_window.scss`, `scss/_icons.scss`, and `ds-icon`): a plugin cannot bring its own, since its styles are not there before it runs. The tabs of the panels only show their label.
-- **`shortcut`** and **`keys`**: as in `src/components/keys.ts`, `Mod-Shift-l`, with `Mod`, `Ctrl` or `Alt`: a letter alone is to be typed.
+- **`shortcut`** and **`keys`**: as in `src/components/keys.ts`, `Mod-Shift-l`, with `Mod`, `Ctrl` or `Alt`: a letter alone is to be typed. The `shortcuts` of a panel, which only work when the keyboard is in it, can be any key.
 
 ## The files
 
@@ -97,7 +97,7 @@ export const activate: Activate = api => {
 - **An error is its own.** When it cannot start, what it did is undone, the user is told once, and the others go on. A document of its type is then edited as a plain text.
 - **It has 10 seconds to start**, and as much to save. After that it has failed: neither a document nor the user waits for it. What it does later is undone at once.
 - **It stops in the opposite order**: the function that `activate` gave, which still has everything, then its listeners, then its styles. Its module stays in memory and its elements stay defined, without a use: a page cannot forget them. So an update or a removal needs the page to load again.
-- **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up.
+- **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and `api.report` gives what takes the message back once it is no longer true. **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up. **`api.openSettings(id)`** opens the settings on a section of the plugin.
 - The errors, `errorText` and the native questions stay those of the application. A plugin brings its own texts, in French.
 
 ### A text type
@@ -112,23 +112,23 @@ Rust has the list of the types and gives them to every command (PLG-2 in [contra
 
 The application gives an empty element. `mount(element)` fills it, and may give the function that empties it.
 
-| Point    | In the manifest                             | Where, and how long                                                                                                       |
-| -------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| View     | `views`: id, label, icon, `shortcut`        | In the place of the tree and of the text. From the first time it is shown until its project closes                        |
-| Panel    | `panels`: id, label, icon, `side`, `under`  | At the `left` or at the `right`. From the first time it is seen, as long as the window                                    |
-| Bar      | `bar`: id, label                            | Beside the line of the player. After the first display, also without a project. Filled again each time the bar comes back |
-| Settings | `settings`: id, label                       | A tab after those of the application. From the first time it is shown until the settings close                            |
-| Shortcut | `shortcuts`: id, label, `keys`              | In the whole window, also without a project, never while a dialog is open                                                 |
-| In text  | `editorPanels`: id, label, icon, `shortcut` | Not shown yet (T34)                                                                                                       |
+| Point    | In the manifest                                         | Where, and how long                                                                                                          |
+| -------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| View     | `views`: id, label, icon, `shortcut`                    | In the place of the tree and of the text. From the first time it is shown until its project closes                           |
+| Panel    | `panels`: id, label, icon, `side`, `under`, `shortcuts` | At the `left` or at the `right`. From the first time it is seen, as long as the window                                       |
+| Bar      | `bar`: id, label                                        | In the bar, one beside the other. After the first display, also without a project. Filled again each time the bar comes back |
+| Settings | `settings`: id, label                                   | A tab after those of the application. From the first time it is shown until the settings close                               |
+| Shortcut | `shortcuts`: id, label, `keys`                          | In the whole window, also without a project, never while a dialog is open                                                    |
+| In text  | `editorPanels`: id, label, icon, `shortcut`             | Not shown yet (T34)                                                                                                          |
 
 - **A plugin starts when one of its places is first shown**, or one of its shortcuts pressed. One that has a line of the bar starts right after the first display, never before, and its panels are filled then, hidden: what plays does not wait for its panel to be seen.
 - **Nothing is moved.** A view or a panel that is not seen is hidden, and goes on.
 - **A view** is chosen in the bar, or with its shortcut, which goes back to the text too. `view.save()` is called before the user leaves the view, and for each view of the project before the project or the window closes: false keeps the user there, so the view has to say why. An error, or no answer, is told and keeps nobody: the documents are saved by the application. The view that a project was left in is found again at the next start.
 - **A view must not write behind the editor**: it uses the live documents, and never gets `document_write`. When a document cannot be saved, the text comes back in the place of the view, with the message that says why.
-- **A panel** shares its side with the one of the application, one at a time, under tabs that the arrows go through. With `under`, it is always seen, under the others, as GitHub is.
+- **A panel** shares its side with the others, one at a time, under tabs that the arrows go through; alone, it has no tab. With `under`, it is always seen, under the others, as GitHub is. The right side is only there with a plugin that has a panel for it. The `shortcuts` of a panel (id, label, `keys`) are only listed: the panel listens to its own keys.
 - **`focus()`** is called when the keyboard has to go there. Until then, the element of the application has it, so it is never lost.
 - **A place that cannot be filled** says so, and a view gives its place back to the text. The next time that the user asks for it, the plugin tries again.
-- **A shortcut is refused** when the application, the editor, the player, the system or a plugin before it has these keys (`shortcuts.ts`). The tab "Raccourcis" of the settings lists those of the plugins, and says what has the keys of one that is refused. Prefer `Mod-Shift` and a letter: with `Alt`, a Mac and a French keyboard type a character.
+- **A shortcut is refused** when the application, the editor, the system, a panel of a plugin or a plugin before it has these keys (`shortcuts.ts`). The tab "Raccourcis" of the settings lists those of the plugins, and says what has the keys of one that is refused. Prefer `Mod-Shift` and a letter: with `Alt`, a Mac and a French keyboard type a character.
 
 ### A start that never ends
 
@@ -168,7 +168,7 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 
 A domain that is awake is awake for the whole page. This leaves less to attack in an application without plugins. It does not protect it from a plugin.
 
-- mPlay3r has its own Tauri plugin, whose commands do not go through `ipc.rs`. T33 wraps it: 40 lines in the trial. Its crate also starts a server on `127.0.0.1` with the application, on Linux: T33 has to ask mPlay3r to start it at the first use.
+- **mPlay3r has its own Tauri plugin**, whose commands do not go through `ipc.rs`. `Sleeping` (`src-tauri/src/plugins/sleeping.rs`) wraps it: every command is refused with the same error, unless a plugin that is ready asks for `music`. What it does without being asked goes on: see [Music](security.md#music).
 - Capabilities added at run time (`add_capability`) were left out: Tauri has no way to take one back.
 
 ## Build a plugin
@@ -179,7 +179,7 @@ node scripts/plugin.mjs plugins/screenplay --key ~/scribouille-1.key
 
 The folder has a `plugin.json` without `main`, `styles` nor `files`, an `index.ts` that exports `activate`, and maybe `style.scss` (or `.css`) and Stencil components (`.tsx`). The result is in `plugins/dist/<id>/<version>/`, or in the folder of `--out`: one module `main.js`, `style.css`, and the signed manifest.
 
-- The build refuses the components of dot-stash and of k-meleon, and a tag that does not start with the id.
+- The build refuses the components of dot-stash and of k-meleon, and a tag that does not start with the id. One exception, by its name in `scripts/plugin.mjs`: `music` has the elements of mPlay3r (`mp-*`, `mplay3r-app`), which nothing else has.
 - The components have their own runtime of Stencil, cut down to what they use: 14 kB for a small one. Those of the application cannot be shared: it has the lazy runtime, under names that change with each build.
 - Without `--key`, it is not signed.
 - To try it, copy the folder in `plugins/`, write `installed.json`, and start an application that has the public key. With the key of the tests, that is `npm run desktop:test`, and `--key test/plugins/protects-nothing.key`.
@@ -192,6 +192,21 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 - a browser test: `controls.setPlugins(await officialPlugins('screenplay'))` and `app.pluginLoader = officialLoader` (`test/plugins/official.ts`);
 - a scenario: `await installOfficial(computer.pluginsFolder, 'screenplay')`, signed with the key of the tests (`test/plugins/tools.ts`);
 - the images of the site.
+
+### The music
+
+`plugins/music/` is the player mPlay3r: the panel « Musique » at the right, a line in the bar, the section « Son » of the settings, and the keys of the player.
+
+- **One player for the life of the window**, in `music-panel`. The line of the bar (`mp-mini`) and `music-settings` find it by its id, `music-player`. The plugin has a line in the bar, so its panel is filled right after the first display, hidden, and never removed: what plays goes on when the panel folds, in the focus mode, in a view, without a project and in another one.
+- **mPlay3r is a collection of Stencil**: the import of its types makes the build compile its elements with those of the plugin, with one runtime. It uses the `ds-*` of the application by their tag. Importing `mplay3r/components/*` instead would bring its prebuilt copy, a second time.
+- **The mouse on the line leaves the keyboard in the text.** The keys of the player (Space, Z, X, the arrows…) only work when the keyboard is in its panel. The manifest lists them for the settings, and a browser test presses each one: a new version of mPlay3r may ask for a change there.
+- **Colors**: `palette="inherit"` takes the tokens of dot-stash, so those of the palette, in both modes. The skin is in `style.scss`, with the tokens of the application.
+- **No addon**: `allowPlugins={false}` removes the Store and the plugins of mPlay3r, and the content security policy would block them.
+- **Its settings** are in those of the application: `music-panel` takes the click of the gear of the player on its way down, before the player has it, and the plugin calls `api.openSettings`. They use the public methods of the player and `mpStateChange`, with its own `<mp-equalizer>`. The player saves them. `toggleTimeDisplay` is the only change that it does not tell.
+- **Messages**: those of the player are toasts, which do not show while its panel is hidden. Then the plugin reports `mpError` in the window, and takes it back when a track plays. The player has no event for its other messages (a file that is not found at the start, a dialog that fails): they are only seen in the panel.
+- **Its state** (`mplay3r/` in the configuration folder of the application) is written 200 ms after a change, and before the process exits. A change made in the last 200 ms before the window closes is lost.
+- **Files dropped on the window** do not reach the page: Tauri takes them. The player gets them in a browser only.
+- **Language**: the line and the settings are in French (`fr.ts`), the rest of the player is in English.
 
 ## Publishing
 
@@ -282,12 +297,11 @@ interface PluginApi {
 - **`documents`** (T36): the live documents that the tabs and a view share are there, with the type `LiveDocument` ([editor.md](editor.md#the-live-documents)). A plugin does not get them yet.
 - **`entries`** (T36).
 - **`registerEditorPanel`** (T34) also gives the document to `mount(element, document)`. The review reads the text or the selection, puts a proposal in the place of the text, and replaces it in one undo step.
-- **`needs`** gets `music` (T33: reads the audio files that the user chose) and `llmApi` (T38: sends a text to a service, with the key in Rust).
+- **`needs`** gets `llmApi` (T38: sends a text to a service, with the key in Rust).
 
-### Taking the first ones out (T32 to T35)
+### Taking the others out (T32 to T35)
 
 - **The screenplay** (T32): its lines (`rewriting.ts`), names, icons, menus and shortcuts go to the plugin and its manifest. Three browser scenarios need it: "follows a rename that only changes the case, or the type" (`sc-editor`), "changes a screenplay and a plain text" (`sc-review`), "formats a screenplay" (`sc-settings`). Rust can know the extensions of the official plugins, so that the page says "installez Scénario" without the network.
-- **The player** (T33): 227 kB minified, with its own copy of its components, whose tags do not start with the id. Only its size was measured.
 - **The review** (T34): a real zone in Stencil, without `src/i18n/fr.ts` of the application.
 - The page without the four of them is 1469 kB on the disk in place of 1861 kB, and the binary for Linux 6.01 MB in place of 6.12 MB, before the loader and the download. **The application does not get lighter**: less on the screen and less code that runs is what it gains.
 

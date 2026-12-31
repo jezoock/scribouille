@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { Simulation } from '../../backend/simulation/simulation';
 import { fr } from '../../i18n/fr';
-import { documentKeys, playerKeys, screenplayKeys } from './shortcut-list';
+import { documentKeys, screenplayKeys } from './shortcut-list';
 import { settingsTabs, type SettingsTab } from './tabs';
 
 const first = 'Chapitres/01 - Le départ.md';
@@ -36,7 +36,6 @@ const go = async (tab: SettingsTab) => {
   await hasFocus(`#sc-settings-tab-${tab}`);
   expect(find(`#sc-settings-panel-${tab}`).checkVisibility()).toBe(true);
 };
-const player = () => find<HTMLMplay3rAppElement>('#sc-player');
 /** Goes on with Tab until this has the keyboard, as a user without a mouse. */
 const tabTo = async (selector: string) => {
   for (let count = 0; count < 20 && !document.activeElement?.matches(selector); count++) await type('{Tab}');
@@ -239,36 +238,6 @@ describe('sc-settings', () => {
     await expect.poll(preferences).toEqual({ theme: 'system', textSize: 'large', textFont: 'typewriter', provider: null });
   });
 
-  it('gives the sound to the player, and shows what the player has', async () => {
-    await shortcut();
-    await isOpen();
-    await go('sound');
-    await expect.poll(() => query('#sc-settings-volume')).not.toBeNull();
-    const before = (await player().getState()).volume;
-    await tabTo('#sc-settings-volume');
-    await type('{ArrowLeft}');
-    await expect.poll(async () => (await player().getState()).volume).toBeCloseTo(before - 0.01);
-    await tabTo('#sc-settings-speed');
-    await type('{ArrowRight}');
-    await expect.poll(async () => (await player().getState()).playbackRate).toBeCloseTo(1.05);
-    await tabTo('[name="sc-settings-time"]');
-    await type('{ArrowRight}');
-    await expect.poll(async () => (await player().getState()).showRemaining).toBe(true);
-    await expect.poll(() => find<HTMLInputElement>('[name="sc-settings-time"][value="remaining"]').checked).toBe(true);
-    await tabTo('sc-settings-sound .mp-equalizer__grid input');
-    await type('{ArrowUp}');
-    await expect.poll(async () => (await player().getState()).equalizer.preamp).toBeGreaterThan(0);
-
-    // The other way.
-    await player().setVolume(0.3);
-    await player().setPlaybackRate(1.5);
-    await player().setEqBand(0, 6);
-    await expect.poll(() => ['volume', 'speed'].map(name => find<HTMLInputElement>(`#sc-settings-${name}`).value)).toEqual(['30', '1.5']);
-    await expect.poll(() => [...document.querySelectorAll<HTMLInputElement>('sc-settings-sound .mp-equalizer__grid input')].map(input => Number(input.value))[1]).toBe(6);
-    await player().toggleMute();
-    await expect.poll(() => find<HTMLInputElement>('#sc-settings-volume').value).toBe('0');
-  });
-
   it('links the project over itself, and the left panel shows it at once', async () => {
     await shortcut();
     await isOpen();
@@ -381,12 +350,11 @@ describe('sc-settings', () => {
     const places: string[] = [];
     for (const tab of settingsTabs) {
       await go(tab);
-      if (tab === 'sound') await expect.poll(() => query('sc-settings-sound .mp-equalizer__grid')).not.toBeNull();
       const { left, right, top, bottom } = dialog()!.getBoundingClientRect();
       expect([left >= 0, right <= width, top >= 0, bottom <= height]).toEqual([true, true, true, true]);
       places.push([left, right, top, bottom].join());
       const panel = find(`#sc-settings-panel-${tab}`);
-      for (const element of [dialog()!, panel, find('.sc-settings__tabs'), ...panel.querySelectorAll('.mp-equalizer, .mp-equalizer__grid')]) {
+      for (const element of [dialog()!, panel, find('.sc-settings__tabs')]) {
         expect(element.scrollWidth, `${tab}: ${element.className}`).toBeLessThanOrEqual(element.clientWidth);
       }
       expect(dialog()!.scrollHeight).toBeLessThanOrEqual(dialog()!.clientHeight);
@@ -504,77 +472,5 @@ describe('the shortcuts of the list', () => {
     await type('{End}');
     await press(screenplayKeys['hard-break'][0]);
     await expect.poll(() => line().querySelector('br:not(.ProseMirror-trailingBreak)')).not.toBeNull();
-  });
-
-  it('drives the player, once the keyboard is in its panel', async () => {
-    await type('{Control>}{Shift>}M{/Shift}{/Control}');
-    await expect.poll(() => find('#sc-player').checkVisibility()).toBe(true);
-    const element = player();
-    const run = async (name: keyof typeof playerKeys, index = 0) => {
-      find('#sc-player .mp-header__settings').focus();
-      await press(playerKeys[name][index]);
-    };
-    const before = await element.getState();
-    await run('mute');
-    await expect.poll(async () => (await element.getState()).muted).toBe(!before.muted);
-    await run('mute');
-    await run('volume', 0);
-    await expect.poll(async () => (await element.getState()).volume).toBeCloseTo(before.volume - 0.05);
-    await run('volume', 1);
-    await expect.poll(async () => (await element.getState()).volume).toBeCloseTo(before.volume);
-    await run('shuffle');
-    await expect.poll(async () => (await element.getState()).shuffle).toBe(!before.shuffle);
-    await run('repeat');
-    await expect.poll(async () => (await element.getState()).repeat).not.toBe(before.repeat);
-
-    const silence = () => {
-      const bytes = new Uint8Array(44 + 8000 * 30).fill(128);
-      const view = new DataView(bytes.buffer);
-      const words: [number, string | number, number?][] = [
-        [0, 'RIFF'],
-        [4, bytes.length - 8, 4],
-        [8, 'WAVEfmt '],
-        [16, 16, 4],
-        [20, 1, 2],
-        [22, 1, 2],
-        [24, 8000, 4],
-        [28, 8000, 4],
-        [32, 1, 2],
-        [34, 8, 2],
-        [36, 'data'],
-        [40, 240000, 4],
-      ];
-      for (const [at, value, size] of words) {
-        if (typeof value === 'string') bytes.set(new TextEncoder().encode(value), at);
-        else if (size === 4) view.setUint32(at, value, true);
-        else view.setUint16(at, value, true);
-      }
-      return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
-    };
-    if ((await element.getState()).shuffle) await element.toggleShuffle();
-    await element.addTracks(['Pluie', 'Vent'].map(title => ({ src: silence(), title })));
-    const status = (expected: string) => expect.poll(async () => (await element.getState()).status).toBe(expected);
-    const title = (expected: string) => expect.poll(async () => (await element.getState()).currentTrack?.title).toBe(expected);
-    await run('play');
-    await status('playing');
-    await run('next');
-    await title('Vent');
-    await run('previous');
-    await title('Pluie');
-    await status('playing');
-    await run('toggle', 1);
-    await status('paused');
-    await run('seek', 1);
-    await expect.poll(async () => (await element.getState()).currentTime).toBeGreaterThanOrEqual(5);
-    await run('seek', 0);
-    await expect.poll(async () => (await element.getState()).currentTime).toBeLessThan(5);
-    await run('stop');
-    await status('stopped');
-    // Space, on what is not a button.
-    const list = find('#sc-player .mp-app__shell');
-    list.tabIndex = -1;
-    list.focus();
-    await press(playerKeys.toggle[0]);
-    await status('playing');
   });
 });

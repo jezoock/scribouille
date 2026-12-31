@@ -2,11 +2,13 @@ import { h, render } from '@stencil/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendError, errorText } from '../../backend/errors';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
+import { rightSideLoader, withRightSide } from '../../../test/plugins/right-side';
 import { fr as texts } from '../../i18n/fr';
+import type { PluginApi } from '../../plugins/api';
 import '../sc-documents/sc-documents';
 import '../sc-editor/sc-editor';
 import '../sc-github/sc-github';
-import '../sc-music/sc-music';
+import '../sc-plugin-zone/sc-plugin-zone';
 import '../sc-projects/sc-projects';
 import '../sc-settings/sc-settings';
 import '../sc-settings-appearance/sc-settings-appearance';
@@ -23,8 +25,8 @@ beforeEach(() => {
   document.documentElement.classList.remove('km-theme-light', 'km-theme-dark');
 });
 
-const mount = async (backend: Simulation = createSimulation()) => {
-  const { root, waitForChanges } = await render(<sc-app backend={backend}></sc-app>);
+const mount = async (backend: Simulation = createSimulation(), given?: (api: PluginApi) => void) => {
+  const { root, waitForChanges } = await render(<sc-app backend={backend} pluginLoader={rightSideLoader(given)}></sc-app>);
   /** The promises of the simulation, then the page. */
   const settle = async () => {
     for (let turn = 0; turn < 3; turn++) {
@@ -63,11 +65,11 @@ const closed = async () => {
 const themeClasses = () => ['km-theme-light', 'km-theme-dark'].filter(name => document.documentElement.classList.contains(name));
 
 describe('sc-app', () => {
-  it('opens the last project again, with the three zones', async () => {
+  it('opens the last project again, with its documents and its text', async () => {
     const { find, panel } = await mount();
     expect(find('h1')?.textContent).toBe('Le dernier train');
     expect(panel('left').querySelector('sc-documents')).not.toBeNull();
-    expect(panel('right').querySelector('sc-music')).not.toBeNull();
+    expect(panel('right')).toBeNull();
     expect(find('main.sc-app__page sc-editor')?.textContent).toContain(texts.noDocument);
     expect(find('sc-welcome')).toBeNull();
     expect(find('.sc-app__workspace')!.hidden).toBe(false);
@@ -159,15 +161,17 @@ describe('sc-app', () => {
     expect(backend.controls.isWindowClosed()).toBe(true);
   });
 
-  it('gives new documents and a new text to each project, and keeps the music', async () => {
-    const { find, click, choose } = await mount();
-    const [documents, editor, music] = [find('sc-documents'), find('sc-editor'), find('sc-music')];
+  it('gives new documents and a new text to each project, and keeps the panel of a plugin', async () => {
+    const { find, click, choose, shortcut } = await mount(withRightSide());
+    await shortcut('M');
+    const [documents, editor, note] = [find('sc-documents'), find('sc-editor'), find('#test-note')];
+    expect(note).not.toBeNull();
     await choose('close');
-    expect(find('sc-music')).toBe(music);
+    expect(find('#test-note')).toBe(note);
     await click(find('.sc-welcome__project')!);
     expect(find('sc-documents')).not.toBe(documents);
     expect(find('sc-editor')).not.toBe(editor);
-    expect(find('sc-music')).toBe(music);
+    expect(find('#test-note')).toBe(note);
   });
 
   it('passes what the documents say to the text', async () => {
@@ -216,7 +220,7 @@ describe('sc-app', () => {
   });
 
   it('folds and unfolds the panels with their buttons and shortcuts, and keeps it', async () => {
-    const { root, backend, panel, button, click, shortcut, find } = await mount();
+    const { root, backend, panel, button, click, shortcut, find } = await mount(withRightSide());
     expect(button(texts.documents).getAttribute('aria-expanded')).toBe('true');
     await click(button(texts.documents));
     expect(panel('left').hidden).toBe(true);
@@ -226,8 +230,8 @@ describe('sc-app', () => {
     expect(panel('right').hidden).toBe(false);
     await shortcut('M');
     expect(panel('right').hidden).toBe(true);
-    // Folded, not removed: what plays keeps playing.
-    expect(find('sc-music')).not.toBeNull();
+    // Folded, not removed: what plays there keeps playing.
+    expect(find('#test-note')).not.toBeNull();
 
     root.remove();
     const again = await mount(backend);
@@ -237,7 +241,7 @@ describe('sc-app', () => {
   });
 
   it('keeps only the text in the focus mode, and brings back what was open', async () => {
-    const { root, panel, button, shortcut, press, find, click } = await mount();
+    const { root, panel, button, shortcut, press, find, click } = await mount(withRightSide());
     await click(button(texts.focusMode));
     expect(find('header')).toBeNull();
     expect(find('sc-splitter')!.hidden).toBe(true);
@@ -258,6 +262,32 @@ describe('sc-app', () => {
     expect(find('header')).not.toBeNull();
   });
 
+  it('has no right side without a plugin that fills it, nor its shortcut, and keeps how it was', async () => {
+    const backend = withRightSide();
+    const plugins = await backend.plugins.list();
+    const { root, shortcut, settle, panel } = await mount(backend);
+    await shortcut('M');
+    root.querySelector('sc-splitter.--right')!.dispatchEvent(new CustomEvent('scStep', { detail: 32 }));
+    await settle();
+    const kept = JSON.parse(storage.get('sc-layout')!).right;
+    expect([kept.open, panel('right').hidden]).toEqual([true, false]);
+    root.remove();
+
+    backend.controls.setPlugins([]);
+    const without = await mount(backend);
+    expect(without.root.querySelector('.--right, [data-panel="right"]')).toBeNull();
+    await without.shortcut('M');
+    await without.shortcut('D');
+    expect(without.root.querySelector('.--right')).toBeNull();
+    expect(JSON.parse(storage.get('sc-layout')!).right).toEqual(kept);
+    without.root.remove();
+
+    backend.controls.setPlugins(plugins);
+    const again = await mount(backend);
+    expect(again.panel('right').hidden).toBe(false);
+    expect(again.find<HTMLScSplitterElement>('sc-splitter.--right')!.value).toBe(kept.width);
+  });
+
   it('has no panel nor shortcut on the welcome screen', async () => {
     const { button, shortcut, find } = await closed();
     expect(button(texts.documents)).toBeNull();
@@ -268,12 +298,12 @@ describe('sc-app', () => {
 
   it('opens the panels over the text, one at a time, in a narrow window', async () => {
     vi.stubGlobal('innerWidth', 720);
-    const { panel, button, click, press, find } = await mount();
+    const { panel, button, click, press, find } = await mount(withRightSide());
     expect([panel('left').hidden, panel('right').hidden]).toEqual([true, true]);
     expect(find('sc-splitter')!.hidden).toBe(true);
     await click(button(texts.documents));
     expect(panel('left').hidden).toBe(false);
-    await click(button(texts.music));
+    await click(button('Notes'));
     expect([panel('left').hidden, panel('right').hidden]).toEqual([true, false]);
     await press('Escape');
     expect(panel('right').hidden).toBe(true);
@@ -281,61 +311,52 @@ describe('sc-app', () => {
     await click(find('.sc-app__scrim')!);
     expect(panel('left').hidden).toBe(true);
     // Nothing of it is kept: the wide window finds its panels again.
-    expect(storage.size).toBe(0);
+    expect(storage.has('sc-layout')).toBe(false);
     vi.stubGlobal('innerWidth', 1280);
     window.dispatchEvent(new Event('resize'));
-    await click(button(texts.music));
+    await click(button('Notes'));
     expect([panel('left').hidden, panel('right').hidden]).toEqual([false, false]);
   });
 
-  it('has the line of the player in the bar, with or without a project', async () => {
-    const { find, choose } = await mount();
-    expect(find('header mp-mini')).not.toBeNull();
-    await choose('close');
-    expect(find('header mp-mini')!.getAttribute('target')).toBe(`#${find('mplay3r-app')!.id}`);
-  });
-
-  it('says what the player says only while its panel is out of sight, once', async () => {
-    const { find, notice, shortcut, settle } = await mount();
-    const say = async (detail?: string) => {
-      find('sc-music')!.dispatchEvent(new CustomEvent('scMusicFailed', { detail }));
+  it('says what a plugin says, until the plugin takes it back or the user closes it', async () => {
+    let api!: PluginApi;
+    const { notice, shortcut, settle } = await mount(withRightSide(), given => (api = given));
+    await shortcut('M');
+    const say = async (...said: Parameters<PluginApi['report']>) => {
+      const forget = api.report(...said);
       await settle();
+      return async () => {
+        forget();
+        await settle();
+      };
     };
-    await say('boom');
-    expect(notice()).toBe(texts.trackFailed('boom'));
-    // Another track plays.
-    await say();
-    expect(notice()).toBeUndefined();
-
-    await say('boom');
-    await shortcut('M');
-    expect(notice()).toBeUndefined();
-    await say('boom');
-    expect(notice()).toBeUndefined();
-    await shortcut('M');
-    expect(notice()).toBeUndefined();
-
-    await shortcut('M');
-    await shortcut('F');
-    await say('boom');
-    expect(notice()).toBe(texts.trackFailed('boom'));
-    await shortcut('F');
+    const forgetFirst = await say(undefined, 'Rien ne va.');
+    expect(notice()).toBe('Rien ne va.');
+    const forgetSecond = await say(new Error('boom'));
+    expect(notice()).toBe(`${texts.pluginFailed('Notes')} ${errorText(new Error('boom'))}`);
+    // It is no longer the one that is seen.
+    await forgetFirst();
+    expect(notice()).toContain('boom');
+    await forgetSecond();
     expect(notice()).toBeUndefined();
   });
 
-  it('keeps its own message in front of the one of the player', async () => {
-    const backend = createSimulation();
-    backend.controls.failNext({ code: 'diskFailed', detail: 'boom' });
-    const { find, notice, settle } = await mount(backend);
-    find('sc-music')!.dispatchEvent(new CustomEvent('scMusicFailed', { detail: 'boom' }));
+  it('keeps its own message in front of the one of a plugin', async () => {
+    let api!: PluginApi;
+    const { find, notice, settle, shortcut } = await mount(withRightSide(), given => (api = given));
+    await shortcut('M');
+    api.report(undefined, 'Rien ne va.');
     await settle();
-    expect(notice()).toContain(texts.settingsUnread);
+    expect(notice()).toBe('Rien ne va.');
+    find('sc-editor')!.dispatchEvent(new CustomEvent('scError', { detail: { reason: new BackendError({ code: 'diskFailed', detail: 'boom' }) } }));
+    await settle();
+    expect(notice()).toBe(errorText(new BackendError({ code: 'diskFailed', detail: 'boom' })));
     const dismiss = async () => {
       find('ds-alert')!.dispatchEvent(new CustomEvent('alertDismissed'));
       await settle();
     };
     await dismiss();
-    expect(notice()).toBe(texts.trackFailed('boom'));
+    expect(notice()).toBe('Rien ne va.');
     await dismiss();
     expect(notice()).toBeUndefined();
   });
@@ -469,12 +490,10 @@ describe('sc-app', () => {
       const { backend, find, choose, tabs, name, roman, sample } = await twoProjects();
       const close = vi.spyOn(backend.projects, 'close');
       const save = vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save');
-      const music = find('sc-music');
       await choose(roman.id);
       expect(save).toHaveBeenCalled();
       expect([name(), tabs()]).toEqual(['Roman', []]);
       expect(find('sc-projects')).toBeNull();
-      expect(find('sc-music')).toBe(music);
       expect((await backend.settings.read()).lastProject).toBe(roman.id);
       await choose(sample.id);
       expect([name(), tabs()]).toEqual(['Le dernier train', ['Notes/Personnages.md']]);

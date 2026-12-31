@@ -148,7 +148,11 @@ export type PanelPoint = { id: string, label: string, icon: string, side: PanelS
 /**
  * Under what this side has already, and not in a panel of its own.
  */
-under: boolean, };
+under: boolean, 
+/**
+ * Those that it has while the keyboard is in it: the settings list them, and nothing else is done with them.
+ */
+shortcuts: Array<ShortcutPoint>, };
 
 export type PanelSide = "left" | "right";
 

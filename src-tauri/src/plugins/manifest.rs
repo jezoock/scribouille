@@ -99,6 +99,9 @@ pub struct PanelPoint {
     /// Under what this side has already, and not in a panel of its own.
     #[serde(default)]
     pub under: bool,
+    /// Those that it has while the keyboard is in it: the settings list them, and nothing else is done with them.
+    #[serde(default)]
+    pub shortcuts: Vec<ShortcutPoint>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -268,6 +271,14 @@ impl Manifest {
                 check(is_valid, &format!("{kind}: {id}"))?;
             }
         }
+        for PanelPoint { id, shortcuts, .. } in &self.panels {
+            let is_valid =
+                |at: &ShortcutPoint| is_name(&at.id) && is_text(&at.label, LONGEST_LABEL) && is_chord(&at.keys);
+            check(
+                shortcuts.len() <= MOST_POINTS && shortcuts.iter().all(is_valid),
+                &format!("panels: {id}: shortcuts"),
+            )?;
+        }
         Ok(())
     }
 }
@@ -310,17 +321,20 @@ fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|letter| matches!(letter, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `Mod-Shift-l`, as `src/components/keys.ts` reads it. With a letter alone, the user could no longer type it.
+/// `Mod-Shift-l`, as `src/components/keys.ts` reads it.
+fn is_chord(keys: &str) -> bool {
+    let (modifiers, key) = keys
+        .rsplit_once('-')
+        .map_or((None, keys), |(all, key)| (Some(all), key));
+    let is_modifier = |modifier: &str| ["Mod", "Ctrl", "Alt", "Shift"].contains(&modifier);
+    (1..=10).contains(&key.len())
+        && key.bytes().all(|letter| letter.is_ascii_graphic())
+        && modifiers.is_none_or(|all| all.split('-').all(is_modifier))
+}
+
+/// In the whole window. With a letter alone, the user could no longer type it.
 fn is_shortcut(keys: &str) -> bool {
-    let mut parts = keys.split('-').rev();
-    let is_key = |key: &str| (1..=10).contains(&key.len()) && key.bytes().all(|letter| letter.is_ascii_graphic());
-    let has_key = parts.next().is_some_and(is_key);
-    let modifiers: Vec<_> = parts.collect();
-    has_key
-        && modifiers
-            .iter()
-            .all(|modifier| ["Mod", "Ctrl", "Alt", "Shift"].contains(modifier))
-        && modifiers.iter().any(|modifier| *modifier != "Shift")
+    is_chord(keys) && ["Mod-", "Ctrl-", "Alt-"].iter().any(|modifier| keys.contains(modifier))
 }
 
 /// What a system runs or opens as a page: a document of this type, made in the application and sent to someone, would be a program.

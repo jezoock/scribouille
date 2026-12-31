@@ -154,6 +154,11 @@ export const fr = {
   views: 'Affichage',
   write: 'Écrire',
   panels: 'Panneaux',
+  /** The side that only the plugins fill. */
+  rightPanel: 'Panneau de droite',
+  rightPanelWidth: 'Largeur du panneau de droite',
+  showRightPanel: 'Afficher le panneau de droite',
+  hideRightPanel: 'Masquer le panneau de droite',
   showPanel: (name: string) => `Afficher le panneau «\u00a0${name}\u00a0»`,
   hidePanel: (name: string) => `Masquer le panneau «\u00a0${name}\u00a0»`,
   newDocument: 'Nouveau document',
@@ -250,21 +255,6 @@ export const fr = {
   close: 'Fermer',
   tagsUnread: 'Les tags n’ont pas pu être lus.',
   tagFailed: 'Le tag n’a pas pu être enregistré.',
-  music: 'Musique',
-  musicWidth: 'Largeur du panneau de la musique',
-  showMusic: 'Afficher la musique',
-  hideMusic: 'Masquer la musique',
-  /** The line of the bar. The rest of the player is in English. */
-  player: {
-    player: 'Musique',
-    previous: 'Morceau précédent',
-    play: 'Lire',
-    pause: 'Pause',
-    next: 'Morceau suivant',
-    noTrack: 'Aucun morceau',
-  },
-  trackFailed: (message: string) => `Le morceau n’a pas pu être lu. Message du lecteur\u00a0: ${message}`,
-
   focusMode: 'Mode concentration',
   leaveFocusMode: 'Quitter le mode concentration',
   focusModeEntered: (shortcut: string) => `Mode concentration. Pour le quitter\u00a0: ${shortcut}.`,
@@ -272,7 +262,7 @@ export const fr = {
   settings: {
     title: 'Réglages',
     close: 'Fermer les réglages',
-    tabs: { appearance: 'Apparence', ai: 'IA', sound: 'Son', data: 'Données', plugins: 'Plugins', shortcuts: 'Raccourcis' },
+    tabs: { appearance: 'Apparence', ai: 'IA', data: 'Données', plugins: 'Plugins', shortcuts: 'Raccourcis' },
 
     appearance: {
       titles: { theme: 'Thème', textSize: 'Taille du texte', textFont: 'Police du texte' },
@@ -288,18 +278,6 @@ export const fr = {
       },
       sample: 'Le train partit à l’heure, et personne ne vit Jeanne descendre.',
       screenplayFont: 'Les scénarios gardent la police du métier.',
-    },
-
-    sound: {
-      waiting: 'Le lecteur de musique se prépare…',
-      volume: 'Volume',
-      percent: (value: number) => `${value}\u00a0%`,
-      speed: 'Vitesse de lecture',
-      times: (value: number) => `${value.toLocaleString('fr-FR')}\u00a0×`,
-      time: 'Durée affichée',
-      elapsed: 'Temps écoulé',
-      remaining: 'Temps restant',
-      about: (version: string) => `Lecteur mPlay3r ${version}, licence PolyForm Noncommercial 1.0.0.`,
     },
 
     data: {
@@ -364,15 +342,16 @@ export const fr = {
       plugins: {
         /** « Autre chose » a déjà ces touches. */
         refused: (name: string) => `Refusé\u00a0: «\u00a0${name}\u00a0» a déjà ce raccourci.`,
+        inPanel: 'Ces touches agissent quand le clavier est dans ce panneau.',
         others: { copy: 'Copier', cut: 'Couper', paste: 'Coller', place: 'Changer la place dans le dossier', toolbar: 'Barre de mise en forme' },
       },
-      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', screenplay: 'Mise en forme d’un scénario', music: 'Musique', ai: 'IA' },
+      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', screenplay: 'Mise en forme d’un scénario', ai: 'IA' },
       window: {
         projects: 'Changer de projet',
         settings: 'Ouvrir les réglages',
         focusMode: 'Mode concentration',
         documents: 'Afficher ou masquer les documents',
-        music: 'Afficher ou masquer la musique',
+        rightPanel: 'Afficher ou masquer le panneau de droite',
       },
       tabs: { save: 'Enregistrer tout de suite', close: 'Fermer le document', next: 'Document suivant', previous: 'Document précédent' },
       text: { 'undo': 'Annuler', 'redo': 'Rétablir', 'select-all': 'Tout sélectionner' },
@@ -411,19 +390,6 @@ export const fr = {
         'hard-break': 'Aller à la ligne dans le même élément',
       },
       screenplayNote: 'Entrée et Tab passent aussi à l’élément qui suit d’habitude.',
-      player: {
-        toggle: 'Lire ou mettre en pause',
-        play: 'Lire',
-        stop: 'Arrêter',
-        previous: 'Morceau précédent',
-        next: 'Morceau suivant',
-        shuffle: 'Lecture aléatoire',
-        repeat: 'Répéter',
-        mute: 'Couper le son',
-        seek: 'Reculer ou avancer de 5\u00a0secondes',
-        volume: 'Baisser ou monter le volume',
-      },
-      musicNote: 'Ces touches agissent quand le clavier est dans le panneau de la musique. Les touches multimédias, partout où le système les transmet.',
       ai: { review: 'Relire la sélection ou le document' },
     },
 

@@ -1,6 +1,6 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
-sc-music {
+music-panel {
   display: block;
   padding: ds.ds-spacing(2) ds.ds-spacing(3);
 }

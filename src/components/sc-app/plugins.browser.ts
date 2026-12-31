@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import type { Plugin, PluginManifest } from '../../backend/generated';
+import type { PanelPoint, Plugin, PluginManifest } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
 import type { Activate, PluginApi, View } from '../../plugins/api';
@@ -46,6 +46,8 @@ const manifest = (id: string, changes: Partial<PluginManifest>): PluginManifest 
   ...changes,
 });
 
+const panel = (id: string, label: string, side: PanelPoint['side'], under = false): PanelPoint => ({ id, label, icon: 'list', side, under, shortcuts: [] });
+
 /** Fills an element with a button, that says how many times it was filled and emptied. */
 const button = (name: string, steps: string[] = [], view: Partial<View> = {}) => ({
   mount: (element: HTMLElement) => {
@@ -67,6 +69,12 @@ const cards = (view: Partial<View> = {}, steps?: string[]): [PluginManifest, Act
 ];
 
 const view = '#sc-app-view-cards--cards';
+
+/** With a panel at the right. */
+const notes = (steps?: string[]): [PluginManifest, Activate] => [
+  manifest('notes', { panels: [panel('list', 'Notes', 'right')] }),
+  api => api.registerPanel('list', button('list', steps)),
+];
 
 /** The application with these plugins, once its project is open with its first document, or in its view. */
 const mount = async (plugins: [PluginManifest, Activate | undefined][], { backend = createSimulation(), patience = 10_000, ready = text } = {}) => {
@@ -109,7 +117,7 @@ describe('a view', () => {
     const steps: string[] = [];
     const { imports } = await mount([cards({}, steps)]);
     await hasFocus(text);
-    const kept = [find('sc-documents'), find('sc-document'), find('sc-music')];
+    const kept = [find('sc-documents'), find('sc-document')];
     expect(visible('.sc-app__views')).toBe(true);
     expect(find('[data-view=""]').getAttribute('aria-pressed')).toBe('true');
     expect(imports).toEqual([]);
@@ -132,7 +140,7 @@ describe('a view', () => {
     await expect.poll(written).not.toContain('Après. ');
     await userEvent.keyboard('{Control>}z{/Control}');
     await expect.poll(written).not.toContain('Avant. ');
-    expect([find('sc-documents'), find('sc-document'), find('sc-music')]).toEqual(kept);
+    expect([find('sc-documents'), find('sc-document')]).toEqual(kept);
 
     await shortcut('L');
     await hasFocus('#test-cards');
@@ -251,8 +259,8 @@ describe('a view', () => {
     expect(find('.sc-tab__name[aria-selected="true"]').title).toBe('Notes/Idées.txt');
   });
 
-  it('lets the focus mode, Escape and the music work around it', async () => {
-    await mount([cards()]);
+  it('lets the focus mode, Escape and the right panel work around it', async () => {
+    await mount([cards(), notes()]);
     await shortcut('L');
     await hasFocus('#test-cards');
     await shortcut('F');
@@ -272,7 +280,7 @@ describe('a view', () => {
   });
 
   it('keeps the width of the documents while they are hidden', async () => {
-    await mount([cards()]);
+    await mount([cards(), notes()]);
     const width = () => Math.round(find('.sc-app__side.--left').getBoundingClientRect().width);
     const before = width();
     await shortcut('L');
@@ -289,11 +297,11 @@ describe('a view', () => {
 
   it('works in a narrow window', async () => {
     await page.viewport(700, 700);
-    await mount([cards()]);
+    await mount([cards(), notes()]);
     await shortcut('L');
     await hasFocus('#test-cards');
     await shortcut('M');
-    await hasFocus('.sc-app__side.--right');
+    await hasFocus('#test-list');
     await userEvent.keyboard('{Escape}');
     await hasFocus('#test-cards');
     await shortcut('D');
@@ -308,80 +316,151 @@ describe('a view', () => {
 describe('the panels', () => {
   const panels = (steps: string[] = []): [PluginManifest, Activate] => [
     manifest('notes', {
-      panels: [
-        { id: 'list', label: 'Notes', icon: 'list', side: 'right', under: false },
-        { id: 'plan', label: 'Plan', icon: 'list', side: 'left', under: false },
-        { id: 'goal', label: 'Objectif', icon: 'list', side: 'left', under: true },
-      ],
+      panels: [panel('list', 'Notes', 'right'), panel('more', 'Fiches', 'right'), panel('plan', 'Plan', 'left'), panel('goal', 'Objectif', 'left', true)],
     }),
     api => {
-      for (const id of ['list', 'plan', 'goal']) api.registerPanel(id, button(id, steps));
+      for (const id of ['list', 'more', 'plan', 'goal']) api.registerPanel(id, button(id, steps));
     },
   ];
   const tabs = (side: 'left' | 'right') => [...document.querySelectorAll(`.sc-app__side.--${side} [role="tab"]`)].map(({ textContent }) => textContent);
   const right = 'button[data-panel="right"]';
 
-  it('share a side with the one of the application, one at a time, with the arrows', async () => {
+  it('share a side, one at a time, with the arrows', async () => {
     const steps: string[] = [];
     await mount([panels(steps)]);
-    const music = find('sc-music');
     await shortcut('M');
-    await appears('sc-music');
+    await appears('#test-list');
     expect([tabs('left'), tabs('right')]).toEqual([
       ['Documents', 'Plan'],
-      ['Musique', 'Notes'],
+      ['Notes', 'Fiches'],
     ]);
+    expect(find('.sc-app__side.--right').getAttribute('aria-label')).toBe(texts.rightPanel);
     // Under the documents, without a tab.
     await appears('#test-goal');
     expect(visible('sc-github')).toBe(true);
-    expect(steps).toEqual(['fill goal']);
+    expect(steps.sort()).toEqual(['fill goal', 'fill list']);
 
-    find('#sc-app-tab-music').focus();
-    await userEvent.keyboard('{ArrowRight}');
-    await hasFocus('#sc-app-tab-notes--list');
-    await appears('#test-list');
-    expect([visible('sc-music'), find(right).getAttribute('aria-label')]).toEqual([false, 'Notes']);
-    await userEvent.keyboard('{Tab}');
-    await hasFocus('#test-list');
-    const list = find('#test-list');
-    // Its shortcut folds the side, whatever is seen there.
-    await shortcut('M');
-    await disappears('#test-list');
-    await hasFocus(right);
-    await shortcut('M');
-    await appears('#test-list');
     find('#sc-app-tab-notes--list').focus();
     await userEvent.keyboard('{ArrowRight}');
-    await appears('sc-music');
-    expect([find('#test-list'), find('sc-music')]).toEqual([list, music]);
-    expect(steps).toEqual(['fill goal', 'fill list']);
+    await hasFocus('#sc-app-tab-notes--more');
+    await appears('#test-more');
+    expect([visible('#test-list'), find(right).getAttribute('aria-label')]).toEqual([false, 'Fiches']);
+    await userEvent.keyboard('{Tab}');
+    await hasFocus('#test-more');
+    const [list, more] = [find('#test-list'), find('#test-more')];
+    // Its shortcut folds the side, whatever is seen there.
+    await shortcut('M');
+    await disappears('#test-more');
+    await hasFocus(right);
+    await shortcut('M');
+    await appears('#test-more');
+    find('#sc-app-tab-notes--more').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await appears('#test-list');
+    expect([find('#test-list'), find('#test-more')]).toEqual([list, more]);
+    expect(steps.sort()).toEqual(['fill goal', 'fill list', 'fill more']);
   });
 
   it('are found again at the next start', async () => {
     const { backend } = await mount([panels()]);
     await shortcut('M');
-    await userEvent.click(find('#sc-app-tab-notes--list'));
+    await userEvent.click(find('#sc-app-tab-notes--more'));
     await userEvent.click(find('#sc-app-tab-notes--plan'));
     await appears('#test-plan');
     await mount([panels()], { backend });
-    await appears('#test-list');
+    await appears('#test-more');
     await appears('#test-plan');
-    expect([visible('sc-documents'), visible('sc-music'), visible('#test-goal')]).toEqual([false, false, true]);
-    // Without its plugin, the panel of the application is there.
+    expect([visible('sc-documents'), visible('#test-list'), visible('#test-goal')]).toEqual([false, false, true]);
+    // Without its plugin, the panel of the application is there, and nothing at the right.
     await mount([], { backend });
-    expect([visible('sc-documents'), visible('sc-music')]).toEqual([true, true]);
+    expect([visible('sc-documents'), document.querySelector('.--right')]).toEqual([true, null]);
+    await mount([panels()], { backend });
+    await appears('#test-more');
+  });
+
+  it('keep what they show while the project changes, also over the text of a narrow window', async () => {
+    await page.viewport(700, 700);
+    const steps: string[] = [];
+    const { backend, project } = await mount([notes(steps), cards()]);
+    backend.controls.chooseFolder('Roman', { 'Notes.md': 'Il pleut.\n' });
+    let list: Element | undefined;
+    for (const choose of [
+      () => userEvent.click(page.getByRole('option', { name: texts.openFolder })),
+      async () => {
+        await appears(`#sc-projects-${project.id}`);
+        await userEvent.click(find(`#sc-projects-${project.id}`));
+      },
+    ]) {
+      const before = find('h1').textContent;
+      await shortcut('M');
+      await hasFocus('#test-list');
+      list ??= find('#test-list');
+      await shortcut('O');
+      await choose();
+      await expect.poll(() => find('h1').textContent).not.toBe(before);
+      await disappears('.sc-app__side.--right');
+    }
+    expect([find('#test-list'), steps]).toEqual([list, ['fill list']]);
+  });
+
+  it('are alone at the right without a tab: the side has the name of the panel', async () => {
+    await mount([notes()]);
+    await userEvent.click(find(right));
+    await appears('#test-list');
+    expect(tabs('right')).toEqual([]);
+    expect(find('.sc-app__side.--right').getAttribute('aria-label')).toBe('Notes');
+    expect(find('.sc-app__side.--right [id^="sc-app-panel"]').getAttribute('role')).toBeNull();
+    expect(await violations()).toEqual([]);
   });
 
   it('get the keyboard when they cover the text', async () => {
     await page.viewport(700, 700);
     await mount([panels()]);
     await shortcut('M');
-    await hasFocus('.sc-app__side.--right');
-    await userEvent.click(find('#sc-app-tab-notes--list'));
+    await hasFocus('#test-list');
+    await userEvent.click(find('#sc-app-tab-notes--more'));
     await shortcut('M');
     await disappears('.sc-app__side.--right');
     await shortcut('M');
-    await hasFocus('#test-list');
+    await hasFocus('#test-more');
+  });
+});
+
+describe('without a panel at the right', () => {
+  /** What the window has there. */
+  const rightSide = () => [...document.querySelectorAll('.--right, [data-panel="right"]')];
+
+  it.each([1280, 700])('a view has the whole window, of %i pixels, and the keyboard stays in it', async width => {
+    await page.viewport(width, 700);
+    await mount([cards()]);
+    await shortcut('L');
+    await hasFocus('#test-cards');
+    expect(rightSide()).toEqual([]);
+    expect(find(view).getBoundingClientRect().width).toBe(width);
+    await shortcut('M');
+    await hasFocus('#test-cards');
+    await shortcut('F');
+    await disappears('.sc-app__bar');
+    await shortcut('M');
+    await hasFocus('#test-cards');
+    expect([rightSide(), find(view).getBoundingClientRect().width]).toEqual([[], width]);
+    await shortcut('F');
+    await shortcut('L');
+    await hasFocus(text);
+  });
+
+  it('the settings do not list its shortcut', async () => {
+    const listed = async () => {
+      await userEvent.click(find('[data-settings]'));
+      await userEvent.click(find('#sc-settings-tab-shortcuts'));
+      const all = [...document.querySelectorAll('.sc-settings__shortcuts dt')].map(({ firstChild }) => firstChild!.textContent);
+      await userEvent.keyboard('{Escape}');
+      return all.includes(texts.settings.shortcuts.window.rightPanel);
+    };
+    await mount([cards()]);
+    expect(await listed()).toBe(false);
+    await mount([notes()]);
+    expect(await listed()).toBe(true);
   });
 });
 
@@ -390,7 +469,7 @@ describe('a line of the bar', () => {
     const started: unknown[] = [];
     await mount([
       [
-        manifest('radio', { bar: [{ id: 'line', label: 'Radio' }], panels: [{ id: 'radio', label: 'Radio', icon: 'list', side: 'right', under: false }] }),
+        manifest('radio', { bar: [{ id: 'line', label: 'Radio' }], panels: [panel('radio', 'Radio', 'right')] }),
         api => {
           started.push(find('sc-app').classList.contains('hydrated'));
           api.registerBar('line', button('line'));
@@ -402,12 +481,12 @@ describe('a line of the bar', () => {
     expect(started).toEqual([true]);
     await expect.poll(() => !!document.querySelector('#test-radio')).toBe(true);
     expect(visible('#test-radio')).toBe(false);
-    const panel = find('#test-radio');
+    const radio = find('#test-radio');
     await shortcut('F');
     await disappears('#test-line');
     await shortcut('F');
     await appears('#test-line');
-    expect(find('#test-radio')).toBe(panel);
+    expect(find('#test-radio')).toBe(radio);
   });
 });
 
@@ -432,6 +511,34 @@ describe('the settings', () => {
 });
 
 describe('the shortcuts', () => {
+  it('of a panel are listed with it, on one line for what does the same thing, and nothing else gets their keys', async () => {
+    const key = (id: string, label: string, keys: string) => ({ id, label, keys });
+    const listening = { ...panel('list', 'Écoute', 'right'), shortcuts: [key('one', 'Lire', 'Space'), key('two', 'Lire', 'c'), key('three', 'Plus fort', 'Alt-ArrowUp')] };
+    await mount([
+      [manifest('notes', { panels: [listening] }), api => api.registerPanel('list', button('list'))],
+      [manifest('other', { shortcuts: [key('up', 'Monter', 'Alt-ArrowUp')] }), api => api.registerShortcut('up', () => {})],
+    ]);
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-shortcuts'));
+    const { inPanel, refused } = texts.settings.shortcuts.plugins;
+    const groups = [...document.querySelectorAll('.sc-settings__section:has(.sc-settings__shortcuts)')].slice(-2).map(group => ({
+      title: group.querySelector('h3')!.textContent,
+      note: group.querySelector(':scope > p')?.textContent,
+      rows: [...group.querySelectorAll('dl > div')].map(row => [...row.querySelectorAll('dt, kbd')].map(({ textContent }) => textContent)),
+    }));
+    expect(groups).toEqual([
+      { title: 'Plugin other', note: undefined, rows: [[`Monter${refused('Plus fort')}`, 'Alt+↑']] },
+      {
+        title: 'Écoute',
+        note: inPanel,
+        rows: [
+          ['Lire', 'Espace', 'C'],
+          ['Plus fort', 'Alt+↑'],
+        ],
+      },
+    ]);
+  });
+
   it('run, except those that something has already, which the settings tell', async () => {
     const pressed: string[] = [];
     const declared = (id: string, ...keys: string[]): [PluginManifest, Activate] => [
@@ -586,10 +693,9 @@ describe('a plugin that fails', () => {
   });
 
   it('tells it in its panel and in its section, which the others go on without', async () => {
-    const [broken] = [manifest('broken', { settings: [{ id: 'main', label: 'Panne' }], panels: [{ id: 'side', label: 'Panne', icon: 'list', side: 'right', under: false }] })];
+    const [broken] = [manifest('broken', { settings: [{ id: 'main', label: 'Panne' }], panels: [panel('side', 'Panne', 'right')] })];
     await mount([[broken, undefined], cards()]);
     await shortcut('M');
-    await userEvent.click(find('#sc-app-tab-broken--side'));
     await expect.poll(() => find('#sc-app-panel-broken--side').textContent).toBe(texts.pluginFailed('Plugin broken'));
     await userEvent.click(find('[data-settings]'));
     await userEvent.click(find('#sc-settings-tab-broken--main'));
@@ -701,11 +807,7 @@ describe('the window with a plugin', () => {
   const all: [PluginManifest, Activate] = [
     manifest('all', {
       views: [{ id: 'view', label: 'Cartes', icon: 'tag', shortcut: 'Mod-Shift-l' }],
-      panels: [
-        { id: 'right', label: 'Notes', icon: 'list', side: 'right', under: false },
-        { id: 'left', label: 'Plan', icon: 'list', side: 'left', under: false },
-        { id: 'under', label: 'Objectif', icon: 'list', side: 'left', under: true },
-      ],
+      panels: [panel('right', 'Notes', 'right'), panel('left', 'Plan', 'left'), panel('under', 'Objectif', 'left', true)],
       bar: [{ id: 'line', label: 'Radio' }],
     }),
     api => {
@@ -719,7 +821,6 @@ describe('the window with a plugin', () => {
     await commands.emulateColorScheme(mode);
     await mount([all]);
     await shortcut('M');
-    await userEvent.click(find('#sc-app-tab-all--right'));
     await appears('#test-right');
     await appears('#test-line');
     expect(await violations()).toEqual([]);

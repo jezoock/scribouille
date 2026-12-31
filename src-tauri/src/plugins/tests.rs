@@ -337,6 +337,14 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         refusal(json!({ "views": [view(json!({ "shortcut": null }))] })),
         Value::Null
     );
+    let panel = |keys: &str| {
+        json!({ "panels": [{ "id": "music", "label": "Musique", "icon": "music", "side": "right",
+            "shortcuts": [{ "id": "play", "label": "Lire", "keys": keys }] }] })
+    };
+    // Where nothing is typed, a letter alone is a shortcut.
+    for keys in ["c", "Space", "ArrowRight", "Shift-Tab", "Mod-l"] {
+        assert_eq!(refusal(panel(keys)), Value::Null, "{keys}");
+    }
     let files = |path: &str| json!({ "main.js": hash, "styles/style.css": sha256(STYLE.as_bytes()), path: hash });
     for changes in [
         json!({ "api": "1" }),
@@ -376,6 +384,9 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         json!({ "views": [view(json!({ "shortcut": "Shift-l" }))] }),
         json!({ "views": [view(json!({ "shortcut": "Meta-l" }))] }),
         json!({ "panels": [{ "id": "music", "label": "Musique", "icon": "music", "side": "top" }] }),
+        panel(""),
+        panel("Meta-l"),
+        panel("a b"),
         json!({ "bar": [{ "id": "music" }] }),
         json!({ "textTypes": [text_type("Script", &["script"])] }),
         json!({ "textTypes": [text_type("script", &[])] }),
