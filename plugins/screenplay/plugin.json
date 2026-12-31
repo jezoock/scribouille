@@ -1,0 +1,10 @@
+{
+  "id": "screenplay",
+  "version": "0.1.0",
+  "api": 1,
+  "app": "0.1.0",
+  "name": "Scénario",
+  "description": "Écrire un scénario, au format Fountain",
+  "needs": [],
+  "textTypes": [{ "name": "screenplay", "extensions": ["fountain"], "label": "Scénario", "newLabel": "Nouveau scénario", "icon": "screenplay" }]
+}

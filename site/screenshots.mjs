@@ -1,6 +1,6 @@
 // Takes the images of the site again (site/images/), from the real page of the application with its simulated shell and the project
 // of novel.mjs: `npm run build && npm run screenshots:site`. The CI does not run it: commit what it writes.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { build } from 'vite';
@@ -23,21 +23,24 @@ const bundle = await build({
 const simulation = bundle[0].output[0].code;
 
 const app = await serve(join(root, 'www'));
+const plugins = JSON.parse(await readFile(join(root, 'plugins/dist/list.json'), 'utf8'));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 
 /** The application on a new page, with the novel open. */
 const open = async ({ colorScheme, width = 1280, height = 800, front = cabin, paths = [cabin, salt], project = true }) => {
   const page = await browser.newPage({ colorScheme, viewport: { width, height }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
   await page.route('**/simulation.js', route => route.fulfill({ contentType: 'text/javascript', body: simulation }));
+  await page.route('**/plugins/**', route => route.fulfill({ path: join(root, 'plugins/dist', new URL(route.request().url()).pathname.slice('/plugins/'.length)) }));
   await page.route(app.url, async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('<sc-app></sc-app>', '') });
   });
   await page.goto(app.url);
   await page.evaluate(
-    async ({ files, front, paths, project }) => {
+    async ({ files, front, paths, plugins, project }) => {
       const { createSimulation } = await import('/simulation.js');
       const backend = createSimulation({ pace: 1 });
+      backend.controls.setPlugins(plugins);
       backend.controls.chooseFolder('L’hiver aux salines', files);
       const { id } = await backend.projects.open();
       await backend.git.link(id, 'maelle-ecrit/salines');
@@ -49,7 +52,7 @@ const open = async ({ colorScheme, width = 1280, height = 800, front = cabin, pa
       window.controls = backend.controls;
       document.body.append(Object.assign(document.createElement('sc-app'), { backend }));
     },
-    { files, front, paths, project },
+    { files, front, paths, plugins, project },
   );
   await page.waitForSelector(project ? '.km-editor__content h1' : '.sc-welcome__name');
   await page.waitForSelector('mplay3r-app .mp-app__shell', { state: 'attached' });

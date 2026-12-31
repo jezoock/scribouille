@@ -18,6 +18,8 @@ const root = join(import.meta.dirname, '..');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { key: { type: 'string' }, out: { type: 'string', default: join(root, 'plugins/dist') } } });
 if (positionals.length !== 1) throw new Error('Usage: node scripts/plugin.mjs <folder> [--key <private key>] [--out <folder>]');
 const source = resolve(positionals[0]);
+/** They are beside the sources. */
+const tests = ['*.spec.ts', '*.spec.tsx', '*.browser.ts'].map(name => join(source, '**', name));
 const manifest = JSON.parse(await readFile(join(source, 'plugin.json'), 'utf8'));
 const folder = join(resolve(values.out), manifest.id, manifest.version);
 
@@ -36,7 +38,7 @@ const buildComponents = async work => {
   // `files`: Stencil finds none by `include` out of its own folder, and then leaves the options out.
   await writeFile(
     join(work, 'tsconfig.json'),
-    JSON.stringify({ extends: join(root, 'tsconfig.json'), compilerOptions: { types: [] }, files: [join(source, 'index.ts')], include: [source] }),
+    JSON.stringify({ extends: join(root, 'tsconfig.json'), compilerOptions: { types: [] }, files: [join(source, 'index.ts')], include: [source], exclude: tests }),
   );
   const logger = createNodeLogger();
   const sys = createNodeSys({ process, logger });
@@ -80,7 +82,7 @@ try {
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
 
-  const hasComponents = (await readdir(source, { recursive: true })).some(file => file.endsWith('.tsx'));
+  const hasComponents = (await readdir(source, { recursive: true })).some(file => file.endsWith('.tsx') && !file.endsWith('.spec.tsx'));
   const [index, ...components] = hasComponents ? await buildComponents(work) : [join(source, 'index.ts')];
   // Importing a component defines its element.
   const address = file => JSON.stringify(file.replaceAll('\\', '/'));
