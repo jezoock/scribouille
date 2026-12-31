@@ -35,9 +35,11 @@ class EdgeWindow implements NativeWindow {
     private readonly pid: number,
   ) {}
 
-  /** Those of the web view belong to Edge WebDriver too, which ends them. */
+  /** The first one of the web view ends the others, once it has written what the page keeps. */
   async processes() {
-    return [this.pid];
+    const theirs = `Name = 'msedgewebview2.exe' AND CommandLine LIKE '%${identifier}%' AND NOT CommandLine LIKE '%--type=%'`;
+    const { stdout } = await run('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "${theirs}").ProcessId`]);
+    return [this.pid, ...stdout.split(/\s+/).filter(Boolean).map(Number)];
   }
 
   private keys(actions: { type: 'keyDown' | 'keyUp'; value: string }[]) {
@@ -111,7 +113,9 @@ export const windows: System = {
     const driver = await Driver.start({
       program: join(process.env.EDGEWEBDRIVER ?? '', 'msedgedriver.exe'),
       environment: env,
-      capabilities: { 'browserName': 'webview2', 'ms:edgeOptions': { binary, args: [] } },
+      // Without this folder, which is the one of the application, the driver gives an empty one at each start: nothing that the page keeps
+      // would be there again.
+      capabilities: { 'browserName': 'webview2', 'ms:edgeOptions': { binary, args: [], webviewOptions: { userDataFolder: dataFolder() } } },
       log: computer.log,
     });
     try {

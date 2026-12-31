@@ -7,6 +7,8 @@ export interface Panel {
   open: boolean;
   /** The width the user chose, in pixels. The window may give it less: see `fit`. */
   width: number;
+  /** The one that is seen, when plugins add some to this side: the key of its point. By default, the one of the application. */
+  shown?: string;
 }
 
 export type Panels = Record<Side, Panel>;
@@ -39,9 +41,10 @@ export const loadPanels = (): Panels => {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Partial<Record<Side, Partial<Panel>>> | null;
     for (const side of sides) {
-      const { open, width } = stored?.[side] ?? {};
+      const { open, width, shown } = stored?.[side] ?? {};
       if (typeof open === 'boolean') panels[side].open = open;
       if (Number.isFinite(width)) panels[side].width = clamp(Math.round(width as number), limits[side].min, limits[side].max);
+      if (typeof shown === 'string') panels[side].shown = shown;
     }
   } catch {
     // No storage, or not JSON: the initial panels are fine.
@@ -54,6 +57,27 @@ export const savePanels = (panels: Panels) => {
     localStorage.setItem(storageKey, JSON.stringify(panels));
   } catch {
     // The panels then start as initially: nothing to tell the user.
+  }
+};
+
+const viewKey = (project: string) => `sc-view:${project}`;
+
+/** The view of a plugin that a project was left in. It may be gone since. */
+export const loadView = (project: string) => {
+  try {
+    return localStorage.getItem(viewKey(project)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Undefined: the tree and the text. */
+export const saveView = (project: string, view?: string) => {
+  try {
+    if (view) localStorage.setItem(viewKey(project), view);
+    else localStorage.removeItem(viewKey(project));
+  } catch {
+    // As for the panels.
   }
 };
 

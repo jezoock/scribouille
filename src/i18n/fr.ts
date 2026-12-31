@@ -148,6 +148,13 @@ export const fr = {
   hideDocuments: 'Masquer les documents',
   pluginsUnread: 'Les plugins n’ont pas pu être lus.',
   pluginFailed: (name: string) => `Le plugin «\u00a0${name}\u00a0» ne fonctionne pas.`,
+  startedWithoutPlugins:
+    'Le dernier démarrage ne s’est pas terminé. Scribouille a donc démarré sans les plugins\u00a0: ils reviendront au prochain démarrage. Si l’un d’eux bloque Scribouille, désactivez-le ou retirez-le dans les réglages, onglet «\u00a0Plugins\u00a0».',
+  views: 'Affichage',
+  write: 'Écrire',
+  panels: 'Panneaux',
+  showPanel: (name: string) => `Afficher le panneau «\u00a0${name}\u00a0»`,
+  hidePanel: (name: string) => `Masquer le panneau «\u00a0${name}\u00a0»`,
   newDocument: 'Nouveau document',
   newScreenplay: 'Nouveau scénario',
   newPlainText: 'Nouveau texte brut',
@@ -353,6 +360,11 @@ export const fr = {
 
     /** By what they do: the names of the commands are those of shortcut-list.ts. */
     shortcuts: {
+      plugins: {
+        /** « Autre chose » a déjà ces touches. */
+        refused: (name: string) => `Refusé\u00a0: «\u00a0${name}\u00a0» a déjà ce raccourci.`,
+        others: { copy: 'Copier', cut: 'Couper', paste: 'Coller', place: 'Changer la place dans le dossier', toolbar: 'Barre de mise en forme' },
+      },
       titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', screenplay: 'Mise en forme d’un scénario', music: 'Musique', ai: 'IA' },
       window: {
         projects: 'Changer de projet',

@@ -1,0 +1,10 @@
+// With less motion, dot-stash gives a very short transition to every element. The default property of a transition is `all`: what becomes
+// visible would then stay `visibility: hidden` for one frame or more, and more in what it contains. `focus()` does nothing on it, so the
+// keyboard would be nowhere after a start. Loaded first, and not `!important`: whatever declares a transition keeps it.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: none;
+  }
+}

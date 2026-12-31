@@ -7,5 +7,12 @@
   "description": "Ce que les tests attendent d’un plugin",
   "needs": ["llm"],
   "textTypes": [{ "name": "sample", "extensions": ["sample"], "label": "Essai", "newLabel": "Nouvel essai", "icon": "doc" }],
-  "views": [{ "id": "card", "label": "Carte", "icon": "list" }]
+  "views": [{ "id": "card", "label": "Cartes", "icon": "list-bullet", "shortcut": "Mod-Shift-l" }],
+  "panels": [
+    { "id": "notes", "label": "Notes", "icon": "doc", "side": "right" },
+    { "id": "goal", "label": "Objectif", "icon": "tag", "side": "left", "under": true }
+  ],
+  "bar": [{ "id": "line", "label": "Essai" }],
+  "settings": [{ "id": "main", "label": "Essai" }],
+  "shortcuts": [{ "id": "hello", "label": "Dire bonjour", "keys": "Mod-Shift-g" }]
 }

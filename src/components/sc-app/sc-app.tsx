@@ -1,20 +1,23 @@
-import { Component, Element, Host, Listen, Prop, State, h } from '@stencil/core';
+import { Component, Element, Host, Listen, Prop, State, forceUpdate, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
 import { errorText } from '../../backend/errors';
 import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/generated';
 import { loadBackend } from '../../backend/load';
 import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
-import { PluginHost } from '../../plugins/host';
+import type { Question } from '../../plugins/api';
+import type { PluginHost, PluginLoader, Point } from '../../plugins/host';
+import { beginStart, endStart, startsWithin } from '../../plugins/start';
 import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
-import { isMac } from '../keys';
+import { ariaKeys, isMac, keyLabel } from '../keys';
 import { enterProject, failedContext, type ProjectChoice } from '../projects';
 import type { ChooserChoice } from '../sc-projects/sc-projects';
 import type { SettingsTab } from '../sc-settings/tabs';
 import { hasNews, keepNews, type ChangePlugins } from '../sc-settings-plugins/change';
-import { fit, limits, loadPanels, maxWidth, narrowBelow, savePanels, sides, type Panels, type Side } from './layout';
+import { fit, limits, loadPanels, loadView, maxWidth, narrowBelow, savePanels, saveView, sides, type Panels, type Side } from './layout';
+import { PanelTabs, panelId, tabId } from './panel-tabs';
 import { ariaShortcut, commandOf, shortcutLabel } from './shortcuts';
 
 /** Where Escape already means something: it does not leave the focus mode from there. */
@@ -24,6 +27,21 @@ const panelTexts = {
   left: { name: texts.documents, width: texts.documentsWidth, show: texts.showDocuments, hide: texts.hideDocuments, command: 'documents', id: 'sc-app-documents' },
   right: { name: texts.music, width: texts.musicWidth, show: texts.showMusic, hide: texts.hideMusic, command: 'music', id: 'sc-app-music' },
 } as const;
+
+let lastQuestion = 0;
+
+/** A panel of a side: the one of the application, or one of a plugin. */
+interface SidePanel {
+  key: string;
+  label: string;
+  point?: Point<'panels'>;
+}
+
+interface AskedQuestion {
+  id: number;
+  question: Question;
+  answer: (yes: boolean) => void;
+}
 
 /**
  * For what a zone of a project says: once the user went to another project, the zone is gone from the page, and what it still says
@@ -58,6 +76,8 @@ export class ScApp {
   private returnFocus?: Element | null;
   /** What waits for the page to show the new state, mostly to move the focus. */
   private pending: (() => void)[] = [];
+  /** What waited when the page of now was made. A page is told as rendered once what is new in it is loaded: the state may be another one. */
+  private rendering: (() => void)[] = [];
   /** What had the keyboard when the settings opened. */
   private settingsFrom?: Element | null;
   /** What had the keyboard when the chooser of the projects opened. */
@@ -65,7 +85,23 @@ export class ScApp {
   /** The project is being closed, or left for another one. */
   private leaving = false;
   private stopListening?: () => void;
+  private isGone = false;
+  /** None when no plugin is ready. */
   private plugins?: PluginHost;
+  // What the plugins add, which does not change until the page loads again.
+  private views: Point<'views'>[] = [];
+  private lines: Point<'bar'>[] = [];
+  /** Under what the side has already. */
+  private under: Record<Side, Point<'panels'>[]> = { left: [], right: [] };
+  /** One is seen at a time. */
+  private sidePanels: Record<Side, SidePanel[]> = { left: [{ key: 'documents', label: texts.documents }], right: [{ key: 'music', label: texts.music }] };
+  /** The zones of the plugins that are in the page: once there, a panel stays, and a view does until its project closes. */
+  private readonly filled = new Set<string>();
+  /** A view is saved, before the user leaves it. */
+  private leavingView = false;
+  /** What had the keyboard when a plugin asked its first question. */
+  private questionFrom?: Element | null;
+  private startTimer?: ReturnType<typeof setTimeout>;
   /** The live documents of the open project. */
   private store?: DocumentStore;
   private readonly mac = isMac();
@@ -77,6 +113,8 @@ export class ScApp {
    * A component that needs it gets it from its parent in the same property.
    */
   @Prop({ mutable: true }) backend?: Backend;
+  /** For a test, whose plugins are not on the disk. */
+  @Prop() pluginLoader?: Partial<PluginLoader>;
 
   /** Loads the page again. A test gives its own. */
   @Prop() reload = () => location.reload();
@@ -85,6 +123,10 @@ export class ScApp {
   @State() preferences: Preferences = defaultPreferences;
   @State() panels!: Panels;
   @State() viewport = window.innerWidth;
+  /** The view of a plugin that is in the place of the tree and of the text, by its key. */
+  @State() view?: string;
+  /** Those of the plugins: the first one is shown. */
+  @State() questions: AskedQuestion[] = [];
   /** In a narrow window, the panel that is open over the text. */
   @State() overlay?: Side;
   @State() focusMode = false;
@@ -92,7 +134,7 @@ export class ScApp {
   /** The chooser of the projects, and what it opens under. */
   @State() chooser?: { anchor?: HTMLElement };
   /** The one seen last. */
-  @State() settingsTab: SettingsTab = 'appearance';
+  @State() settingsTab: SettingsTab | string = 'appearance';
   @State() current?: EntryPath;
   @State() notice?: string;
   /** What the player says while its panel, where its own messages are, is out of sight. */
@@ -106,7 +148,11 @@ export class ScApp {
   async componentWillLoad() {
     this.panels = loadPanels();
     this.backend ??= await loadBackend();
-    this.stopListening = await this.backend.window.onCloseRequest(() => this.closeWindow());
+    // Not waited for: without its answer, the window would stay empty.
+    this.backend.window
+      .onCloseRequest(() => this.closeWindow())
+      .then(stop => (this.isGone ? stop() : (this.stopListening = stop)))
+      .catch(reason => this.report({ reason }));
     let last: ProjectId | null = null;
     try {
       const { preferences, lastProject } = await this.backend.settings.read();
@@ -116,29 +162,80 @@ export class ScApp {
       this.report({ reason, context: texts.settingsUnread });
     }
     // Before a project: they add types of document.
-    this.plugins = new PluginHost({ backend: this.backend, announce: text => (this.announcement = text), report: detail => this.report(detail) });
-    await this.plugins.load().catch(reason => this.report({ reason, context: texts.pluginsUnread }));
+    await this.loadPlugins().catch(reason => this.report({ reason, context: texts.pluginsUnread }));
     if (last) await this.reopen(last);
     if (hasNews()) this.openSettings('plugins');
   }
 
   disconnectedCallback() {
+    this.isGone = true;
+    this.startIsOver();
     this.stopListening?.();
     this.store?.close();
+    clearTimeout(this.startTimer);
+    this.questions.forEach(({ answer }) => answer(false));
+  }
+
+  /** Nothing of it is in the page when no plugin is ready. */
+  private async loadPlugins() {
+    const installed = await this.backend!.plugins.list();
+    if (!installed.some(({ state }) => state.kind === 'ready')) return;
+    const { PluginHost } = await import('../../plugins/host');
+    const plugins = new PluginHost({
+      ...this.pluginLoader,
+      backend: this.backend!,
+      confirm: question => this.ask(question),
+      announce: text => (this.announcement = text),
+      report: detail => this.report(detail),
+    });
+    const isSafe = beginStart();
+    await plugins.load(installed, { asleep: !isSafe });
+    if (!isSafe) {
+      this.notice = texts.startedWithoutPlugins;
+      return;
+    }
+    this.plugins = plugins;
+    this.views = plugins.points('views');
+    this.lines = plugins.points('bar');
+    const panels = plugins.points('panels');
+    for (const side of sides) {
+      const [under, beside] = [true, false].map(isUnder => panels.filter(point => point.side === side && point.under === isUnder));
+      this.under[side] = under;
+      this.sidePanels[side].push(...beside.map(point => ({ key: point.key, label: point.label, point })));
+    }
+  }
+
+  private ask(question: Question) {
+    return new Promise<boolean>(answer => {
+      if (!this.questions.length) this.questionFrom = document.activeElement;
+      this.questions = [...this.questions, { id: ++lastQuestion, question, answer }];
+    });
+  }
+
+  /** The one that was answered can still be in the page: a second answer must not be for the next one, that the user has not seen. */
+  private answer(id: number, yes: boolean) {
+    const [asked, ...others] = this.questions;
+    if (asked?.id !== id) return;
+    if (!others.length) this.giveKeyboardBack(this.questionFrom, '[data-settings]');
+    this.questions = others;
+    asked.answer(yes);
   }
 
   componentDidLoad() {
-    if (this.project) this.focusTextIfFree();
+    if (this.project) this.focusPageIfFree();
     // The player reads its state and looks for its files, which may be on a slow disk: neither the window nor the text waits for it.
     setTimeout(() => (this.displayed = true));
+    // A page that a plugin stopped does not come to it.
+    if (this.plugins) this.startTimer = setTimeout(endStart, startsWithin);
   }
 
   componentWillRender() {
+    this.rendering.push(...this.pending.splice(0));
     if (this.project && this.isOpen('right')) this.musicNotice = undefined;
   }
 
   componentDidRender() {
-    this.pending.splice(0).forEach(action => action());
+    this.rendering.splice(0).forEach(action => action());
   }
 
   private get narrow() {
@@ -146,13 +243,26 @@ export class ScApp {
   }
 
   private isOpen(side: Side) {
-    return !this.focusMode && (this.narrow ? this.overlay === side : this.panels[side].open);
+    return !this.focusMode && (this.narrow ? this.overlay === side : this.sides[side].open);
+  }
+
+  /** The panels as the window has them: a view takes the place of the whole left side. */
+  private get sides(): Panels {
+    return this.view ? { ...this.panels, left: { ...this.panels.left, open: false } } : this.panels;
+  }
+
+  private shownPanel(side: Side) {
+    const panels = this.sidePanels[side];
+    return panels.find(({ key }) => key === this.panels[side].shown) ?? panels[0];
   }
 
   private setProject(project?: Project) {
     this.store?.close();
     this.store = project && new DocumentStore(this.backend!, project.id);
     this.project = project;
+    this.views.forEach(({ key }) => this.filled.delete(key));
+    const view = project && this.views.length ? loadView(project.id) : undefined;
+    this.view = this.views.find(({ key }) => key === view)?.key;
     this.plugins?.setProject(project ?? null);
   }
 
@@ -205,7 +315,7 @@ export class ScApp {
     this.pending.push(() => {
       const isThere = !!back?.isConnected && back !== document.body && back.checkVisibility();
       // The text finds its selection again by itself.
-      if (this.project && (!isThere || this.isText(back))) this.focusText();
+      if (this.project && (!isThere || this.isText(back))) this.focusPage();
       else (isThere ? back : this.host.querySelector<HTMLElement>(otherwise))?.focus();
     });
   }
@@ -222,7 +332,7 @@ export class ScApp {
     this.chooser = undefined;
   }
 
-  private openProject(project: Project, focus = () => this.focusTextIfFree()) {
+  private openProject(project: Project, focus = () => this.focusPageIfFree()) {
     this.setProject(project);
     this.notice = undefined;
     this.current = undefined;
@@ -234,16 +344,73 @@ export class ScApp {
 
   /** After a change of project: in the text of its document, else in its tree. */
   private async focusProject() {
+    if (this.view) return this.focusPageIfFree();
     await this.editor?.componentOnReady?.();
     const hasDocument = await this.editor?.hasDocument();
     // The user went elsewhere meanwhile.
     if (document.activeElement && document.activeElement !== document.body) return;
-    if (hasDocument || !this.isOpen('left')) return this.focusText();
+    if (hasDocument || !this.isOpen('left') || this.shownPanel('left').point) return this.focusPage();
     await this.documents?.componentOnReady?.();
     await this.documents?.focusTree();
   }
 
-  private readonly save = async () => (await this.editor?.save()) ?? true;
+  /** Before the project or the window closes. False: something could not be saved, and what says why is on the screen. */
+  private readonly save = async () => {
+    for (const { key } of this.views) {
+      if (await this.saveView(key)) continue;
+      if (this.view !== key) this.showView(key);
+      return false;
+    }
+    if ((await this.editor?.save()) ?? true) return true;
+    // The message is in the page of the document.
+    if (this.view) this.showView();
+    return false;
+  };
+
+  private async saveView(key: string) {
+    return (await this.zoneOf(key)?.save?.()) ?? true;
+  }
+
+  private pageOf(view: string) {
+    return this.host.querySelector<HTMLElement>(`#sc-app-view-${view}`);
+  }
+
+  private zoneOf(view: string) {
+    return this.pageOf(view)?.querySelector('sc-plugin-zone');
+  }
+
+  /** Undefined: the tree and the text. */
+  private showView(view?: string, focus: () => void = () => this.focusPage()) {
+    this.view = view;
+    this.overlay = undefined;
+    saveView(this.project!.id, view);
+    this.pending.push(focus);
+  }
+
+  /** The user goes to a view, or back to the text. Not when the one that is shown could not be saved: it says why. */
+  private async goTo(view?: string, focus?: () => void) {
+    const { project, view: from } = this;
+    if (view === from || this.leavingView) return;
+    if (from) {
+      this.leavingView = true;
+      const isSaved = await this.saveView(from).finally(() => (this.leavingView = false));
+      if (!isSaved || this.project !== project || this.view !== from) return;
+    }
+    this.showView(view, focus);
+  }
+
+  /** The plugin cannot fill it, and told it: back to the text. The next time, it tries again. */
+  private viewFailed(view: string) {
+    this.filled.delete(view);
+    if (this.view === view) this.showView();
+    else forceUpdate(this);
+  }
+
+  /** A document that a view released could not be saved. */
+  private showKept(path: EntryPath) {
+    if (!this.view) return;
+    this.showView(undefined, () => void this.editor?.openDocument(path));
+  }
 
   /** The page cannot forget what it loaded of a plugin: it starts again. */
   private readonly changePlugins: ChangePlugins = async (change, news) => {
@@ -260,7 +427,6 @@ export class ScApp {
     this.leaving = true;
     try {
       if (!(await this.save())) {
-        // The message is in the page of the document.
         this.overlay = undefined;
         this.chooserFrom = undefined;
         this.closeChooser();
@@ -300,8 +466,15 @@ export class ScApp {
     this.pending.push(() => this.welcome?.focusFirst());
   }
 
+  /** The page goes away as it should: the plugins did not stop it. */
+  @Listen('pagehide', { target: 'window' })
+  startIsOver() {
+    if (this.plugins && this.displayed) endStart();
+  }
+
   /** The user closes the window, which waits for the answer. When it is not saved, the user is asked. */
   private async closeWindow() {
+    this.startIsOver();
     const saved = await this.save().catch(() => false);
     await this.backend!.window.close(saved);
   }
@@ -317,8 +490,12 @@ export class ScApp {
     return { 'data-waiting': out ? 'true' : undefined, 'aria-description': out ? texts.github.waiting(this.waiting) : undefined };
   }
 
-  private focusText() {
-    this.editor?.focusText();
+  /** In the text, or in the view that has its place. */
+  private focusPage() {
+    if (!this.view) return void this.editor?.focusText();
+    // This element first: the plugin may have to start, or to load its own.
+    this.pageOf(this.view)?.focus();
+    void this.zoneOf(this.view)?.focusContent?.();
   }
 
   /** The element is the text of a document. */
@@ -326,9 +503,14 @@ export class ScApp {
     return !!element && !!this.main?.contains(element) && !!element.closest('[contenteditable="true"], textarea');
   }
 
-  private focusTextIfFree() {
+  /** The keyboard is in the text, or in the view that has its place. */
+  private isInPage(element: Element | null) {
+    return this.view ? !!this.pageOf(this.view)?.contains(element) : this.isText(element);
+  }
+
+  private focusPageIfFree() {
     const active = document.activeElement;
-    if (!active || active === document.body) this.focusText();
+    if (!active || active === document.body) this.focusPage();
   }
 
   private toggleButton(side: Side) {
@@ -341,6 +523,13 @@ export class ScApp {
   }
 
   private togglePanel(side: Side) {
+    // The tree goes with the text: back to both.
+    if (side === 'left' && this.view) {
+      return void this.goTo(undefined, () => {
+        if (!this.narrow) this.focusPage();
+        if (!this.isOpen('left')) this.togglePanel('left');
+      });
+    }
     const opening = !this.isOpen(side);
     const aside = this.asides[side]!;
     const active = document.activeElement;
@@ -352,7 +541,10 @@ export class ScApp {
       this.returnFocus = active;
       this.overlay = side;
       // It covers the text: the keyboard goes where the eyes are.
-      this.pending.push(() => aside.focus());
+      this.pending.push(() => {
+        aside.focus();
+        void aside.querySelector<HTMLScPluginZoneElement>(`#${panelId(this.shownPanel(side).key)}`)?.focusContent?.();
+      });
     } else {
       this.closeOverlay();
     }
@@ -375,24 +567,24 @@ export class ScApp {
   /** A width the user chose for a panel: the other one keeps the width it has now. */
   private resizePanel(side: Side, width: number) {
     const other: Side = side === 'left' ? 'right' : 'left';
-    const kept = this.panels[other].open ? fit(this.panels, this.viewport)[other] : this.panels[other].width;
-    this.setPanels({ ...this.panels, [side]: { open: true, width }, [other]: { ...this.panels[other], width: kept } });
+    const kept = this.sides[other].open ? fit(this.sides, this.viewport)[other] : this.panels[other].width;
+    this.setPanels({ ...this.panels, [side]: { ...this.panels[side], open: true, width }, [other]: { ...this.panels[other], width: kept } });
   }
 
   private toggleFocusMode() {
     const active = document.activeElement;
-    const inText = this.isText(active);
+    const inPage = this.isInPage(active);
     this.focusMode = !this.focusMode;
     this.announcement = this.focusMode ? texts.focusModeEntered(shortcutLabel('focusMode', this.mac)) : '';
     // The keyboard stays in the text, or goes back to it: what had it may be hidden now.
-    if (!inText) this.pending.push(() => this.focusText());
+    if (!inPage) this.pending.push(() => this.focusPage());
   }
 
   private openDocument({ path }: OpenDocumentDetail) {
     this.editor?.openDocument(path);
     if (this.overlay) {
       this.overlay = undefined;
-      this.pending.push(() => this.focusText());
+      this.pending.push(() => this.focusPage());
     }
   }
 
@@ -405,12 +597,13 @@ export class ScApp {
     this.overlay = undefined;
     // What has the keyboard may disappear: a panel that closes, a separator.
     const hidden = sides.some(side => !this.isOpen(side) && this.asides[side]?.contains(active));
-    if (hidden || active?.tagName === 'SC-SPLITTER') this.pending.push(() => this.focusText());
+    if (hidden || active?.tagName === 'SC-SPLITTER') this.pending.push(() => this.focusPage());
   }
 
   @Listen('keydown', { target: 'window' })
   onKeyDown(event: KeyboardEvent) {
     const command = commandOf(event, this.mac);
+    if (!command && this.runShortcut(event)) return;
     if (!this.project && command !== 'settings') return;
     if (command) {
       event.preventDefault();
@@ -427,8 +620,81 @@ export class ScApp {
     else this.closeOverlay();
   }
 
+  /** One of a plugin, unless a dialog has the page. True when there is one. */
+  private runShortcut(event: KeyboardEvent) {
+    const shortcut = this.plugins?.shortcutOf(event, this.mac);
+    if (!shortcut || event.defaultPrevented || document.querySelector('dialog[open]') || (shortcut.isView && !this.project)) return false;
+    event.preventDefault();
+    if (event.repeat) return true;
+    if (shortcut.isView) void this.goTo(this.view === shortcut.key ? undefined : shortcut.key);
+    else void shortcut.plugin.press(shortcut.id);
+    return true;
+  }
+
+  /** The choice between the text and the views of the plugins. */
+  private renderViews() {
+    const button = (view: string | undefined, icon: string, label: string, keys?: string) => (
+      <IconButton
+        key={view ?? 'text'}
+        icon={icon}
+        label={label}
+        tooltip={keys ? `${label} (${keyLabel(keys, this.mac)})` : label}
+        position="bottom-left"
+        data-view={view ?? ''}
+        aria-pressed={String(this.view === view)}
+        aria-keyshortcuts={keys && ariaKeys(keys, this.mac)}
+        onMouseDown={keepFocus}
+        onClick={() => this.goTo(view)}
+      />
+    );
+    return (
+      <div key="views" class="sc-app__views" role="group" aria-label={texts.views}>
+        {button(undefined, 'pencil', texts.write)}
+        {this.views.map(({ key, icon, label }) => button(key, icon, label, this.plugins!.shortcuts.find(other => other.key === key && other.isView && !other.takenBy)?.keys))}
+      </div>
+    );
+  }
+
+  /** What a plugin puts in a side: there from the first time it is seen, or once the plugin runs for its line of the bar. */
+  private renderPanel(point: Point<'panels'>, isSeen: boolean, attributes: Record<string, unknown>) {
+    if (this.displayed && (isSeen || point.plugin.manifest.bar.length)) this.filled.add(point.key);
+    return this.filled.has(point.key) && <sc-plugin-zone key={point.key} point={point} hidden={!isSeen} {...attributes} />;
+  }
+
+  private renderPanelTabs(side: Side) {
+    return (
+      this.sidePanels[side].length > 1 && (
+        <PanelTabs
+          label={texts.panels}
+          panels={this.sidePanels[side]}
+          shown={this.shownPanel(side).key}
+          onChoose={shown => this.setPanels({ ...this.panels, [side]: { ...this.panels[side], shown } })}
+        />
+      )
+    );
+  }
+
+  /** What makes the panel of the application one of several. */
+  private tabPanel(side: Side) {
+    const [{ key }, ...others] = this.sidePanels[side];
+    return others.length ? { 'id': panelId(key), 'role': 'tabpanel', 'aria-labelledby': tabId(key), 'hidden': this.shownPanel(side).key !== key } : {};
+  }
+
+  private renderPluginPanels(side: Side) {
+    const isOpen = !!this.project && this.isOpen(side);
+    const shown = this.shownPanel(side).key;
+    return [
+      ...this.sidePanels[side].map(
+        ({ key, point }) => point && this.renderPanel(point, isOpen && shown === key, { 'id': panelId(key), 'role': 'tabpanel', 'aria-labelledby': tabId(key) }),
+      ),
+      ...this.under[side].map(point => this.renderPanel(point, isOpen, { 'class': 'sc-app__under', 'role': 'region', 'aria-label': point.label })),
+    ];
+  }
+
   private renderPanelButton(side: Side) {
-    const { name, show, hide, command, id } = panelTexts[side];
+    const { command, id } = panelTexts[side];
+    const { point, label } = this.shownPanel(side);
+    const { name, show, hide } = point ? { name: label, show: texts.showPanel(label), hide: texts.hidePanel(label) } : panelTexts[side];
     const open = this.isOpen(side);
     return (
       <IconButton
@@ -464,8 +730,8 @@ export class ScApp {
   }
 
   private stepPanel(side: Side, step: number) {
-    const width = fit(this.panels, this.viewport)[side] + step;
-    this.resizePanel(side, Math.min(Math.max(width, limits[side].min), maxWidth(side, this.panels, this.viewport)));
+    const width = fit(this.sides, this.viewport)[side] + step;
+    this.resizePanel(side, Math.min(Math.max(width, limits[side].min), maxWidth(side, this.sides, this.viewport)));
   }
 
   private renderSplitter(side: Side, width: number, hidden: boolean) {
@@ -479,7 +745,7 @@ export class ScApp {
         controls={id}
         value={width}
         min={limits[side].min}
-        max={maxWidth(side, this.panels, this.viewport)}
+        max={maxWidth(side, this.sides, this.viewport)}
         collapsed={!this.panels[side].open}
         onScResize={(event: CustomEvent<number>) => this.resizePanel(side, event.detail)}
         onScStep={(event: CustomEvent<number>) => this.stepPanel(side, event.detail)}
@@ -488,9 +754,29 @@ export class ScApp {
     );
   }
 
+  private renderView(point: Point<'views'>, project: Project) {
+    const { key, label } = point;
+    const isShown = this.view === key;
+    if (isShown && this.displayed) this.filled.add(key);
+    return (
+      <main
+        key={`${key} ${project.id}`}
+        id={`sc-app-view-${key}`}
+        class="sc-app__page sc-app__view"
+        aria-label={label}
+        tabindex="-1"
+        hidden={!isShown}
+        onFocusin={() => (this.overlay = undefined)}
+      >
+        {this.filled.has(key) && <sc-plugin-zone point={point} onScZoneFailed={() => this.viewFailed(key)} />}
+      </main>
+    );
+  }
+
   render() {
-    const { project, backend, focusMode, narrow } = this;
-    const widths = narrow ? { left: this.panels.left.width, right: this.panels.right.width } : fit(this.panels, this.viewport);
+    const { project, backend, focusMode, narrow, view } = this;
+    const widths = narrow ? { left: this.panels.left.width, right: this.panels.right.width } : fit(this.sides, this.viewport);
+    const [asked] = this.questions;
     const notice = this.notice ?? this.musicNotice;
     const noSplitter = !project || narrow || focusMode;
     return (
@@ -499,6 +785,7 @@ export class ScApp {
           <header key="bar" class="sc-app__bar">
             <div class="sc-app__group --start">
               {project && this.renderPanelButton('left')}
+              {project && this.views.length > 0 && this.renderViews()}
               {project && (
                 // Above the tree, the name is on the screen already.
                 <h1 class={{ 'sc-app__project': true, 'ds-visually-hidden': this.isOpen('left') }} title={project.location}>
@@ -507,6 +794,7 @@ export class ScApp {
               )}
             </div>
             <div class="sc-app__group --end">
+              {this.displayed && this.lines.map(point => <sc-plugin-zone key={point.key} class="sc-app__line" role="group" aria-label={point.label} point={point} />)}
               <mp-mini class="sc-app__music" target="#sc-player" labels={texts.player} onMouseDown={keepFocus} />
               <IconButton
                 icon="cog"
@@ -580,9 +868,11 @@ export class ScApp {
                 <ds-icon type="chevrons"></ds-icon>
               </button>
             )}
+            {this.renderPanelTabs('left')}
             {project && (
               <sc-documents
                 key={project.id}
+                {...this.tabPanel('left')}
                 ref={element => (this.documents = element)}
                 backend={backend!}
                 project={project}
@@ -606,10 +896,11 @@ export class ScApp {
                 onScEntryCreated={fromOpenProject(() => this.documents?.readAgain())}
               />
             )}
+            {this.renderPluginPanels('left')}
           </aside>
-          {this.renderSplitter('left', widths.left, noSplitter)}
+          {this.renderSplitter('left', widths.left, noSplitter || !!view)}
           {/* The keyboard going to the text closes a panel that covers it. */}
-          <main key="main" class="sc-app__page" ref={element => (this.main = element)} onFocusin={() => (this.overlay = undefined)}>
+          <main key="main" class="sc-app__page" hidden={!!view} ref={element => (this.main = element)} onFocusin={() => (this.overlay = undefined)}>
             {project && (
               <sc-editor
                 key={project.id}
@@ -623,10 +914,12 @@ export class ScApp {
                   this.documents?.readAgain();
                   this.projectWritten();
                 })}
+                onScDocumentKept={fromOpenProject((path: EntryPath) => this.showKept(path))}
                 onScError={fromOpenProject((detail: ErrorDetail) => this.report(detail))}
               />
             )}
           </main>
+          {project && this.views.map(point => this.renderView(point, project))}
           {this.renderSplitter('right', widths.right, noSplitter)}
           <aside
             key="right"
@@ -637,9 +930,15 @@ export class ScApp {
             hidden={!this.isOpen('right')}
             ref={element => (this.asides.right = element)}
           >
+            {this.renderPanelTabs('right')}
             {this.displayed && (
-              <sc-music onScMusicFailed={(event: CustomEvent<string | undefined>) => this.reportMusic(event.detail)} onScMusicSettings={() => this.openSettings('sound')} />
+              <sc-music
+                {...this.tabPanel('right')}
+                onScMusicFailed={(event: CustomEvent<string | undefined>) => this.reportMusic(event.detail)}
+                onScMusicSettings={() => this.openSettings('sound')}
+              />
             )}
+            {this.renderPluginPanels('right')}
           </aside>
           {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
         </div>
@@ -661,13 +960,15 @@ export class ScApp {
             project={project}
             preferences={this.preferences}
             apply={this.applyPreferences}
+            plugins={this.plugins}
             changePlugins={this.changePlugins}
             tab={this.settingsTab}
-            onScSettingsTab={(event: CustomEvent<SettingsTab>) => (this.settingsTab = event.detail)}
+            onScSettingsTab={(event: CustomEvent<string>) => (this.settingsTab = event.detail)}
             onScSettingsClose={() => this.closeSettings()}
             onScProjectLinked={() => this.github?.linked?.()}
           />
         )}
+        {asked && <sc-question key={`question-${asked.id}`} question={asked.question} onScAnswer={(event: CustomEvent<boolean>) => this.answer(asked.id, event.detail)} />}
         <p key="status" class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

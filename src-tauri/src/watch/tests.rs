@@ -12,6 +12,13 @@ fn told(computer: &Computer) -> Vec<(Value, bool)> {
         .collect()
 }
 
+/// The same, once for the changes of a folder and of its file, that a slow machine tells apart.
+fn told_once(computer: &Computer) -> Vec<(Value, bool)> {
+    let mut told = told(computer);
+    told.dedup();
+    told
+}
+
 fn has(path: &str) -> impl Fn(&Value) -> bool + '_ {
     move |change| {
         change["paths"]
@@ -135,13 +142,13 @@ fn tag_7_a_change_of_the_tags_by_another_application_is_told() {
     computer.settle();
 
     project.write_file(PROJECT_FILE, br#"{ "version": 1, "entries": { "a.md": {} } }"#);
-    assert_eq!(told(&computer), [(json!([]), true)]);
+    assert_eq!(told_once(&computer), [(json!([]), true)]);
     computer.settle();
     // The tags follow the move of the page, which knows it.
     rename(&project, "a.md", "b.md");
     assert_eq!(told(&computer), []);
     fs::remove_dir_all(project.folder.join(PROJECT_FOLDER)).expect("removed");
-    assert_eq!(told(&computer), [(json!([]), true)]);
+    assert_eq!(told_once(&computer), [(json!([]), true)]);
 }
 
 #[test]

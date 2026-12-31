@@ -59,11 +59,12 @@ export const playerKeys: Record<keyof typeof texts.player, string[]> = {
   volume: ['ArrowDown', 'ArrowUp'],
 };
 
-interface Group {
+export interface Group {
   title: string;
   /** What to know before using them. */
   note?: string;
-  shortcuts: { label: string; keys: string[] }[];
+  /** `takenBy`: what has these keys already, so that they do nothing here. */
+  shortcuts: { label: string; keys: string[]; takenBy?: string }[];
 }
 
 const listed = <Name extends string>(names: Record<Name, string>, keys: Record<NoInfer<Name>, string[]>) =>

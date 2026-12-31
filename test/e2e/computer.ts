@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
@@ -94,6 +94,14 @@ export class Computer {
     await this.write(this.settingsFile, JSON.stringify({ version: 1, preferences: { theme: 'light', provider: null }, recentProjects }));
   }
 
+  /** Whether the web view wrote this value of `localStorage` on the disk, which it does a moment after the page. */
+  async keeps(value: string) {
+    const folder = dirname(this.pluginsFolder);
+    const files = (await readdir(folder, { recursive: true })).filter(file => /local ?storage/i.test(file));
+    const contents = await Promise.all(files.map(file => readFile(join(folder, file)).catch(() => Buffer.alloc(0))));
+    return contents.some(content => content.includes(value) || content.includes(value, 0, 'utf16le'));
+  }
+
   /** Installs a program that plays the role of Claude Code, without an account nor the network. */
   async installClaude() {
     const folder = join(this.outside, 'claude');
@@ -166,6 +174,7 @@ export class Application {
       const note = (step: string) => (window.steps = [...window.steps.slice(-39), `${Math.round(performance.now())} ${step}, keyboard on ${name(document.activeElement)}`]);
       for (const type of ['pointerdown', 'click', 'keydown', 'focusin', 'focusout', 'scOpenDocument', 'scCurrentDocument'])
         window.addEventListener(type, ({ target }) => note(`${type} ${name(target)}`), true);
+      note(`the test listens, the window ${document.hasFocus() ? 'has' : 'does not have'} the keyboard and is ${document.visibilityState}`);
       const { focus } = HTMLElement.prototype;
       HTMLElement.prototype.focus = function (options) {
         const isHidden = (element: Element | null) => !!element && getComputedStyle(element).visibility === 'hidden';
@@ -307,6 +316,14 @@ export class Application {
   /** The same, without a look at the page: right after `type`, the text is not saved yet. */
   async closeAtOnce() {
     await this.window.requestClose();
+    await this.areOver();
+    this.isOver = true;
+    await this.driver.end();
+  }
+
+  /** Ends the application and its web view as the system does for the user, when the page does not answer. */
+  async kill() {
+    this.processes.forEach(kill);
     await this.areOver();
     this.isOver = true;
     await this.driver.end();

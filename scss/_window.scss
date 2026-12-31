@@ -10,10 +10,15 @@
 }
 
 // Icons of dot-stash that `ds-icon` does not draw by itself.
-@each $name in logout, cog, folder-empty, screenplay, doc, ellipsis, pencil {
+@each $name in logout, cog, folder-empty, screenplay, doc, ellipsis, pencil, list-bullet {
   .ds-icon.--#{$name}::before {
     @include ds-icon-content($name);
   }
+}
+
+// A plugin gives the name of an icon. One that is not drawn here would leave its button empty.
+:where(.sc-app__views .ds-icon)::before {
+  @include ds-icon-content(tag);
 }
 
 .sc-icon-button {
