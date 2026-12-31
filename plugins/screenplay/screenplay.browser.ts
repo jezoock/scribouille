@@ -169,13 +169,18 @@ describe('without the plugin, a screenplay', () => {
     expect(query('.ds-tree__item[data-key="Scénario/La gare"]')).toBeNull();
     await click(`${node} .ds-tree__label`);
     await appears(missing);
+    await hasFocus(missing);
     await userEvent.click(query(`${node} .ds-tree__label`)!, { button: 'right' });
+    await appears('.sc-menu__item');
     const items = [...document.querySelectorAll<HTMLElement>('.sc-menu__item')].map(({ dataset }) => dataset.id);
     expect(items).toEqual(['open', 'new:markdown', 'tags', 'rename', 'move', 'trash']);
     await type('{Escape}');
 
     (await appears(node)).focus();
-    await type('{F2}La gare.txt{Enter}');
+    await type('{F2}');
+    // The field comes with the next frame: the keys of a test are faster.
+    await hasFocus('.ds-tree__input');
+    await type('La gare.txt{Enter}');
     await expect.poll(() => query(text)?.textContent).toContain('Jeanne attend');
     expect(query(missing)).toBeNull();
   });
