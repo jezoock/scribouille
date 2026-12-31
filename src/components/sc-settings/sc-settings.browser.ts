@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { Simulation } from '../../backend/simulation/simulation';
 import { fr } from '../../i18n/fr';
-import { documentKeys, screenplayKeys } from './shortcut-list';
+import { documentKeys } from './shortcut-list';
 import { settingsTabs, type SettingsTab } from './tabs';
 
 const first = 'Chapitres/01 - Le départ.md';
@@ -442,35 +442,5 @@ describe('the shortcuts of the list', () => {
     await textHasFocus();
     await press(documentKeys.unlink[0]);
     await has('a', false);
-  });
-
-  it('formats a screenplay', async () => {
-    const path = 'Scénario/La gare.fountain';
-    localStorage.setItem('sc-tabs:project-1', JSON.stringify({ paths: [path], front: path }));
-    document.body.replaceChildren(document.createElement('sc-app'));
-    await expect.poll(() => query('.km-screenplay__scene-heading')).not.toBeNull();
-    await textHasFocus();
-    await type('{Control>}{End}{/Control}{Enter}Mot');
-    const line = () => {
-      const { anchorNode } = getSelection()!;
-      return (anchorNode instanceof Element ? anchorNode : anchorNode!.parentElement)!.closest('p')!;
-    };
-    for (const name of ['action', 'scene-heading', 'character', 'dialogue', 'parenthetical', 'transition'] as const) {
-      await press(screenplayKeys[name][0]);
-      await expect.poll(() => line().className).toContain(`km-screenplay__${name}`);
-    }
-    await press(screenplayKeys.action[0]);
-    await selectLine();
-    for (const [name, tag] of [
-      ['bold', 'strong'],
-      ['italic', 'em'],
-      ['underline', 'u'],
-    ] as const) {
-      await press(screenplayKeys[name][0]);
-      await expect.poll(() => line().querySelector(tag)).not.toBeNull();
-    }
-    await type('{End}');
-    await press(screenplayKeys['hard-break'][0]);
-    await expect.poll(() => line().querySelector('br:not(.ProseMirror-trailingBreak)')).not.toBeNull();
   });
 });

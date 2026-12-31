@@ -74,7 +74,7 @@ describe('the names', () => {
 
   it('gives a new document the extension of its type, unless one that is edited was typed', () => {
     expect(newName('Un', 'markdown')).toBe('Un.md');
-    expect(newName('M. Dupont', 'screenplay')).toBe('M. Dupont.fountain');
+    expect(newName('M. Dupont', 'plain')).toBe('M. Dupont.txt');
     expect(newName('Liste.TXT', 'markdown')).toBe('Liste.TXT');
     expect(newName('photo.png', 'plain')).toBe('photo.png.txt');
     expect(newName('Acte 1.md', 'folder')).toBe('Acte 1.md');
@@ -88,6 +88,15 @@ describe('the names', () => {
     expect(renamedTo(document, 'photo.png')).toBe('photo.png.TXT');
   });
 
+  it('keeps the document of a plugin that is not there what it is, unless it becomes one of the application', () => {
+    const scene = file('Scène.fountain');
+    expect(renamedTo(scene, 'Acte 1.Un')).toBe('Acte 1.Un.fountain');
+    expect(renamedTo(scene, 'Quai.fountain')).toBe('Quai.fountain');
+    expect(renamedTo(scene, 'Quai.md')).toBe('Quai.md');
+    expect(renamedTo(file('Un.md'), 'Un.fountain')).toBe('Un.fountain.md');
+    expect(toNodes([scene])[0]).toMatchObject({ label: 'Scène', icon: 'file-other' });
+  });
+
   it('keeps the extension of another file when none is typed, and takes a folder name as it is', () => {
     expect(renamedTo(file('Carte.png'), 'Plan')).toBe('Plan.png');
     expect(renamedTo(file('Carte.png'), 'Plan v1.2')).toBe('Plan v1.2.png');
@@ -98,7 +107,7 @@ describe('the names', () => {
 });
 
 describe('toNodes', () => {
-  const entries = [file('Carte.png'), folder('Chapitres', file('Chapitres/02.md'), file('Chapitres/01.fountain')), file('Liste.txt'), folder('Vide')];
+  const entries = [file('Carte.png'), folder('Chapitres', file('Chapitres/02.md'), file('Chapitres/01.txt')), file('Liste.txt'), folder('Vide')];
 
   it('makes the nodes of the tree, with the paths as keys and an icon for each type', () => {
     const nodes = toNodes(entries, { order: 'name' });
@@ -109,7 +118,7 @@ describe('toNodes', () => {
       ['Liste.txt', 'Liste', 'doc'],
     ]);
     expect(nodes[0].children!.map(({ label, icon }) => [label, icon])).toEqual([
-      ['01', 'screenplay'],
+      ['01', 'doc'],
       ['02', 'file-text'],
     ]);
     expect(nodes[1].children).toEqual([]);
@@ -119,15 +128,15 @@ describe('toNodes', () => {
   });
 
   it('says in the name of a node what its icon and its mark show', () => {
-    const nodes = toNodes(entries, { current: 'Chapitres/01.fountain', order: 'name' });
-    expect(badges(nodes[0].children![0])).toEqual(['scénario', 'ouvert']);
+    const nodes = toNodes(entries, { current: 'Chapitres/01.txt', order: 'name' });
+    expect(badges(nodes[0].children![0])).toEqual(['texte brut', 'ouvert']);
     expect(badges(nodes[0].children![1])).toEqual([]);
     expect([badges(nodes[2]), badges(nodes[3])]).toEqual([['non modifiable'], ['texte brut']]);
   });
 
   it('puts a new entry in its folder, first of its kind, and freezes it while it is created', () => {
     const [chapters] = toNodes(entries, { draft: { folder: 'Chapitres', kind: 'markdown' }, order: 'name' });
-    expect(chapters.children!.map(node => node.key)).toEqual([draftKey('Chapitres'), 'Chapitres/01.fountain', 'Chapitres/02.md']);
+    expect(chapters.children!.map(node => node.key)).toEqual([draftKey('Chapitres'), 'Chapitres/01.txt', 'Chapitres/02.md']);
     expect(chapters.children![0]).toMatchObject({ label: '', disabled: false });
     expect(labels(toNodes(entries, { draft: { folder: '', kind: 'markdown', name: 'Un.md' }, order: 'name' }))).toEqual(['Chapitres', 'Vide', 'Un.md', 'Carte.png', 'Liste']);
     const [first] = toNodes(entries, { draft: { folder: '', kind: 'folder' } });

@@ -76,6 +76,9 @@ pub struct TextTypePoint {
     pub new_label: String,
     /// The name of an icon of `ds-icon`.
     pub icon: String,
+    /// Those that its editor has: the settings list them, and nothing else is done with them.
+    #[serde(default)]
+    pub shortcuts: Vec<ShortcutPoint>,
 }
 
 /// What takes the place of the tree and of the text.
@@ -271,13 +274,15 @@ impl Manifest {
                 check(is_valid, &format!("{kind}: {id}"))?;
             }
         }
-        for PanelPoint { id, shortcuts, .. } in &self.panels {
-            let is_valid =
-                |at: &ShortcutPoint| is_name(&at.id) && is_text(&at.label, LONGEST_LABEL) && is_chord(&at.keys);
-            check(
-                shortcuts.len() <= MOST_POINTS && shortcuts.iter().all(is_valid),
-                &format!("panels: {id}: shortcuts"),
-            )?;
+
+        // Those that are only listed. Where they work, `Tab` or a letter alone is a shortcut.
+        let of_types = self.text_types.iter().map(|point| &point.shortcuts);
+        for shortcuts in of_types.chain(self.panels.iter().map(|point| &point.shortcuts)) {
+            check(shortcuts.len() <= MOST_POINTS, "shortcuts")?;
+            for ShortcutPoint { id, label, keys } in shortcuts {
+                let is_valid = is_name(id) && is_text(label, LONGEST_LABEL) && is_chord(keys);
+                check(is_valid, &format!("shortcuts: {id}"))?;
+            }
         }
         Ok(())
     }

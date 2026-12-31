@@ -91,7 +91,7 @@ La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'o
 | T41 | Un document ouvert, partagé entre les onglets et une vue : un seul enregistrement automatique, un seul conflit | T26           | terminée |
 | T28 | Catalogue, téléchargement, vérification, mise à jour, retrait, onglet « Plugins » des réglages                 | T27           | terminée |
 | T29 | Fenêtre construite à partir des plugins installés                                                              | T27, T30      | terminée |
-| T32 | Plugin Scénario                                                                                                | T28, T29      | à faire  |
+| T32 | Plugin Scénario                                                                                                | T28, T29      | terminée |
 | T33 | Plugin Musique                                                                                                 | T28, T29      | terminée |
 | T34 | Plugin Relecture par un CLI                                                                                    | T28, T29      | à faire  |
 | T35 | Plugin GitHub                                                                                                  | T28, T29      | à faire  |

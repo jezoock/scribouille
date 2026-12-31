@@ -32,19 +32,6 @@ export const documentKeys: Record<keyof typeof texts.document, string[]> = {
   'hard-break': ['Shift-Enter'],
 };
 
-export const screenplayKeys: Record<keyof typeof texts.screenplay, string[]> = {
-  'scene-heading': ['Mod-1'],
-  'action': ['Mod-2'],
-  'character': ['Mod-3'],
-  'parenthetical': ['Mod-4'],
-  'dialogue': ['Mod-5'],
-  'transition': ['Mod-6'],
-  'bold': ['Mod-b'],
-  'italic': ['Mod-i'],
-  'underline': ['Mod-u'],
-  'hard-break': ['Shift-Enter'],
-};
-
 export interface Group {
   title: string;
   /** What to know before using them. */
@@ -68,6 +55,5 @@ export const shortcutGroups: Group[] = [
   { title: texts.titles.window, shortcuts: listed(texts.window, windowChords) },
   { title: texts.titles.text, note: texts.textNote, shortcuts: [...listed(texts.tabs, editorKeys), ...listed(texts.text, textKeys)] },
   { title: texts.titles.document, shortcuts: listed(texts.document, documentKeys) },
-  { title: texts.titles.screenplay, note: texts.screenplayNote, shortcuts: listed(texts.screenplay, screenplayKeys) },
   { title: texts.titles.ai, shortcuts: listed(texts.ai, editorKeys) },
 ];

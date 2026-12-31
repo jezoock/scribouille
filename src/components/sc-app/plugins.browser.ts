@@ -513,10 +513,10 @@ describe('the settings', () => {
 describe('the shortcuts', () => {
   it('of a panel are listed with it, on one line for what does the same thing, and nothing else gets their keys', async () => {
     const key = (id: string, label: string, keys: string) => ({ id, label, keys });
-    const listening = { ...panel('list', 'Écoute', 'right'), shortcuts: [key('one', 'Lire', 'Space'), key('two', 'Lire', 'c'), key('three', 'Plus fort', 'Alt-ArrowUp')] };
+    const listening = { ...panel('list', 'Écoute', 'right'), shortcuts: [key('one', 'Lire', 'Space'), key('two', 'Lire', 'c'), key('three', 'Plus fort', 'Alt-p')] };
     await mount([
       [manifest('notes', { panels: [listening] }), api => api.registerPanel('list', button('list'))],
-      [manifest('other', { shortcuts: [key('up', 'Monter', 'Alt-ArrowUp')] }), api => api.registerShortcut('up', () => {})],
+      [manifest('other', { shortcuts: [key('up', 'Monter', 'Alt-p')] }), api => api.registerShortcut('up', () => {})],
     ]);
     await userEvent.click(find('[data-settings]'));
     await userEvent.click(find('#sc-settings-tab-shortcuts'));
@@ -527,13 +527,13 @@ describe('the shortcuts', () => {
       rows: [...group.querySelectorAll('dl > div')].map(row => [...row.querySelectorAll('dt, kbd')].map(({ textContent }) => textContent)),
     }));
     expect(groups).toEqual([
-      { title: 'Plugin other', note: undefined, rows: [[`Monter${refused('Plus fort')}`, 'Alt+↑']] },
+      { title: 'Plugin other', note: undefined, rows: [[`Monter${refused('Plus fort')}`, 'Alt+P']] },
       {
         title: 'Écoute',
         note: inPanel,
         rows: [
           ['Lire', 'Espace', 'C'],
-          ['Plus fort', 'Alt+↑'],
+          ['Plus fort', 'Alt+P'],
         ],
       },
     ]);

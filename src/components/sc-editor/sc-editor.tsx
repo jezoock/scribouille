@@ -4,7 +4,7 @@ import type { Entry, EntryPath, Project } from '../../backend/generated';
 import type { DocumentStore, Place } from '../../documents/document-store';
 import type { LiveDocument } from '../../documents/live-document';
 import { fr as texts } from '../../i18n/fr';
-import { nameOf } from '../../names';
+import { missingPluginOf, nameOf } from '../../names';
 import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { IconButton } from '../icon-button';
@@ -18,7 +18,7 @@ import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
 interface Tab {
   id: number;
   document: Place;
-  /** The document was read: it has its page. */
+  /** The document was read: it has its page. Never without the plugin that it needs: the tab then says which one. */
   isOpen: boolean;
 }
 
@@ -76,6 +76,8 @@ export class ScEditor {
   @Event() scEntryCreated!: EventEmitter<EntryCreatedDetail>;
   /** A document that only a view showed could not be saved: it has a tab, which says why. */
   @Event() scDocumentKept!: EventEmitter<EntryPath>;
+  /** The user goes to the plugins, for the one that a document needs. */
+  @Event() scOpenPlugins!: EventEmitter<void>;
   @Event() scError!: EventEmitter<ErrorDetail>;
 
   componentWillLoad() {
@@ -142,19 +144,19 @@ export class ScEditor {
   async focusText() {
     const hasMoved = watchKeyboard(this.host);
     await this.restoring;
-    await this.wanted?.document.open().catch(() => undefined);
+    if (this.wanted && !missingPluginOf(this.wanted.document.path)) await this.wanted.document.open().catch(() => undefined);
     // The page of a document that was just read is not there yet.
     await this.rendered();
     const page = this.front && this.pageOf(this.front);
     await page?.componentOnReady?.();
-    await untilSeen(() => page ?? this.host.querySelector('.sc-editor__empty'));
+    await untilSeen(() => page ?? this.host.querySelector('.sc-editor__empty, .sc-editor__missing'));
     if (hasMoved()) return;
     if (page && this.reviewing.covered === this.front!.document) {
       await this.review?.focusProposal?.();
     } else if (page) {
       await page.focusText?.();
     } else {
-      this.host.querySelector<HTMLElement>('.sc-editor__empty')?.focus();
+      this.host.querySelector<HTMLElement>('.sc-editor__empty, .sc-editor__missing')?.focus();
     }
   }
 
@@ -211,8 +213,11 @@ export class ScEditor {
       if (event === 'closed') this.forget(tab);
       else if (event !== 'typed') {
         this.changed();
+        if (tab !== this.front) return;
+        // Its new name is the one of a type that the application edits.
+        if (!tab.isOpen && !missingPluginOf(tab.document.path)) void this.show(tab, { focus: false });
         // Typed elsewhere, or changed on the disk.
-        if (tab === this.front) this.countSoon();
+        this.countSoon();
       }
     });
     this.tabs = [...this.tabs.slice(0, index), tab, ...this.tabs.slice(index)];
@@ -250,7 +255,7 @@ export class ScEditor {
   private async show(tab: Tab, { focus = true } = {}) {
     this.wanted = tab;
     const from = document.activeElement;
-    if (!tab.isOpen) {
+    if (!tab.isOpen && !missingPluginOf(tab.document.path)) {
       try {
         await tab.document.open();
       } catch (reason) {
@@ -308,7 +313,7 @@ export class ScEditor {
   }
 
   private countWords() {
-    const { document } = this.front ?? {};
+    const { document } = (this.front?.isOpen && this.front) || {};
     this.words = document && countWords(split(document.text, document.type).body);
   }
 
@@ -350,7 +355,7 @@ export class ScEditor {
           class="sc-tab__name"
           title={path}
           aria-selected={String(selected)}
-          aria-controls={tab.isOpen ? `sc-document-${tab.id}` : undefined}
+          aria-controls={tab.isOpen ? `sc-document-${tab.id}` : selected ? `sc-missing-${tab.id}` : undefined}
           aria-keyshortcuts={`Delete${selected ? ` ${ariaClose(this.mac)}` : ''}`}
           tabindex={selected ? '0' : '-1'}
           onClick={() => this.show(tab)}
@@ -387,6 +392,22 @@ export class ScEditor {
     );
   }
 
+  /** In the place of a document whose plugin is not there. The tab stays for the day when it is. */
+  private renderMissing({ id, document: { path } }: Tab) {
+    const plugin = missingPluginOf(path);
+    return (
+      plugin && (
+        <div key="missing" id={`sc-missing-${id}`} class="sc-editor__missing" role="tabpanel" aria-labelledby={`sc-tab-${id}`} tabindex="-1">
+          <p class="sc-editor__nothing">{texts.pluginNeeded(plugin.name)}</p>
+          <p>{texts.pluginNeededHint}</p>
+          <ds-trigger type="button" data-action="plugins" onClick={() => this.scOpenPlugins.emit()}>
+            {texts.seePlugins}
+          </ds-trigger>
+        </div>
+      )
+    );
+  }
+
   render() {
     const { tabs, front, focusMode } = this;
     const names = tabNames(tabs.map(({ document }) => document.path));
@@ -404,7 +425,7 @@ export class ScEditor {
               label={texts.review.open}
               tooltip={`${texts.review.open} (${reviewLabel(this.mac)})`}
               position="bottom-right"
-              disabled={!front}
+              disabled={!front?.isOpen}
               aria-haspopup="dialog"
               aria-expanded={String(this.reviewing.choosing)}
               aria-keyshortcuts={ariaReview(this.mac)}
@@ -444,12 +465,13 @@ export class ScEditor {
               onScDocumentRecreate={() => this.scEntryCreated.emit({ path: tab.document.path })}
             ></sc-document>
           ))}
+        {front && !front.isOpen && this.renderMissing(front)}
         <sc-review
           key="review"
           ref={element => (this.review = element)}
           backend={this.backend}
-          document={front?.document}
-          documents={tabs.map(({ document }) => document)}
+          document={front?.isOpen ? front.document : undefined}
+          documents={tabs.filter(({ isOpen }) => isOpen).map(({ document }) => document)}
           pageOf={this.pageOfDocument}
           showDocument={this.showDocument}
           focusText={this.focusTextNow}

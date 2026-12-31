@@ -13,9 +13,14 @@ const dist = join(plugins, 'dist');
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
 
-/** What Rust gives of a manifest: a point that is not there is an empty list. */
-const nothing = { needs: [], textTypes: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
-const complete = manifest => ({ ...nothing, ...manifest, panels: (manifest.panels ?? []).map(panel => ({ under: false, shortcuts: [], ...panel })) });
+/** What Rust gives of a manifest: a list that is not there is empty. */
+const nothing = { needs: [], views: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
+const complete = manifest => ({
+  ...nothing,
+  ...manifest,
+  textTypes: (manifest.textTypes ?? []).map(type => ({ shortcuts: [], ...type })),
+  panels: (manifest.panels ?? []).map(panel => ({ under: false, shortcuts: [], ...panel })),
+});
 
 const names = (await readdir(plugins)).filter(name => existsSync(join(plugins, name, 'plugin.json'))).sort();
 const list = await Promise.all(

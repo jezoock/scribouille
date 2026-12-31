@@ -927,6 +927,7 @@ export class ScApp {
                   this.documents?.readAgain();
                   this.projectWritten();
                 })}
+                onScOpenPlugins={fromOpenProject(() => this.openSettings('plugins'))}
                 onScDocumentKept={fromOpenProject((path: EntryPath) => this.showKept(path))}
                 onScError={fromOpenProject((detail: ErrorDetail) => this.report(detail))}
               />

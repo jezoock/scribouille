@@ -5,12 +5,14 @@ The middle of the window: documents in tabs, that are saved by themselves, never
 | Where (`src/components/`)                             | What                                                                                                         |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `sc-editor/protection.ts`                             | What the editor may touch: the front matter kept aside, the view a document opens in                         |
-| `sc-editor/rewriting.ts`                              | The list of the harmless rewrites                                                                            |
+| `sc-editor/rewriting.ts`                              | The list of the harmless rewrites, but those of the plugins                                                  |
 | `sc-editor/tabs.ts`, `shortcuts.ts`                   | The names of the tabs, the tabs kept for the next start (`localStorage`, `sc-tabs:<project>`), the shortcuts |
 | `sc-editor/sc-editor.tsx`                             | The tabs, and what the window asks (`openDocument`, `save`, `entryMoved`, `focusText`)                       |
 | `sc-document/sc-document.tsx`, `sc-document/caret.ts` | The page of a document: its messages, its `<km-editor>`, its caret when the text is replaced                 |
 
 A tab that is behind keeps its page, hidden: caret, scroll and undo history stay. At the start, only the document in front is read; the others are when their tab is first shown.
+
+A document whose official plugin is not there has its tab too, with a message in the place of the text and a button to the plugins ([plugins.md](plugins.md#a-text-type)). It is kept as the others: once the plugin is back, or the document renamed to a type of the application, the tab has its text.
 
 ## The live documents
 

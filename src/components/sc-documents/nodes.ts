@@ -3,7 +3,7 @@ import type { Components } from 'dot-stash';
 import type { DocumentType, Entry, EntryPath, Tag } from '../../backend/generated';
 import { kindOf } from '../../document-types';
 import { fr as texts } from '../../i18n/fr';
-import { compareEntries, compareNames, contentsOf, isWithin, nameOf, shortNameOf, splitName, typeOfName } from '../../names';
+import { compareEntries, compareNames, contentsOf, isWithin, missingPluginOf, nameOf, shortNameOf, splitName, typeOfName } from '../../names';
 import { compareTags } from './tags';
 
 export type TreeNode = Exclude<Components.DsTree['items'], string | undefined>[number];
@@ -47,11 +47,14 @@ export const newName = (typed: string, kind: NewKind) => (kind === 'folder' || t
 /**
  * The name a file or a folder gets when the user types one in the place of its label. A document keeps its extension unless another
  * one that the application edits is typed: a rename never makes it a file that cannot be opened. Another file keeps its own when
- * none is typed.
+ * none is typed. So does the document of a plugin that is not there.
  */
 export const renamedTo = (entry: Entry, typed: string) => {
-  if (entry.kind === 'folder' || (entry.type ? typeOfName(typed) : /\.[a-z][a-z0-9]{0,7}$/i.test(typed))) return typed;
-  return typed + splitName(nameOf(entry.path))[1];
+  if (entry.kind === 'folder') return typed;
+  const [, extension] = splitName(nameOf(entry.path));
+  const isDocument = entry.type || missingPluginOf(entry.path);
+  if (isDocument ? typeOfName(typed) || typed.endsWith(extension) : /\.[a-z][a-z0-9]{0,7}$/i.test(typed)) return typed;
+  return typed + extension;
 };
 
 const shortName = (entry: Entry) => (entry.kind === 'folder' ? nameOf(entry.path) : shortNameOf(nameOf(entry.path)));

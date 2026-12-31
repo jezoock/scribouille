@@ -17,15 +17,16 @@ const groups = (plugins?: PluginHost): Group[] =>
 const byLabel = (shortcuts: { label: string; keys: string }[]) =>
   [...new Set(shortcuts.map(({ label }) => label))].map(label => ({ label, keys: shortcuts.filter(shortcut => shortcut.label === label).map(({ keys }) => keys) }));
 
-/** A group for each plugin, and one for each panel that has its own keys. */
+/** A group for each type of document that has some, then one for each plugin, and one for each panel that has its own keys. */
 const groupsOf = (plugins: PluginHost): Group[] => [
+  ...plugins.textTypes.filter(({ shortcuts }) => shortcuts.length).map(({ label, shortcuts }) => ({ title: texts.ofType(label), shortcuts: byLabel(shortcuts) })),
   ...[...new Set(plugins.shortcuts.map(({ plugin }) => plugin))].map(plugin => ({
     title: plugin.manifest.name,
     shortcuts: plugins.shortcuts.filter(shortcut => shortcut.plugin === plugin).map(({ label, keys, takenBy }) => ({ label, keys: [keys], takenBy })),
   })),
   ...plugins
     .points('panels')
-    .filter(({ shortcuts }) => shortcuts.length > 0)
+    .filter(({ shortcuts }) => shortcuts.length)
     .map(({ label, shortcuts }) => ({ title: label, note: texts.inPanel, shortcuts: byLabel(shortcuts) })),
 ];
 

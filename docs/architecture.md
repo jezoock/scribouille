@@ -32,7 +32,7 @@ The libraries are Stencil **collections**: when a source file imports one of the
 - **One Stencil runtime**: the one of the application. The prebuilt loaders of the libraries would each bring their own.
 - **One definition of each tag**: `ds-*` and `km-*` are in the list of components of the application, defined once, loaded when the page first uses them.
 - **Everything is local**: each component and each text type of the editor is a chunk in `www/build/`. Nothing to copy, no computed address, no request outside the application.
-- **The text types of k-meleon are registered**: Stencil also runs the global script of the collection, which pre-registers `markdown` and `screenplay` as lazy loaders.
+- **The text types of k-meleon are registered**: Stencil also runs the global script of the collection, which pre-registers `markdown` and `screenplay` as lazy loaders. The second one is never loaded: a screenplay is a document of its [plugin](plugins.md), which brings its own.
 
 mPlay3r is two things of the same version, to update together: the npm package, which only the [plugin of the music](plugins.md#the-music) has, and the crate `tauri-plugin-mplay3r` (a tag of its repository, in `src-tauri/Cargo.toml`). It is under the PolyForm Noncommercial license, whose text is copied in the build.
 
@@ -131,11 +131,11 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 `sc-settings` is one dialog with five tabs (WAI-ARIA tabs), then those of the plugins: the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
 
 - **`sc-app` opens it, keeps the tab seen last, and applies the preferences** (`applyPreferences`, `src/preferences.ts`): the class of the theme, and `data-text-size` and `data-text-font` on the root element, from which `scss/_writing.scss` gives `--sc-font-size-writing` and `--sc-font-family-writing`. It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
-- **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A screenplay keeps the font of k-meleon, which is the one of the trade; only its source takes the font of the settings.
+- **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A type of document may keep its own, as the screenplay of its plugin, which has the one of the trade; its source takes the font of the settings.
 - **AI** (`sc-settings-ai`): the program that reviews the texts, and the custom command.
 - **Data** (`sc-settings-data`): the repository of the open project, linked with the same form as the strip under the tree (`sc-github-link`, here without its offer to synchronise). Then `sc-app` tells the strip (`linked()` of `sc-github`). `git.status` is read each time the tab is shown.
 - **Plugins** (`sc-settings-plugins`): those that are installed, and the catalogue once the user asks for it. A change ends with the page that loads again: see [Installing](plugins.md#installing-updating-removing).
-- **Shortcuts** (`shortcuts.tsx`, `shortcut-list.ts`): those of the application come from where they are used. Those of `<km-editor>` are written there: a test compares them with the library, and a browser test presses them. A new version of the library may ask for a change there. Those of the plugins, and of their panels, come from their manifests.
+- **Shortcuts** (`shortcuts.tsx`, `shortcut-list.ts`): those of the application come from where they are used. Those of `<km-editor>` are written there: a test compares them with the library, and a browser test presses them. A new version of the library may ask for a change there. Those of the plugins, of their types of document and of their panels, come from their manifests.
 - **The writes wait for each other** (`SavedPreferences`). Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
 - **No event for the others**: the panel of the review reads the settings and the programs again each time it opens, and so does the dialog.
 - **Shared with others**: the list of the programs with the panel of the review (`programs.tsx`, `choices.scss`), the frame with the dialogs of GitHub (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.

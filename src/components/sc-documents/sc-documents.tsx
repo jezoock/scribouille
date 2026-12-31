@@ -4,7 +4,7 @@ import { BackendError, toBackendError } from '../../backend/errors';
 import type { Beside, Entry, EntryPath, Project, ProjectChange, ProjectTags, Tag, TagId } from '../../backend/generated';
 import { documentKinds } from '../../document-types';
 import { fr as texts } from '../../i18n/fr';
-import { contentsOf, isWithin, nameOf, splitName } from '../../names';
+import { contentsOf, isWithin, missingPluginOf, nameOf, splitName } from '../../names';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
 import { IconButton } from '../icon-button';
 import { untilSeen } from '../keyboard';
@@ -433,7 +433,8 @@ export class ScDocuments {
     this.note = '';
     this.selected = path;
     if (entry.kind === 'folder') this.openFolders = this.openFolders.includes(path) ? this.openFolders.filter(other => other !== path) : [...this.openFolders, path];
-    else if (entry.type) this.scOpenDocument.emit({ path });
+    // Without its plugin, its tab says what it needs.
+    else if (entry.type || missingPluginOf(path)) this.scOpenDocument.emit({ path });
     else this.note = texts.cannotOpen(nameOf(path));
   }
 
@@ -863,10 +864,10 @@ export class ScDocuments {
     if (this.destinations(path).length > 0) changes.push({ id: 'move', label: texts.moveEntry });
     const groups: MenuGroup[] = [{ items: this.tags ? [{ id: 'tags', label: texts.entryTags }, ...changes] : changes }];
     if (entry.kind === 'folder') groups.unshift({ items: [...newItems('new'), newFolder] }, { items: [{ id: 'text', label: texts.giveText }] });
-    else if (entry.type) {
+    else if (entry.type || missingPluginOf(path)) {
       const inside = entry.folder ? [{ id: 'new:markdown', label: texts.newInside }] : [];
       groups.unshift({ items: [{ id: 'open', label: texts.openEntry }, ...inside] });
-      groups.push({ label: texts.documentType, items: documentKinds().map(({ type, label }) => ({ id: `type:${type}`, label, checked: entry.type === type })) });
+      if (entry.type) groups.push({ label: texts.documentType, items: documentKinds().map(({ type, label }) => ({ id: `type:${type}`, label, checked: entry.type === type })) });
     }
     const [hint, shortcut] = this.mac ? ['⌘⌫', 'Meta+Backspace'] : [texts.deleteKey, 'Delete'];
     groups.push({ items: [{ id: 'trash', label: texts.trashEntry, hint, shortcut }] });

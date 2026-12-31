@@ -1,5 +1,5 @@
 import type { Documents } from '../backend';
-import { nameOf, splitName, typeOfName } from '../../names';
+import { isDocument, nameOf, splitName, typeOfName } from '../../names';
 import type { Entry } from '../generated';
 import type { Disk } from './disk';
 import { putBeside, setRank, sortNodes } from './order';
@@ -112,7 +112,7 @@ export const simulateDocuments = (state: State): Documents => {
       // The folder of a pair names its document.
       const target = from === node.path ? to : to + splitName(nameOf(node.path))[1];
       if (target === node.path && !beside) return;
-      if (node.hasFolder && node.kind === 'file' && !typeOf(target)) fail({ code: 'notEditable', path: target });
+      if (node.hasFolder && node.kind === 'file' && !isDocument(nameOf(target))) fail({ code: 'notEditable', path: target });
       if (isInside(target, node.path) || (node.folder && isInside(target, node.folder))) fail({ code: 'invalidPath', path: target });
 
       const moves = [[node.path, target]];

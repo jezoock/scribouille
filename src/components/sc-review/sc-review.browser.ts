@@ -651,14 +651,8 @@ describe('the other views and types', () => {
     await expect.poll(() => onDisk('Un.md'), saved).toBe(one.replace("'", '’').replace('...', '…'));
   });
 
-  it('changes a screenplay and a plain text', async () => {
-    const scene = "INT. GARE - NUIT\n\nLe train n'arrive pas...\n\nJEANNE\nIl est tard...\n";
-    await start({ 'Scène.fountain': scene, 'Notes.txt': "l'un...\n  l'autre\n" });
-    await open('Scène.fountain');
-    await review();
-    await answer('accept');
-    await hasFocus(content);
-    await expect.poll(() => onDisk('Scène.fountain'), saved).toBe(scene.replaceAll("'", '’').replaceAll('...', '…'));
+  it('changes a plain text', async () => {
+    await start({ 'Notes.txt': "l'un...\n  l'autre\n" });
     await open('Notes.txt');
     await review();
     await answer('accept');

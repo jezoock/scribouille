@@ -162,7 +162,6 @@ export const fr = {
   showPanel: (name: string) => `Afficher le panneau «\u00a0${name}\u00a0»`,
   hidePanel: (name: string) => `Masquer le panneau «\u00a0${name}\u00a0»`,
   newDocument: 'Nouveau document',
-  newScreenplay: 'Nouveau scénario',
   newPlainText: 'Nouveau texte brut',
   newFolder: 'Nouveau dossier',
   newInside: 'Nouveau document à l’intérieur',
@@ -171,7 +170,7 @@ export const fr = {
   nodeMenu: (name: string) => `Actions sur «\u00a0${name}\u00a0»`,
   insideFolder: (name: string) => `Dans «\u00a0${name}\u00a0»`,
   atProjectRoot: 'À la racine du projet',
-  typeNames: { markdown: 'Document', screenplay: 'Scénario', plain: 'Texte brut' },
+  typeNames: { markdown: 'Document', plain: 'Texte brut' },
   documentType: 'Type',
   notEditableBadge: 'non modifiable',
   currentBadge: 'ouvert',
@@ -277,7 +276,6 @@ export const fr = {
         textFont: 'La police du texte n’a pas pu être enregistrée.',
       },
       sample: 'Le train partit à l’heure, et personne ne vit Jeanne descendre.',
-      screenplayFont: 'Les scénarios gardent la police du métier.',
     },
 
     data: {
@@ -340,12 +338,14 @@ export const fr = {
     /** By what they do: the names of the commands are those of shortcut-list.ts. */
     shortcuts: {
       plugins: {
+        /** « Scénario », le nom d’un type de document. */
+        ofType: (label: string) => `Mise en forme\u00a0: ${label.toLocaleLowerCase('fr')}`,
         /** « Autre chose » a déjà ces touches. */
         refused: (name: string) => `Refusé\u00a0: «\u00a0${name}\u00a0» a déjà ce raccourci.`,
         inPanel: 'Ces touches agissent quand le clavier est dans ce panneau.',
         others: { copy: 'Copier', cut: 'Couper', paste: 'Coller', place: 'Changer la place dans le dossier', toolbar: 'Barre de mise en forme' },
       },
-      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', screenplay: 'Mise en forme d’un scénario', ai: 'IA' },
+      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', ai: 'IA' },
       window: {
         projects: 'Changer de projet',
         settings: 'Ouvrir les réglages',
@@ -355,7 +355,7 @@ export const fr = {
       },
       tabs: { save: 'Enregistrer tout de suite', close: 'Fermer le document', next: 'Document suivant', previous: 'Document précédent' },
       text: { 'undo': 'Annuler', 'redo': 'Rétablir', 'select-all': 'Tout sélectionner' },
-      textNote: 'Dans une liste ou un scénario, Tab sert à écrire. Pour quitter le texte au clavier\u00a0: Échap, puis Tab. Alt+F10 mène à la barre de mise en forme.',
+      textNote: 'Dans une liste, Tab sert à écrire. Pour quitter le texte au clavier\u00a0: Échap, puis Tab. Alt+F10 mène à la barre de mise en forme.',
       document: {
         'bold': 'Gras',
         'italic': 'Italique',
@@ -377,19 +377,6 @@ export const fr = {
         'code-block': 'Bloc de code',
         'hard-break': 'Aller à la ligne sans changer de paragraphe',
       },
-      screenplay: {
-        'scene-heading': 'Intitulé de scène',
-        'action': 'Action',
-        'character': 'Personnage',
-        'parenthetical': 'Didascalie',
-        'dialogue': 'Dialogue',
-        'transition': 'Transition',
-        'bold': 'Gras',
-        'italic': 'Italique',
-        'underline': 'Souligné',
-        'hard-break': 'Aller à la ligne dans le même élément',
-      },
-      screenplayNote: 'Entrée et Tab passent aussi à l’élément qui suit d’habitude.',
       ai: { review: 'Relire la sélection ou le document' },
     },
 
@@ -430,6 +417,10 @@ export const fr = {
   wordCount: (count: number) => `${count.toLocaleString('fr-FR')}\u00a0${count > 1 ? 'mots' : 'mot'}`,
   noDocument: 'Aucun document ouvert.',
   noDocumentHint: 'Choisissez-en un dans le projet pour écrire.',
+  /** « Scénario », the name of an official plugin. */
+  pluginNeeded: (name: string) => `Ce document a besoin du plugin «\u00a0${name}\u00a0».`,
+  pluginNeededHint: 'Installez-le ou activez-le dans les réglages. D’ici là, le document reste dans le projet, tel quel.',
+  seePlugins: 'Voir les plugins',
   editorLabel: (name: string) => `Texte de «\u00a0${name}\u00a0»`,
   editorPlaceholder: 'Écrivez ici…',
   frontMatter: 'En-tête du document (conservé tel quel)',

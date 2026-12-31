@@ -59,7 +59,7 @@ text: string, revision: Revision, type: DocumentType, };
 /**
  * What a document is written in: a text type of k-meleon. A type of a plugin is a name that a manifest gives, never the page.
  */
-export type DocumentType = 'markdown' | 'plain' | 'screenplay' | (string & {});
+export type DocumentType = 'markdown' | 'plain' | (string & {});
 
 /**
  * What opens in the text of a document.
@@ -390,7 +390,11 @@ newLabel: string,
 /**
  * The name of an icon of `ds-icon`.
  */
-icon: string, };
+icon: string, 
+/**
+ * Those that its editor has: the settings list them, and nothing else is done with them.
+ */
+shortcuts: Array<ShortcutPoint>, };
 
 export type Theme = "system" | "light" | "dark";
 
@@ -407,7 +411,11 @@ shortcut: string | null, };
 export const documentTypes: Readonly<Record<string, DocumentType | undefined>> = {
   md: "markdown",
   txt: "plain",
-  fountain: "screenplay",
+};
+
+/** The official plugins, by the extension that each one edits: `DocumentType::OFFICIAL`. */
+export const officialTypes: Readonly<Record<string, { id: string; name: string } | undefined>> = {
+  fountain: {"id":"screenplay","name":"Scénario"},
 };
 
 /** The events of the backend, by name. */

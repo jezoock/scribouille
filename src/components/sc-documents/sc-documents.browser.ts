@@ -196,10 +196,10 @@ describe('sc-documents', () => {
       opened = [];
       await userEvent.click(header('new'));
       expect(find('.sc-menu__heading').textContent).toBe(texts.insideFolder('Chapitres'));
-      await userEvent.click(item('new:screenplay'));
+      await userEvent.click(item('new:plain'));
       await type('Sur le quai{Enter}');
-      await appears('Chapitres/Sur le quai.fountain');
-      await expect.poll(() => opened).toEqual(['Chapitres/Sur le quai.fountain']);
+      await appears('Chapitres/Sur le quai.txt');
+      await expect.poll(() => opened).toEqual(['Chapitres/Sur le quai.txt']);
     });
 
     it('creates a folder from the menu of a folder, and a document in the project from the same button', async () => {
@@ -318,9 +318,9 @@ describe('sc-documents', () => {
       await unfold('Notes');
       await openMenu('Notes/Personnages.md');
       expect(item('type:markdown').getAttribute('aria-checked')).toBe('true');
-      await userEvent.click(item('type:screenplay'));
-      await appears('Notes/Personnages.fountain');
-      await hasFocus(() => node('Notes/Personnages.fountain'));
+      await userEvent.click(item('type:plain'));
+      await appears('Notes/Personnages.txt');
+      await hasFocus(() => node('Notes/Personnages.txt'));
     });
   });
 
@@ -579,7 +579,7 @@ describe('sc-documents', () => {
       await gone('sc-menu');
 
       await userEvent.click(find('sc-documents'), { button: 'right', position: { x: 100, y: 500 } });
-      await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['new:markdown', 'new:screenplay', 'new:plain', 'new:folder']);
+      await expect.poll(() => items().map(each => each.dataset.id)).toEqual(['new:markdown', 'new:plain', 'new:folder']);
     });
   });
 

@@ -296,12 +296,12 @@ describe('sc-documents', () => {
 
     it('creates from the menu of a folder, with a node that is not on the disk yet', async () => {
       const { backend, opened, choose, say, nodes } = await start();
-      await choose('Notes', 'new:screenplay');
+      await choose('Notes', 'new:plain');
       const notes = () => nodes().find(node => node.key === 'Notes')!;
-      expect(notes().children![0]).toMatchObject({ key: 'Notes/.new', label: '', icon: 'screenplay' });
+      expect(notes().children![0]).toMatchObject({ key: 'Notes/.new', label: '', icon: 'doc' });
       await say('itemRename', { key: 'Notes/.new', label: 'Scène', previousLabel: '' });
-      expect(backend.controls.readFile('Notes/Scène.fountain')).toBeDefined();
-      expect(opened).toHaveBeenCalledExactlyOnceWith('Notes/Scène.fountain');
+      expect(backend.controls.readFile('Notes/Scène.txt')).toBeDefined();
+      expect(opened).toHaveBeenCalledExactlyOnceWith('Notes/Scène.txt');
       expect(notes().children!.map(node => node.key)).not.toContain('Notes/.new');
     });
 

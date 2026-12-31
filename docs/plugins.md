@@ -2,7 +2,7 @@
 
 How a plugin extends the application: what is true now, then what is still a draft, with the task that builds it. The reasons and the measures come from the trial (T26), whose prototype is at commit [`743921f`](https://github.com/jezoock/scribouille/commit/743921f8c37f0bf0ed70a71175937732421868b2).
 
-**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). The first official one is « Musique ». There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
+**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). The first [official ones](#the-official-ones), the screenplay and the music, are in `plugins/`. There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
 
 | What                                                 | Where                                                                      |
 | ---------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -49,11 +49,20 @@ Rust reads it when the application starts and after each change, and believes no
   "api": 1,
   "app": "0.2.0",
   "name": "Scénario",
-  "description": "Écrire un scénario, au format Fountain",
+  "description": "Écrire un scénario au format Fountain, dans la police du métier",
   "main": "main.js",
   "styles": ["style.css"],
   "needs": [],
-  "textTypes": [{ "name": "screenplay", "extensions": ["fountain"], "label": "Scénario", "newLabel": "Nouveau scénario", "icon": "screenplay" }],
+  "textTypes": [
+    {
+      "name": "screenplay",
+      "extensions": ["fountain"],
+      "label": "Scénario",
+      "newLabel": "Nouveau scénario",
+      "icon": "screenplay",
+      "shortcuts": [{ "id": "scene-heading", "label": "Intitulé de scène", "keys": "Mod-1" }]
+    }
+  ],
   "files": { "main.js": "<sha256>", "style.css": "<sha256>" }
 }
 ```
@@ -68,7 +77,7 @@ Its types are generated from Rust: `PluginManifest` in `src/backend/generated.ts
 - **The points**: 20 of a kind at most, each with a text of 60 characters at most.
 - **`extensions`**: `[a-z0-9]{1,16}`, and none of those that a system runs or opens as a page (`exe`, `sh`, `js`, `html`, `svg`…), even signed.
 - **`icon`**: the name of one that the application draws (`scss/_window.scss`, `scss/_icons.scss`, and `ds-icon`): a plugin cannot bring its own, since its styles are not there before it runs. The tabs of the panels only show their label.
-- **`shortcut`** and **`keys`**: as in `src/components/keys.ts`, `Mod-Shift-l`, with `Mod`, `Ctrl` or `Alt`: a letter alone is to be typed. The `shortcuts` of a panel, which only work when the keyboard is in it, can be any key.
+- **`shortcut`** and **`keys`**: as in `src/components/keys.ts`, `Mod-Shift-l`, with `Mod`, `Ctrl` or `Alt`: a letter alone is to be typed. The `shortcuts` of a text type may be any key (`Tab`, `Enter`): they are the ones that its editor has by itself, which the tab "Raccourcis" lists, and which another plugin cannot take. Those of a panel only work when the keyboard is in it, and may be any key too.
 
 ## The files
 
@@ -87,9 +96,10 @@ The module `main` exports `activate(api)`, which runs once, when a point of the 
 ```ts
 import { screenplay } from 'k-meleon/types/screenplay';
 import type { Activate } from '../../src/plugins/api';
+import { lines } from './lines';
 
 export const activate: Activate = api => {
-  api.registerTextType(screenplay);
+  api.registerTextType(screenplay, { lines });
 };
 ```
 
@@ -107,6 +117,10 @@ It is a text type of k-meleon. The application gives its loader to the registry 
 `registerTextType(type, { lines })`: `lines(source)` gives the lines of a text in the one form that two harmless writings of it have. The application compares them to protect a document that the editor would write in another way ([editor.md](editor.md)). Without it, such a document opens in the source view, which is safe.
 
 Rust has the list of the types and gives them to every command (PLG-2 in [contracts.md](contracts.md#plugins)). The page cannot add one. Without its plugin, a document is any other file: in the tree, moved and synchronised, but not opened.
+
+For the extensions of the official plugins, the application knows which plugin it is: `DocumentType::OFFICIAL` in `src-tauri/src/documents.rs`, given to the page as `officialTypes`. Without this plugin, such a document keeps its name without the extension, its folder and its place, so that turning a plugin off does not change what a move or the trash takes. Opened, it has its tab, which names the plugin and leads to `Réglages > Plugins`, without the network. The tab is kept, and has the text again when the plugin is back. A new official type needs its line there.
+
+The skin of the type is in the `style.scss` of its plugin, and not in the one of the application (`scss/index.scss`): it is there before the first document is shown.
 
 ### What it shows
 
@@ -193,6 +207,13 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 - a scenario: `await installOfficial(computer.pluginsFolder, 'screenplay')`, signed with the key of the tests (`test/plugins/tools.ts`);
 - the images of the site.
 
+| Plugin       | What it adds                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `screenplay` | The type of the `.fountain`: `index.ts`, the lines that protect a document (`lines.ts`), its page (`style.scss`), its shortcuts in the manifest |
+| `music`      | The player mPlay3r: see [below](#the-music)                                                                                                     |
+
+`version` is `0.1.0` and `app` is `0.1.0` in their manifests, since an application refuses a plugin made for a later one. The release 0.2.0 (T39) puts `version` at `1.0.0` and `app` at `0.2.0`, once the application is at `0.2.0`: `0.1.0` has no plugins.
+
 ### The music
 
 `plugins/music/` is the player mPlay3r: the panel « Musique » at the right, a line in the bar, the section « Son » of the settings, and the keys of the player.
@@ -207,6 +228,7 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 - **Its state** (`mplay3r/` in the configuration folder of the application) is written 200 ms after a change, and before the process exits. A change made in the last 200 ms before the window closes is lost.
 - **Files dropped on the window** do not reach the page: Tauri takes them. The player gets them in a browser only.
 - **Language**: the line and the settings are in French (`fr.ts`), the rest of the player is in English.
+- **Weight**: 188 kB of module (61 kB with gzip) and 38 kB of style, of which most is the player itself. The page of the application is 246 kB lighter without it, and its first display quicker.
 
 ## Publishing
 
@@ -299,11 +321,10 @@ interface PluginApi {
 - **`registerEditorPanel`** (T34) also gives the document to `mount(element, document)`. The review reads the text or the selection, puts a proposal in the place of the text, and replaces it in one undo step.
 - **`needs`** gets `llmApi` (T38: sends a text to a service, with the key in Rust).
 
-### Taking the others out (T32 to T35)
+### Taking the others out (T34 and T35)
 
-- **The screenplay** (T32): its lines (`rewriting.ts`), names, icons, menus and shortcuts go to the plugin and its manifest. Three browser scenarios need it: "follows a rename that only changes the case, or the type" (`sc-editor`), "changes a screenplay and a plain text" (`sc-review`), "formats a screenplay" (`sc-settings`). Rust can know the extensions of the official plugins, so that the page says "installez Scénario" without the network.
 - **The review** (T34): a real zone in Stencil, without `src/i18n/fr.ts` of the application.
-- The page without the four of them is 1469 kB on the disk in place of 1861 kB, and the binary for Linux 6.01 MB in place of 6.12 MB, before the loader and the download. **The application does not get lighter**: less on the screen and less code that runs is what it gains.
+- In the trial, the page without the first four was 1469 kB on the disk in place of 1861 kB, and the binary for Linux 6.01 MB in place of 6.12 MB, before the loader and the download. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
 
 ### For other authors, later
 
