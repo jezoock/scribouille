@@ -89,6 +89,11 @@ export class PluginHost {
     );
   }
 
+  /** The types of document that they add. */
+  get textTypes() {
+    return [...this.plugins.values()].flatMap(({ manifest }) => manifest.textTypes);
+  }
+
   /** The shortcut that is pressed, if it is not refused. */
   shortcutOf(event: KeyboardEvent, mac = isMac()) {
     return this.shortcuts.find(({ keys, takenBy }) => !takenBy && isPressed(event, keys, mac));

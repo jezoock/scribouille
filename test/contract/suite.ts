@@ -167,7 +167,7 @@ export const describeDocuments = (create: () => Harness) => {
       expect(tree.sort((a, b) => (a.path < b.path ? -1 : 1))).toEqual([
         { kind: 'folder', path: 'Chapitres', children: [{ kind: 'file', path: 'Chapitres/01.md', type: 'markdown', folder: 'Chapitres/01', children: null }] },
         { kind: 'file', path: 'carte.png', type: null, folder: null, children: null },
-        { kind: 'file', path: 'film.fountain', type: 'screenplay', folder: 'film', children: null },
+        { kind: 'file', path: 'film.fountain', type: null, folder: 'film', children: null },
         { kind: 'file', path: 'notes.TXT', type: 'plain', folder: 'notes', children: null },
       ]);
     });
@@ -341,6 +341,34 @@ export const describePairs = (create: () => Harness) => {
       expect(find('Quatre.md')).toMatchObject({ folder: null });
     });
 
+    it('PAR-1: a document of an official plugin keeps its folder and its place without the plugin', async () => {
+      const { backend, openProject, setPlugins } = create();
+      const { documents } = backend;
+      const files = { 'Film.fountain': '', 'Film/a.md': '', 'Un.fountain': '', 'Un.md': '', 'Un/a.md': '', 'Deux.fountain': '', 'Deux.other': '', 'Deux/a.md': '' };
+      const { id } = await openProject('Roman', files);
+      const pairs = async () => (await documents.tree(id)).flatMap(entry => (entry.kind === 'file' && entry.children ? [[entry.path, entry.type]] : []));
+      const expected = (type: string | null) => [
+        ['Deux.fountain', type],
+        ['Film.fountain', type],
+        ['Un.md', 'markdown'],
+      ];
+      expect(await pairs()).toEqual(expected(null));
+      expect(await refusal(documents.read(id, 'Film.fountain'))).toBe('notEditable');
+      expect(await refusal(documents.create(id, 'Trois.fountain', ''))).toBe('notEditable');
+      const before = flat(await documents.tree(id));
+      await documents.move(id, 'Film.fountain', 'Court.fountain');
+      expect(flat(await documents.tree(id))).toContain('Court/a.md');
+      await documents.move(id, 'Court', 'Film');
+      expect(flat(await documents.tree(id))).toEqual(before);
+
+      // A plugin that comes before it does not change its place.
+      setPlugins([plugin('other', 'ready', 'other'), plugin('screenplay', 'ready', 'fountain')]);
+      expect(await pairs()).toEqual(expected('screenplay'));
+      setPlugins([]);
+      await documents.trash(id, 'Film.fountain');
+      expect(flat(await documents.tree(id))).not.toContain('Film/a.md');
+    });
+
     it('PAR-2: moves, renames and trashes both parts, with their tags, under either path', async () => {
       const { backend, openProject, readFile } = create();
       const { id } = await openProject('Roman', { 'Un.md': 'un', 'Un/a.md': 'a', 'Archives/x.md': '' });
@@ -386,8 +414,8 @@ export const describePairs = (create: () => Harness) => {
       expect(await refusal(documents.create(id, 'Cinq.md', ''))).toBe('alreadyExists');
       expect(flat(await documents.tree(id))).toEqual(before);
 
-      await documents.move(id, 'Cinq.txt', 'Cinq.fountain');
-      expect((await documents.tree(id)).find(({ path }) => path === 'Cinq.fountain')?.children).toHaveLength(1);
+      await documents.move(id, 'Cinq.txt', 'Cinq.md');
+      expect((await documents.tree(id)).find(({ path }) => path === 'Cinq.md')?.children).toHaveLength(1);
       await documents.create(id, 'Deux.md', 'Le texte du dossier.');
       expect((await documents.tree(id)).find(({ path }) => path === 'Deux.md')?.children).toHaveLength(1);
     });
@@ -883,7 +911,7 @@ const plugin = (id: string, state: 'ready' | 'off', extension: string): Plugin =
     manifest: {
       ...{ id, version: '1.0.0', api: 1, app: '0.1.0', name: id, description: id, main: 'main.js', styles: [], files: {} },
       ...{ needs: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
-      textTypes: [{ name: id, extensions: [extension], label: id, newLabel: id, icon: 'doc' }],
+      textTypes: [{ name: id, extensions: [extension], label: id, newLabel: id, icon: 'doc', shortcuts: [] }],
     },
   },
 });

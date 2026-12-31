@@ -117,7 +117,7 @@ export class ScSettings {
       case 'plugins':
         return <sc-settings-plugins backend={this.backend} change={this.changePlugins} onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)} />;
       case 'shortcuts':
-        return <Shortcuts ofPlugins={this.plugins?.shortcuts} />;
+        return <Shortcuts plugins={this.plugins} />;
     }
   }
 

@@ -99,6 +99,10 @@ mod tests {
             .iter()
             .map(|(extension, document_type)| format!("  {extension}: {},\n", json(document_type)))
             .collect();
+        let official: String = DocumentType::OFFICIAL
+            .iter()
+            .map(|(extension, plugin)| format!("  {extension}: {},\n", json(plugin)))
+            .collect();
 
         check_file(
             "src/backend/generated.ts",
@@ -106,6 +110,8 @@ mod tests {
                 "{HEADER}\n{}\n\
                  /** The type of a document, by extension in lower case. */\n\
                  export const documentTypes: Readonly<Record<string, DocumentType | undefined>> = {{\n{extensions}}};\n\n\
+                 /** The official plugins, by the extension that each one edits: `DocumentType::OFFICIAL`. */\n\
+                 export const officialTypes: Readonly<Record<string, {{ id: string; name: string }} | undefined>> = {{\n{official}}};\n\n\
                  /** The events of the backend, by name. */\n\
                  export interface Events {{\n  '{PROJECT_CHANGED}': {change};\n  /** The user closes the window: save everything, then answer with `window_close`. */\n  '{CLOSE_REQUESTED}': null;\n}}\n\n\
                  /** The commands of the backend, by name. `events` is what a command sends while it runs. */\n\
@@ -195,7 +201,7 @@ mod tests {
                     folder: Some(path("notes")),
                     children: Some(vec![file("notes/idée.txt", Some(DocumentType::Plain), Some("notes/idée"))]),
                 },
-                file("film.fountain", Some(DocumentType::Screenplay), Some("film")),
+                file("film.fountain", Some(DocumentType::OfPlugin("screenplay".into())), Some("film")),
                 file("carte.png", None, None),
             ]],
             folder_create: [()],

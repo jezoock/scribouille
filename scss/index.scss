@@ -4,7 +4,14 @@
 @use './motion';
 @use './tokens';
 @use 'pkg:dot-stash/scss/themes/default' as dot-stash;
-@use 'pkg:k-meleon/scss/themes/default' as k-meleon;
+
+// The whole skin of k-meleon but `screenplay`, which is in the plugin of the screenplays, and the tokens of dot-stash, which are above.
+@use 'pkg:k-meleon/scss/themes/default/modes' as k-meleon-modes;
+@use 'pkg:k-meleon/scss/themes/default/editor' as k-meleon-editor;
+@use 'pkg:k-meleon/scss/themes/default/content' as k-meleon-content;
+@use 'pkg:k-meleon/scss/themes/default/toolbar' as k-meleon-toolbar;
+@use 'pkg:k-meleon/scss/themes/default/block-builder' as k-meleon-block-builder;
+@use 'pkg:k-meleon/scss/themes/default/static-blocks' as k-meleon-static-blocks;
 @use 'pkg:mplay3r/scss/themes/minimal/host' as mplay3r;
 @use './modes';
 @use './writing';

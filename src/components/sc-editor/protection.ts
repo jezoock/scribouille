@@ -63,16 +63,15 @@ export const loadRewrite = async (type?: DocumentType): Promise<Rewrite> => {
   if (type) await loadTextType(type);
   return (rewriteOnce ??= (async () => {
     // The modules of the editor itself, and not a second copy of them: it has no public function for this yet.
-    const [{ readValue, writeValue }, { markdown }, { screenplay }] = await Promise.all([
+    const [{ readValue, writeValue }, { markdown }] = await Promise.all([
       import('k-meleon/dist/collection/core/format.js'),
       import('k-meleon/dist/collection/types/markdown/index.js'),
-      import('k-meleon/dist/collection/types/screenplay/index.js'),
     ]);
     return (type, text) => {
       const added = textTypeOf(type);
       // Plain text is written as it is read, line by line. The editor takes a text whose plugin failed for one.
       if (type === 'plain' || added === null) return text;
-      const textType = type === 'markdown' ? markdown : type === 'screenplay' ? screenplay : added?.type;
+      const textType = type === 'markdown' ? markdown : added?.type;
       // The document has just changed its type, whose plugin is not loaded: nothing says yet what the editor would write.
       return textType ? writeValue(textType, readValue(textType, text)) : '';
     };

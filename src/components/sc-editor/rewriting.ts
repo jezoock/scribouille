@@ -2,7 +2,6 @@
 // thing. Both texts are read here line by line, without k-meleon: each line loses what may be written in another way, and nothing
 // else. Two texts with the same lines then differ by the harmless rewrites only:
 //
-// Markdown
 // - the mark of a list (`*`, `+`, `-`; `1)` or `1.`), the spaces after it and the indentation it gives to what it holds, tabs
 //   included;
 // - the numbers of a list, when all the items have the first one (`1. 1. 1.`);
@@ -15,11 +14,6 @@
 // - `<https://…>` for `[https://…](https://…)`;
 // - a backslash before a punctuation mark that means nothing: `\.`, `\(`…;
 // - the blank lines, but between two paragraphs; the spaces at the end of a line.
-//
-// Fountain
-// - the indentation of the title page, and the first value of a key on its line; a page break of more than three `=`, the order of the marks in `_**text**_`;
-// - the spaces inside `>centred<`, after the `>` of a transition, before the `^` of a dual dialogue;
-// - the blank lines around a scene heading, a page break or a `>` line, the spaces at the end of a line.
 //
 // Anything else is a real change, whether it matters or not: when in doubt, the document is protected (protection.ts).
 import type { DocumentType } from '../../backend/generated';
@@ -268,55 +262,8 @@ const markdownLines = (source: string): Line[] => {
   return result;
 };
 
-/** The lines that Fountain reads the same with or without a blank line around them: a scene heading, a page break, a `>` line. */
-const standsAlone = /^(?:(?:int|ext|est|int\.?\/ext|i\/e)[. ]|\.(?!\.)|={3,}$|>)/i;
-
-const sortMarks = (text: string) => text.replace(/[*_]{2,}/g, run => [...run].sort().join(''));
-
-const screenplayLines = (source: string): Line[] => {
-  const result: Line[] = [];
-  let titlePage = /^[^\s:][^:]*:/.test(source);
-  let blanks: Line[] = [];
-  let boneyard = false;
-  let alone = false;
-  source.split('\n').forEach((whole, index) => {
-    let text = whole.trimEnd();
-    if (text === '') {
-      titlePage = false;
-      // Two spaces are an empty line of a speech, not the end of it.
-      blanks.push({ text: !boneyard && /^ {2,}$/.test(whole) ? '  ' : '', number: index + 1 });
-      return;
-    }
-    const wasAlone = alone;
-    alone = !boneyard && standsAlone.test(text);
-    if (alone || wasAlone) result.push({ text: '', number: index + 1 });
-    else result.push(...blanks);
-    blanks = [];
-    if (titlePage) {
-      text = text.replace(/^(?:\t| {3,})/, '    ');
-      const key = result.at(-1);
-      if (key?.text.endsWith(':') && text.startsWith('    ')) {
-        key.text += sortMarks(text.slice(3));
-        return;
-      }
-    }
-    if (!boneyard) {
-      if (/^={3,}$/.test(text)) text = '===';
-      text = text
-        .replace(/^>\s*(.*?)\s*<$/, '> $1 <')
-        .replace(/^>\s*/, '> ')
-        .replace(/\s*\^$/, ' ^');
-    }
-    result.push({ text: sortMarks(text), number: index + 1 });
-    if (text.includes('/*')) boneyard = !text.slice(text.lastIndexOf('/*')).includes('*/');
-    else if (text.includes('*/')) boneyard = false;
-  });
-  return result;
-};
-
 const linesOf: Partial<Record<DocumentType, (source: string) => Line[]>> = {
   markdown: markdownLines,
-  screenplay: screenplayLines,
 };
 
 /** Without any harmless rewrite. */

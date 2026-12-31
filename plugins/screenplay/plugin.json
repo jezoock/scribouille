@@ -4,7 +4,29 @@
   "api": 1,
   "app": "0.1.0",
   "name": "Scénario",
-  "description": "Écrire un scénario, au format Fountain",
+  "description": "Écrire un scénario au format Fountain, dans la police du métier",
   "needs": [],
-  "textTypes": [{ "name": "screenplay", "extensions": ["fountain"], "label": "Scénario", "newLabel": "Nouveau scénario", "icon": "screenplay" }]
+  "textTypes": [
+    {
+      "name": "screenplay",
+      "extensions": ["fountain"],
+      "label": "Scénario",
+      "newLabel": "Nouveau scénario",
+      "icon": "screenplay",
+      "shortcuts": [
+        { "id": "scene-heading", "label": "Intitulé de scène", "keys": "Mod-1" },
+        { "id": "action", "label": "Action", "keys": "Mod-2" },
+        { "id": "character", "label": "Personnage", "keys": "Mod-3" },
+        { "id": "parenthetical", "label": "Didascalie", "keys": "Mod-4" },
+        { "id": "dialogue", "label": "Dialogue", "keys": "Mod-5" },
+        { "id": "transition", "label": "Transition", "keys": "Mod-6" },
+        { "id": "bold", "label": "Gras", "keys": "Mod-b" },
+        { "id": "italic", "label": "Italique", "keys": "Mod-i" },
+        { "id": "underline", "label": "Souligné", "keys": "Mod-u" },
+        { "id": "next-element", "label": "Passer à l’élément qui suit d’habitude", "keys": "Enter" },
+        { "id": "other-element", "label": "Changer d’élément", "keys": "Tab" },
+        { "id": "hard-break", "label": "Aller à la ligne dans le même élément", "keys": "Shift-Enter" }
+      ]
+    }
+  ]
 }

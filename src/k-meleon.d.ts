@@ -14,12 +14,6 @@ declare module 'k-meleon/dist/collection/types/markdown/index.js' {
   export const markdown: TextType;
 }
 
-declare module 'k-meleon/dist/collection/types/screenplay/index.js' {
-  import type { TextType } from 'k-meleon';
-
-  export const screenplay: TextType;
-}
-
 declare module 'k-meleon/dist/collection/default-registry.js' {
   /** The registry of the page. The loader gives a text type; it is called once, unless it fails. */
   export function registerTextType(name: string, loader: () => Promise<unknown>): void;

@@ -1,6 +1,6 @@
 // The names of the entries of a project, as the user reads them. No state, no page.
 import type { DocumentType, Entry, EntryPath } from './backend/generated';
-import { typeOfExtension } from './document-types';
+import { missingPlugin, placeOfExtension, typeOfExtension } from './document-types';
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
@@ -10,13 +10,21 @@ export const splitName = (name: string): [string, string] => {
   return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 };
 
+const extensionOf = (name: string) => splitName(name)[1].slice(1);
+
 /** The type the application gives to a file of this name, as the backend does (DOC-2). */
-export const typeOfName = (name: string): DocumentType | null => typeOfExtension(splitName(name)[1].slice(1));
+export const typeOfName = (name: string): DocumentType | null => typeOfExtension(extensionOf(name));
+
+/** The same for one that an official plugin edits, which may not be there: it can have a folder (PAR-1). */
+export const isDocument = (name: string) => placeOfExtension(extensionOf(name)) >= 0;
+
+/** The official plugin that a file of this name needs, and that is not there. */
+export const missingPluginOf = (path: EntryPath) => missingPlugin(extensionOf(nameOf(path)));
 
 /** The name of a document without the extension that says its type, when the rest still is a name by itself. */
 export const shortNameOf = (name: string) => {
   const [short] = splitName(name);
-  return typeOfName(name) && short === short.trim() && !typeOfName(short) ? short : name;
+  return isDocument(name) && short === short.trim() && !isDocument(short) ? short : name;
 };
 
 /** `path` is this folder or this document, or something under it. */

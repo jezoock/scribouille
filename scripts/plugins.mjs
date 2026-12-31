@@ -13,8 +13,8 @@ const dist = join(plugins, 'dist');
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
 
-/** What Rust gives of a manifest: a point that is not there is an empty list. */
-const nothing = { needs: [], textTypes: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
+/** What Rust gives of a manifest: a list that is not there is empty. */
+const nothing = { needs: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
 
 const names = (await readdir(plugins)).filter(name => existsSync(join(plugins, name, 'plugin.json'))).sort();
 const list = await Promise.all(
@@ -22,7 +22,8 @@ const list = await Promise.all(
     await run(process.execPath, [join(import.meta.dirname, 'plugin.mjs'), join(plugins, folder)]);
     const { id, version, name } = JSON.parse(await readFile(join(plugins, folder, 'plugin.json'), 'utf8'));
     const manifest = JSON.parse(await readFile(join(dist, id, version, 'plugin.json'), 'utf8'));
-    return { id, version, name, state: { kind: 'ready', manifest: { ...nothing, ...manifest } } };
+    const textTypes = (manifest.textTypes ?? []).map(type => ({ shortcuts: [], ...type }));
+    return { id, version, name, state: { kind: 'ready', manifest: { ...nothing, ...manifest, textTypes } } };
   }),
 );
 await writeFile(join(dist, 'list.json'), JSON.stringify(list));

@@ -32,7 +32,7 @@ const manifest = (id: string, changes: Partial<PluginManifest> = {}): PluginMani
 
 const ready = (manifest: PluginManifest): Plugin => ({ id: manifest.id, version: manifest.version, name: manifest.name, state: { kind: 'ready', manifest } });
 
-const textType = (name: string) => ({ name, extensions: [name], label: `Type ${name}`, newLabel: `Nouveau ${name}`, icon: 'doc' });
+const textType = (name: string) => ({ name, extensions: [name], label: `Type ${name}`, newLabel: `Nouveau ${name}`, icon: 'doc', shortcuts: [] });
 const point = (id: string) => ({ id, label: id });
 
 /** A host with these plugins, whose modules are functions of the test. `steps`: what happened, in order. */

@@ -39,7 +39,7 @@ describe('a document in three parts', () => {
   });
 
   it('that is not Markdown has no front matter, and a plain text is one part', () => {
-    expect(split('---\ntitle: x\n---\nTexte.\n', 'screenplay')).toEqual({ head: '', body: '---\ntitle: x\n---\nTexte.', tail: '\n' });
+    expect(split('---\ntitle: x\n---\nTexte.\n', 'script')).toEqual({ head: '', body: '---\ntitle: x\n---\nTexte.', tail: '\n' });
     expect(split('\nTexte.\n\n', 'plain')).toEqual({ head: '', body: '\nTexte.\n\n', tail: '' });
   });
 
@@ -74,18 +74,6 @@ describe('a harmless rewrite', () => {
     expect(rewrite('markdown', source)).toBe(written);
     expect(protection(source)).toEqual({ kind: 'free' });
   });
-
-  it.each<[name: string, source: string, written: string]>([
-    ['the indentation of the title page', 'Title:\n\t_**LA GARE**_\n\tUn film\nAuthor: A. B.', 'Title:\n    **_LA GARE_**\n    Un film\nAuthor: A. B.'],
-    ['the only value of a key of the title page', 'Title:\n\t_**LA GARE**_\nAuthor: A. B.', 'Title: **_LA GARE_**\nAuthor: A. B.'],
-    ['the blank lines around a scene heading', 'Il part.\n\n\nEXT. QUAI - NUIT\nIl attend.', 'Il part.\n\nEXT. QUAI - NUIT\n\nIl attend.'],
-    ['a page break', 'Un.\n\n=====\n\nDeux.', 'Un.\n\n===\n\nDeux.'],
-    ['the spaces of a centred text', '>FIN<', '> FIN <'],
-    ['the spaces at the end of a line', 'ANNA \nOui. ', 'ANNA\nOui.'],
-  ])('of a screenplay is %s', (_name, source, written) => {
-    expect(rewrite('screenplay', source)).toBe(written);
-    expect(protection(source, 'screenplay')).toEqual({ kind: 'free' });
-  });
 });
 
 describe('a real change protects the document', () => {
@@ -109,15 +97,6 @@ describe('a real change protects the document', () => {
     expect(protection(source)).toMatchObject({ kind: 'protected', line });
   });
 
-  it.each<[name: string, source: string, line: number]>([
-    ['a forced action', 'Un.\n\n!CRAC', 3],
-    ['the tabs of a dialogue', 'ANNA\n\tOui.', 2],
-    ['a backslash', 'un\\*deux', 1],
-    ['a third blank line in the action', 'Un.\n\n\nDeux.', 3],
-  ])('of a screenplay: %s', (_name, source, line) => {
-    expect(protection(source, 'screenplay')).toMatchObject({ kind: 'protected', line });
-  });
-
   it('and says where, counted from the start of the document', () => {
     expect(protection('---\ntitle: x\n---\n\nUn.\n\n  Deux&nbsp;!\n')).toEqual({ kind: 'protected', line: 7, excerpt: 'Deux&nbsp;!' });
   });
@@ -126,7 +105,7 @@ describe('a real change protects the document', () => {
 it.each<[string, DocumentType]>([
   ['un\rdeux', 'plain'],
   ['un\0deux', 'markdown'],
-  ['un\x1bdeux', 'screenplay'],
+  ['un\x1bdeux', 'script'],
 ])('characters that no view keeps lock the document: %j', (text, type) => {
   expect(protection(text, type)).toEqual({ kind: 'locked' });
 });
@@ -178,38 +157,6 @@ describe('an edit of one word in a real document changes nothing else', () => {
   it('but the harmless list', () => {
     expect(protection(novel)).toEqual({ kind: 'free' });
     expect(afterEdit(novel, 'ce soir', 'demain')).toBe(novel.replace('ce soir', 'demain').replace('***\n', '---\n'));
-  });
-
-  it('in a screenplay', () => {
-    const text = `Title:
-    LA GARE
-    Un film
-Author: A. B.
-Draft date: 1/1/2026
-
-# Acte I
-
-= Anna part.
-
-INT. GARE - NUIT #1#
-
-Un quai désert. [[À revoir]]
-
-ANNA (V.O.)
-(bas)
-Je pars.
-
-PAUL ^
-Moi aussi.
-
-.PLUS TARD
-
-> FONDU AU NOIR.
-
-> FIN <
-`;
-    expect(protection(text, 'screenplay')).toEqual({ kind: 'free' });
-    expect(afterEdit(text, 'désert', 'vide', 'screenplay')).toBe(text.replace('désert', 'vide'));
   });
 });
 

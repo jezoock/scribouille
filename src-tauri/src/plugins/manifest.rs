@@ -76,6 +76,9 @@ pub struct TextTypePoint {
     pub new_label: String,
     /// The name of an icon of `ds-icon`.
     pub icon: String,
+    /// Those that its editor has: the settings list them, and nothing else is done with them.
+    #[serde(default)]
+    pub shortcuts: Vec<ShortcutPoint>,
 }
 
 /// What takes the place of the tree and of the text.
@@ -211,6 +214,12 @@ impl Manifest {
                 && (1..=MOST_POINTS).contains(&point.extensions.len())
                 && point.extensions.iter().all(|extension| is_extension(extension));
             check(is_valid, &format!("textTypes: {}", point.name))?;
+            check(point.shortcuts.len() <= MOST_POINTS, "shortcuts")?;
+            for ShortcutPoint { id, label, keys } in &point.shortcuts {
+                // In a text, `Tab` alone is a shortcut.
+                let is_valid = is_name(id) && is_text(label, LONGEST_LABEL) && is_chord(keys);
+                check(is_valid, &format!("shortcuts: {id}"))?;
+            }
         }
 
         // The id, the label, the icon and the keys of each point.
@@ -310,17 +319,20 @@ fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|letter| matches!(letter, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `Mod-Shift-l`, as `src/components/keys.ts` reads it. With a letter alone, the user could no longer type it.
+/// `Mod-Shift-l`, as `src/components/keys.ts` reads it.
+fn is_chord(keys: &str) -> bool {
+    let (modifiers, key) = keys
+        .rsplit_once('-')
+        .map_or((None, keys), |(all, key)| (Some(all), key));
+    let is_modifier = |modifier: &str| ["Mod", "Ctrl", "Alt", "Shift"].contains(&modifier);
+    (1..=10).contains(&key.len())
+        && key.bytes().all(|letter| letter.is_ascii_graphic())
+        && modifiers.is_none_or(|all| all.split('-').all(is_modifier))
+}
+
+/// In the whole window. With a letter alone, the user could no longer type it.
 fn is_shortcut(keys: &str) -> bool {
-    let mut parts = keys.split('-').rev();
-    let is_key = |key: &str| (1..=10).contains(&key.len()) && key.bytes().all(|letter| letter.is_ascii_graphic());
-    let has_key = parts.next().is_some_and(is_key);
-    let modifiers: Vec<_> = parts.collect();
-    has_key
-        && modifiers
-            .iter()
-            .all(|modifier| ["Mod", "Ctrl", "Alt", "Shift"].contains(modifier))
-        && modifiers.iter().any(|modifier| *modifier != "Shift")
+    is_chord(keys) && ["Mod-", "Ctrl-", "Alt-"].iter().any(|modifier| keys.contains(modifier))
 }
 
 /// What a system runs or opens as a page: a document of this type, made in the application and sent to someone, would be a program.

@@ -63,13 +63,6 @@ sc-document .km-editor__content {
   padding-inline: max(var(--sc-editor-gutter), (100% - var(--sc-writing-measure)) / 2);
 }
 
-// The page of a screenplay has its own width, in its own font.
-sc-document .km-editor--screenplay:not(.km-editor--source) .km-editor__content {
-  max-inline-size: none;
-  margin-inline: 0;
-  padding-inline: max(var(--sc-editor-gutter), (100% - 60ch) / 2);
-}
-
 sc-document km-editor > km-toolbar {
   position: sticky;
   inset-block-start: 0;

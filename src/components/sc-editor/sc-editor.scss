@@ -151,7 +151,8 @@ sc-editor {
   }
 }
 
-.sc-editor__empty {
+.sc-editor__empty,
+.sc-editor__missing {
   display: grid;
   flex: 1;
   gap: ds.ds-spacing(1);
