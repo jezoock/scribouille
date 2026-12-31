@@ -39,7 +39,7 @@ const saved = (computer: Computer) => {
 };
 
 /** A track in `state.json`, as the player writes it. The player looks for its file again at each start. */
-const savedTrack = (path: string) => ({ title: 'Pluie', format: 'wav', filePath: path });
+const savedTrack = (path: string) => ({ title: 'Pluie', format: 'WAV', filePath: path });
 
 const player = (app: Application) =>
   app.run(async () => {
