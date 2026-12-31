@@ -49,7 +49,7 @@ Le plan de Scribouille (nom de code jusqu'à la v1), découpé en tâches : une 
 | T23 | scribouille | Accessibilité et sécurité                                                                                           | T18, T22      | terminée     |
 | T24 | scribouille | Antigravity CLI à la place de Gemini CLI                                                                            | T16, T22      | terminée     |
 | T20 | scribouille | Release 0.1.0 pour Windows et Linux                                                                                 | T19, T23, T24 | terminée     |
-| T25 | scribouille | Installeur pour macOS                                                                                               | T20           | mise de côté |
+| T25 | scribouille | Installeur pour macOS                                                                                               | T20           | attend la v1 |
 
 T06 (thème) et T07 (plugin Rust) de mPlay3r ont été fondues dans T15 et T05, pour n'ouvrir qu'une pull request sur mPlay3r.
 
@@ -78,6 +78,7 @@ La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'o
 | D17 | Ordre                 | Libre, dans `.scribouille/project.json`, commun à toutes les vues. Aucun fichier n'est renommé pour l'ordre                                                                                                                                                 |
 | D18 | Vue en colonnes       | À la manière de Gingko, à la place de l'arborescence et de l'éditeur. Tout se fait au clavier, et on écrit dans la carte. Au repos, une carte montre ses premières lignes ; la carte active se déplie en entier                                             |
 | D19 | Signature des plugins | Chaque plugin officiel est signé par le propriétaire du dépôt, avec une clé qui reste sur son ordinateur et n'est jamais dans GitHub. L'app refuse un plugin sans signature valable. Une seconde clé est gardée à part, au cas où la première serait perdue |
+| D20 | Windows d'abord       | Jusqu'à la v1, seule la version Windows est visée et publiée. Linux sert aux essais des agents avant Windows. Ce qui ne concerne que Linux ou macOS attend la v1                                                                                            |
 
 ### Tâches de la phase 2
 

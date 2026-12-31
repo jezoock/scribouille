@@ -9,7 +9,7 @@ import type { Plugin } from '../../src/backend/generated';
 import { fr } from '../../src/i18n/fr';
 import { buildPlugin, catalogue, sampleFolder, sha256, writeInstalled, writePlugin } from '../plugins/tools';
 import { binary, scenario, type Application, type Computer } from './computer';
-import { until, type Driver } from './webdriver';
+import { until } from './webdriver';
 
 declare global {
   interface Window {
@@ -30,48 +30,6 @@ const openProject = async (computer: Computer) => {
   await app.click('.sc-welcome__project', 'Roman');
   await app.sees('.ds-tree__label', 'Notes');
   return app;
-};
-
-/** The code of a plugin that notes where the keyboard goes before the test can listen, for the report of a failure. */
-const witness = `
-  const name = element => element?.localName ? element.localName + '.' + element.className : String(element);
-  export const activate = api => {
-    api.registerBar('line', { mount: () => {} });
-    const notes = (window.witness = []);
-    const note = what => notes.push([Math.round(performance.now()), what, 'keyboard on ' + name(document.activeElement), document.hasFocus(), document.visibilityState, innerWidth + 'x' + innerHeight].join(', '));
-    note('start');
-    for (const type of ['focusin', 'focusout', 'visibilitychange']) document.addEventListener(type, event => note(type + ' ' + name(event.target)), true);
-    for (const type of ['focus', 'blur', 'resize']) window.addEventListener(type, event => event.target === window && note(type + ' of the window'));
-  };
-`;
-
-/** Loads the page again with a note of all that happens to the keyboard, from its first moment. Edge WebDriver only. */
-const diagnose = async (app: Application) => {
-  const source = `(() => {
-    const name = element => element?.localName ? element.localName + '#' + element.id + '.' + element.className : String(element);
-    const notes = (window.startNotes = []);
-    const note = what => notes.push(Math.round(performance.now()) + ' ' + what + ' | keyboard on ' + name(document.activeElement) + ' | ' + document.hasFocus() + ' ' + document.visibilityState + ' ' + document.readyState + ' ' + innerWidth + 'x' + innerHeight);
-    note('page');
-    for (const type of ['focusin', 'focusout', 'visibilitychange', 'readystatechange']) document.addEventListener(type, event => note(type + ' ' + name(event.target)), true);
-    for (const type of ['focus', 'blur', 'resize', 'load']) window.addEventListener(type, event => (event.target === window || type === 'load' && event.target === document) && note(type + ' of the window'), true);
-    for (const method of ['focus', 'blur']) {
-      const real = HTMLElement.prototype[method];
-      HTMLElement.prototype[method] = function (...options) {
-        const { visibility, display } = getComputedStyle(this);
-        note('before ' + method + '() ' + name(this) + ' connected ' + this.isConnected + ' ' + visibility + ' ' + display);
-        real.apply(this, options);
-        note('after ' + method + '()');
-      };
-    }
-  })()`;
-  try {
-    await (app as unknown as { driver: Driver }).driver.send('POST', '/ms/cdp/execute', { cmd: 'Page.addScriptToEvaluateOnNewDocument', params: { source } });
-    await app.reloads(() => app.run(() => void setTimeout(() => location.reload(), 100)));
-    await new Promise(done => setTimeout(done, 2000));
-    return (await app.run(() => (window as unknown as { startNotes: string[] }).startNotes)).join('\n');
-  } catch (error) {
-    return String(error);
-  }
 };
 
 const showCards = 'Control+Shift+L';
@@ -207,15 +165,7 @@ describe('the plugins', () => {
     await app.click('[data-view="sample--card"]');
     await onTheCard(app);
     await app.close();
-    await writePlugin(computer.pluginsFolder, 'early', { 'main.js': witness }, { bar: [{ id: 'line', label: 'Témoin' }] });
-    await writeInstalled(computer.pluginsFolder, 'early', 'sample');
     const again = await computer.start();
-    const failure = await onTheCard(again).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    console.info(`The keyboard at this start:\n${(await again.run(() => window.witness!)).join('\n')}\nand when the page loads again:\n${await diagnose(again)}`);
-    if (failure) throw failure;
     await onTheCard(again);
     await again.sees('.sample-p', 'Penser au train de nuit.');
     await again.press(showCards);

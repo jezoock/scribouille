@@ -224,7 +224,8 @@ describe('a view', () => {
     await hasFocus(text);
   });
 
-  it('has the keyboard when the application starts again in it', async () => {
+  it.each(['no-preference', 'reduce'] as const)('has the keyboard when the application starts again in it, the motion being %s', async motion => {
+    await commands.reduceMotion(motion);
     const { backend } = await mount([cards()]);
     await shortcut('L');
     await hasFocus('#test-cards');
@@ -234,29 +235,6 @@ describe('a view', () => {
     await mount([cards({ focus: undefined })], { backend, ready: view });
     await new Promise(done => setTimeout(done, 300));
     expect(document.activeElement).toBe(find(view));
-  });
-
-  it('takes the keyboard once it is filled when nothing has it, and never from what has it', async () => {
-    const { backend } = await mount([cards()]);
-    await shortcut('L');
-    await hasFocus('#test-cards');
-    /** Starts in the view, whose plugin only ends its start after this. */
-    const startsAfter = async (act: () => void) => {
-      const [described, activate] = cards();
-      let go!: () => void;
-      const waits = new Promise<void>(resolve => (go = resolve));
-      await mount([[described, async api => waits.then(() => activate(api))]], { backend, ready: view });
-      await hasFocus(view);
-      act();
-      go();
-      await appears('#test-cards');
-    };
-    // As it is found on Windows after a start.
-    await startsAfter(() => find(view).blur());
-    await hasFocus('#test-cards');
-    await startsAfter(() => find('[data-settings]').focus());
-    await new Promise(done => setTimeout(done, 100));
-    expect(document.activeElement).toBe(find('[data-settings]'));
   });
 
   it('gives its place back to a document that it released, and that has no other place', async () => {

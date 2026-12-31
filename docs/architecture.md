@@ -49,6 +49,7 @@ To update a library, install the address of its new release. The lockfile must b
 - The mode is the one of the system, until the class `km-theme-light` or `km-theme-dark` on the root element forces one. These are the classes of k-meleon.
 - dot-stash has no dark mode. Its grays go from the page (`white`) to the text (`black`): the order is kept in the dark mode, where `--ds-color-gray-white` is dark.
 - `scss/index.scss` compiles the skins of the libraries with the engine configured once (`_tokens.scss`). Two skins of dot-stash compute a color in Sass, so it keeps the light mode: the veil of `ds-ajax` and the buttons of `ds-slider`. Set `--ds-ajax-overlay-background` or `--ds-slider-button-background` if the application uses them.
+- With less motion (Windows without its animations), dot-stash gives a very short transition to every element, `visibility` included: what appears stays hidden for some frames, and `focus()` does nothing on it. `scss/_motion.scss` leaves transitions to what declares one.
 - `stencil.config.ts` has its own small Sass plugin instead of `@stencil/sass`, whose legacy API mixes up files of the same relative name in two themes.
 
 A component keeps its layout in its own stylesheet (`styleUrl`), with the tokens of the engine.

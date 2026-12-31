@@ -23,9 +23,6 @@ export class ScPluginZone {
 
   @State() failed = false;
 
-  /** The plugin filled it. A view then takes the keyboard when nothing has it, as a text does once it is read. */
-  @Event({ bubbles: false }) scZoneFilled!: EventEmitter<void>;
-
   /** The plugin cannot fill it, and the user was told. */
   @Event({ bubbles: false }) scZoneFailed!: EventEmitter<void>;
 
@@ -62,7 +59,6 @@ export class ScPluginZone {
       return;
     }
     await this.focusContent();
-    this.scZoneFilled.emit();
   }
 
   render() {

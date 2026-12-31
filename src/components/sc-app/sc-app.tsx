@@ -768,7 +768,7 @@ export class ScApp {
         hidden={!isShown}
         onFocusin={() => (this.overlay = undefined)}
       >
-        {this.filled.has(key) && <sc-plugin-zone point={point} onScZoneFilled={() => this.view === key && this.focusPageIfFree()} onScZoneFailed={() => this.viewFailed(key)} />}
+        {this.filled.has(key) && <sc-plugin-zone point={point} onScZoneFailed={() => this.viewFailed(key)} />}
       </main>
     );
   }

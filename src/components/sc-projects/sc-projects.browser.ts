@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { BackendError } from '../../backend/errors';
 import type { Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
@@ -89,6 +89,14 @@ describe('sc-projects', () => {
     await hasFocus(content);
     expect(tabs()).toEqual(['Plage.md']);
     expect(visible('.sc-app__notice')).toBe(false);
+  });
+
+  it('has the keyboard in the tree, then in the text, with less motion too', async () => {
+    await commands.reduceMotion('reduce');
+    await goTo('ete', 'Été à Nice');
+    await hasFocus(node('Plage.md'));
+    await goTo('dernier', 'Le dernier train');
+    await hasFocus(content);
   });
 
   it('keeps what was typed in each project', async () => {
