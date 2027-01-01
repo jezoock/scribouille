@@ -54,4 +54,6 @@ The list only grows with a test, and with the proof that the document means the 
 
 ## The text, for the rest of the application
 
-`sc-document` is the only one that touches `<km-editor>`: `readContent` gives its text and its selection, `replaceContent` puts another one in their place in one undo step, saved like any other change, and only if the text is still the one that was read. See [proposals.md](proposals.md).
+`sc-document` is the only one that touches `<km-editor>`: `readContent` gives its text and its selection, `replaceContent` puts another one in their place in one undo step, saved like any other change, and only if the text is still the one that was read.
+
+A plugin gets them as `OpenDocument.read` and `replace`, with a panel in the text ([plugins.md](plugins.md#a-panel-in-the-text)). `sc-editor` has the buttons of these panels beside the tabs, and each one is a `TextPanel` (`sc-editor/text-panel.ts`) from its first press until it fails or its project closes. The page of a document whose place is taken (`covered`) only shows its messages: the text is hidden, never removed, so its caret and its history are there when it comes back.

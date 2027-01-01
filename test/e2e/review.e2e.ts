@@ -88,6 +88,7 @@ describe('a review by a program', () => {
     await app.canWrite('Chapitre');
     await app.press('Control+Shift+K');
     await app.press('Control+,');
+    await app.click('#sc-settings-tab-appearance');
     await app.click('sc-settings-appearance [data-value="dark"]');
     await expect.poll(async () => (await computer.settings()).preferences).toMatchObject({ ...chosen, theme: 'dark' });
     await app.until('a page without the plugin', () => !document.querySelector('[data-panel^="review"], [id*="review"], review-panel, .sc-editor__panel'));
