@@ -14,7 +14,7 @@ await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
 
 /** What Rust gives of a manifest: a list that is not there is empty. */
-const nothing = { needs: [], views: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
+const nothing = { needs: [], views: [], bar: [], settings: [], welcome: [], shortcuts: [], editorPanels: [] };
 const complete = manifest => ({
   ...nothing,
   ...manifest,

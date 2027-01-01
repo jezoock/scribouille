@@ -1,6 +1,6 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
-.sc-settings-data__state {
+.github-settings__state {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: ds.ds-spacing(1) ds.ds-spacing(4);

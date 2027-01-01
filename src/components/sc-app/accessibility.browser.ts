@@ -29,7 +29,7 @@ const plugins = (): Plugin[] => {
   const { id, version, name, description, needs } = available;
   const manifest: PluginManifest = {
     ...{ id, version, name, description, needs, api: 1, app: '0.1.0', main: 'main.js', styles: [], files: {} },
-    ...{ textTypes: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+    ...{ textTypes: [], views: [], panels: [], bar: [], settings: [], welcome: [], shortcuts: [], editorPanels: [] },
   };
   return [
     { id, version, name, state: { kind: 'off', manifest } },
@@ -69,15 +69,6 @@ const settings = async (tab: string) => {
   await appears(`#sc-settings-panel-${tab}`);
 };
 
-const linked = async () => {
-  await mount();
-  const [{ id }] = await backend.projects.recent();
-  await backend.git.link(id, 'moi/roman');
-  backend.controls.writeFile('Notes/Lien.md', 'x');
-  await showDocuments();
-  await appears('.sc-github__sync');
-};
-
 const states: Record<string, () => Promise<unknown>> = {
   'the welcome screen': async () => {
     await mount();
@@ -103,11 +94,6 @@ const states: Record<string, () => Promise<unknown>> = {
     await states['the chooser of the projects']();
     await click('#sc-projects-create');
     await appears('.sc-projects__create input');
-  },
-  'a clone': async () => {
-    await states['the welcome screen']();
-    await click('[data-action="clone"]');
-    await appears(dialog);
   },
   'a project without a document open': async () => {
     await mount(null);
@@ -183,7 +169,6 @@ const states: Record<string, () => Promise<unknown>> = {
     await appears('.sc-app__notice');
   },
   'the settings, appearance': () => settings('appearance'),
-  'the settings, data': () => settings('data'),
   'the settings, plugins': async () => {
     await mount();
     backend.controls.setPlugins(plugins());
@@ -202,30 +187,6 @@ const states: Record<string, () => Promise<unknown>> = {
     await appears('sc-settings-plugins dialog[open]');
   },
   'the settings, shortcuts': () => settings('shortcuts'),
-  'the link to a repository': async () => {
-    await mount();
-    await showDocuments();
-    await click('.sc-github__offer');
-    await appears(dialog);
-  },
-  'a synchronised project': async () => {
-    await linked();
-    await click('.sc-github__sync');
-    await expect.poll(() => query('.sc-github__state')?.textContent).toBe(texts.github.upToDate);
-  },
-  'a synchronisation that failed': async () => {
-    await linked();
-    backend.controls.failNext({ code: 'gitSignedOut' });
-    await click('.sc-github__sync');
-    await appears('.sc-github__failure');
-  },
-  'a choice after a synchronisation': async () => {
-    await linked();
-    backend.controls.conflictNextSync([first], 'bothChanged', { [first]: '# Le départ\n\nLe train partait à sept heures.\n' });
-    await click('.sc-github__sync');
-    await click('.sc-github__choice');
-    await appears('sc-github-choice [data-choice]');
-  },
   'the focus mode': async () => {
     await mount();
     await click(text);

@@ -1,8 +1,6 @@
 import { FunctionalComponent, h } from '@stencil/core';
-import { fr } from '../../i18n/fr';
 import { readRepository } from './address';
-
-const texts = fr.github;
+import { fr as texts } from './fr';
 
 /** The field where the user names a repository of GitHub, in a dialog. */
 export const RepositoryField: FunctionalComponent<{ value: string; disabled: boolean; onValue: (value: string) => void }> = ({ value, disabled, onValue }) => (

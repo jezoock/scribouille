@@ -1,27 +1,23 @@
-import { Component, Element, Event, EventEmitter, Host, Prop, State, Watch, h } from '@stencil/core';
-import type { Backend } from '../../backend/backend';
-import { errorText } from '../../backend/errors';
-import type { GitStatus, Project } from '../../backend/generated';
-import { fr } from '../../i18n/fr';
-import { Help } from '../sc-github/help';
-import { repositoryName, stateText } from '../sc-github/words';
+import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
+import type { GitStatus } from '../../src/backend/generated';
+import type { PluginApi } from '../../src/plugins/api';
+import { fr } from './fr';
+import { Help } from './help';
+import { repositoryName, stateText } from './words';
 
-const texts = fr.settings.data;
+const texts = fr.settings;
 
-/** The settings of the data: where the texts are, the repository of the open project, and how this computer connects to GitHub. */
+/** The section of the settings: the repository of the open project, and how this computer connects to GitHub. */
 @Component({
-  tag: 'sc-settings-data',
-  styleUrls: ['../sc-github/dialog.scss', 'sc-settings-data.scss'],
+  tag: 'github-settings',
+  styleUrls: ['dialog.scss', 'github-settings.scss'],
 })
-export class ScSettingsData {
+export class GithubSettings {
   private toFocus = false;
 
   @Element() host!: HTMLElement;
 
-  @Prop() backend!: Backend;
-  @Prop() project?: Project;
-  /** Its state is read again each time. */
-  @Prop() shown = false;
+  @Prop() api!: PluginApi;
 
   @State() status?: GitStatus;
   /** Why the state could not be read. */
@@ -31,16 +27,11 @@ export class ScSettingsData {
   @State() announcement = '';
 
   /** The project was linked to a repository. */
-  @Event({ bubbles: false }) scLinked!: EventEmitter<void>;
+  @Event({ bubbles: false }) githubLinked!: EventEmitter<void>;
 
   componentWillLoad() {
     // Not waited for: the section is there at once.
     void this.read();
-  }
-
-  @Watch('shown')
-  onShown(shown: boolean) {
-    if (shown) void this.read();
   }
 
   componentDidRender() {
@@ -50,10 +41,12 @@ export class ScSettingsData {
   }
 
   /** Without the network. */
-  private async read() {
-    if (!this.project) return;
+  @Method()
+  async read() {
+    const { project, native } = this.api;
+    if (!project) return;
     try {
-      this.status = await this.backend.git.status(this.project.id);
+      this.status = await native.git!.status(project.id);
       this.unreadable = undefined;
     } catch (reason) {
       this.status = undefined;
@@ -73,8 +66,8 @@ export class ScSettingsData {
     await this.read();
     const { repository } = this;
     if (!repository || repository === before) return;
-    this.announcement = fr.github.linked(repository);
-    this.scLinked.emit();
+    this.announcement = fr.linked(repository);
+    this.githubLinked.emit();
   };
 
   private renderLinkButton(label: string) {
@@ -95,7 +88,8 @@ export class ScSettingsData {
   }
 
   private renderRepository() {
-    const { project, status, unreadable, repository } = this;
+    const { api, status, unreadable, repository } = this;
+    const { project, errorText } = api;
     if (!project) return <p key="closed">{texts.noProject}</p>;
     if (unreadable) return <p key="unreadable">{errorText(unreadable)}</p>;
     if (!status) return null;
@@ -104,8 +98,8 @@ export class ScSettingsData {
     }
     if (status.kind === 'repository' && repository) {
       return [
-        <dl key="linked" class="sc-settings-data__state">
-          <dt>{fr.github.field}</dt>
+        <dl key="linked" class="github-settings__state">
+          <dt>{fr.field}</dt>
           <dd>{repository}</dd>
           <dt>{texts.state}</dt>
           <dd>{stateText(status, false)}</dd>
@@ -117,42 +111,38 @@ export class ScSettingsData {
       ];
     }
     const isForeign = status.kind === 'repository' && !!status.remote;
-    return [<p key="unlinked">{isForeign ? fr.github.foreign : texts.notLinked(project.name)}</p>, this.renderLinkButton(texts.link)];
+    return [<p key="unlinked">{isForeign ? fr.foreign : texts.notLinked(project.name)}</p>, this.renderLinkButton(texts.link)];
   }
 
-  private renderLink(project: Project) {
+  private renderLink() {
     const { status, repository } = this;
     return (
-      <sc-github-link
+      <github-link
         key="form"
-        backend={this.backend}
-        project={project}
+        api={this.api}
+        project={this.api.project!}
         current={repository ?? ''}
         foreign={status?.kind === 'repository' && !!status.remote && !repository}
         waiting={status?.kind === 'repository' && status.conflicts.length > 0}
         offerSync={false}
-        onScClose={this.closeLink}
-      ></sc-github-link>
+        onGithubClose={this.closeLink}
+      ></github-link>
     );
   }
 
   render() {
-    const { project, status } = this;
+    const { status } = this;
     return (
       <Host>
         <section class="sc-settings__section">
-          <h3>{texts.files}</h3>
-          <p>{texts.whereTheyAre}</p>
-        </section>
-        <section class="sc-settings__section">
-          <h3>{fr.github.region}</h3>
+          <h3>{fr.region}</h3>
           {this.renderRepository()}
         </section>
         <section class="sc-settings__section">
           <h3>{texts.connection}</h3>
           {status?.kind === 'unavailable' ? <Help kind="install" /> : <Help kind="signedOut" Title="h4" calm />}
         </section>
-        {this.linking && project && this.renderLink(project)}
+        {this.linking && this.renderLink()}
         <p class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

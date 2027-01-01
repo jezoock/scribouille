@@ -1,14 +1,14 @@
 import { h, render } from '@stencil/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BackendError, errorText } from '../../backend/errors';
-import type { CommandError, GitStatus } from '../../backend/generated';
-import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
-import { fr } from '../../i18n/fr';
-import '../sc-github-choice/sc-github-choice';
-import '../sc-github-link/sc-github-link';
-import './sc-github';
+import { BackendError, errorText } from '../../src/backend/errors';
+import type { CommandError, GitStatus } from '../../src/backend/generated';
+import { createSimulation, type Simulation } from '../../src/backend/simulation/simulation';
+import { pluginApi } from '../../test/plugins/api';
+import { fr as texts } from './fr';
+import './github-choice';
+import './github-link';
+import './github-strip';
 
-const texts = fr.github;
 const chapter = 'Chapitres/01 - Le départ.md';
 
 afterEach(() => void vi.useRealTimers());
@@ -30,20 +30,10 @@ const mount = async ({ linked = false, save = () => Promise.resolve(true), backe
     await backend.git.link(project.id, 'moi/roman');
     await backend.git.sync(project.id, () => {});
   }
-  const announced: string[] = [];
   const waiting = vi.fn();
-  const created = vi.fn();
-  const saved = vi.fn(save);
-  const { root, waitForChanges } = await render(
-    <sc-github
-      backend={backend}
-      project={project}
-      save={saved}
-      onScAnnounce={(event: CustomEvent<string>) => announced.push(event.detail)}
-      onScChoicesWaiting={(event: CustomEvent<number>) => waiting(event.detail)}
-      onScEntryCreated={(event: CustomEvent) => created(event.detail)}
-    ></sc-github>,
-  );
+  const { api, announced, saveAll } = await pluginApi(backend, ['git'], project, save);
+  const created = vi.spyOn(api.entries, 'create');
+  const { root, waitForChanges } = await render(<github-strip api={api} project={project} onGithubWaiting={(event: CustomEvent<number>) => waiting(event.detail)}></github-strip>);
   /** The promises of the simulation, then the page. */
   const settle = async () => {
     for (let turn = 0; turn < 4; turn++) {
@@ -65,10 +55,10 @@ const mount = async ({ linked = false, save = () => Promise.resolve(true), backe
     input.dispatchEvent(new Event('input'));
     await settle();
   };
-  const state = () => find('.sc-github__state')?.textContent;
+  const state = () => find('.github__state')?.textContent;
   const strip = () => root.textContent ?? '';
   const read = async (path: string) => (await backend.documents.read(project.id, path)).text;
-  return { root, backend, project, announced, waiting, created, save: saved, settle, find, click, type, state, strip, read };
+  return { root, backend, project, announced, waiting, created, save: saveAll, settle, find, click, type, state, strip, read };
 };
 
 const fails = (backend: Simulation, command: 'status' | 'sync', error: CommandError) => vi.spyOn(backend.git, command).mockRejectedValue(new BackendError(error));
@@ -77,19 +67,19 @@ const fails = (backend: Simulation, command: 'status' | 'sync', error: CommandEr
 const inConflict = async (paths: string[], kind: 'bothChanged' | 'removedHere' | 'removedThere' = 'bothChanged', theirs: Record<string, string | Uint8Array> = {}) => {
   const app = await mount({ linked: true });
   app.backend.controls.conflictNextSync(paths, kind, theirs);
-  await app.click('.sc-github__sync');
+  await app.click('.github__sync');
   return app;
 };
 
 const choose = async (app: Awaited<ReturnType<typeof mount>>, path: string) => {
-  await app.click(`.sc-github__choice[data-path="${path}"]`);
+  await app.click(`.github__choice[data-path="${path}"]`);
   await app.settle();
 };
 
-describe('sc-github', () => {
+describe('github-strip', () => {
   it('is a single button while the project is not linked', async () => {
     const { root, find, strip } = await mount();
-    expect(find('.sc-github__offer')!.textContent).toBe(texts.offer);
+    expect(find('.github__offer')!.textContent).toBe(texts.offer);
     expect(root.querySelectorAll('button')).toHaveLength(1);
     expect(strip()).toBe(texts.offer);
   });
@@ -99,7 +89,7 @@ describe('sc-github', () => {
     vi.spyOn(backend.git, 'status').mockResolvedValue({ kind: 'unavailable', outdated: null });
     const { click, strip, find } = await mount({ backend });
     expect(strip()).toBe(texts.offer);
-    await click('.sc-github__offer');
+    await click('.github__offer');
     expect(find('dialog')!.textContent).toContain(errorText({ code: 'gitUnavailable' }));
     expect(find('dialog')!.textContent).toContain('git-scm.com');
     await click('dialog [data-answer="cancel"]');
@@ -111,16 +101,16 @@ describe('sc-github', () => {
     fails(backend, 'status', { code: 'gitUnsafe', setting: 'core.sshcommand' });
     const { click, strip, find } = await mount({ backend });
     expect(strip()).toBe(texts.offer);
-    await click('.sc-github__offer');
+    await click('.github__offer');
     expect(find('dialog')!.textContent).toContain('core.sshcommand');
-    expect(find('sc-github-link')).toBeNull();
+    expect(find('github-link')).toBeNull();
   });
 
   it('links the project to the repository that is typed or pasted, then offers the first synchronisation', async () => {
     const app = await mount();
     const link = vi.spyOn(app.backend.git, 'link');
     const sync = vi.spyOn(app.backend.git, 'sync');
-    await app.click('.sc-github__offer');
+    await app.click('.github__offer');
     expect(app.find('dialog')!.textContent).toContain(texts.publicRepository);
     expect(app.find('dialog')!.textContent).toContain(texts.createSteps[2]);
 
@@ -139,7 +129,7 @@ describe('sc-github', () => {
     expect(sync).not.toHaveBeenCalled();
     await app.click('dialog [data-answer="cancel"]');
     expect(app.find('dialog')).toBeNull();
-    expect(app.find('.sc-github__sync')).not.toBeNull();
+    expect(app.find('.github__sync')).not.toBeNull();
     expect(app.state()).toBe(texts.toSend);
     expect(app.strip()).toContain(texts.repository('moi/roman'));
     expect(sync).not.toHaveBeenCalled();
@@ -147,7 +137,7 @@ describe('sc-github', () => {
 
   it('synchronises from the question that follows the link, and shows an error of the link in its dialog', async () => {
     const app = await mount();
-    await app.click('.sc-github__offer');
+    await app.click('.github__offer');
     await app.type('moi/roman');
     app.backend.controls.failNext({ code: 'gitUnsupported', reason: 'insideRepository' });
     await app.click('dialog [data-answer="confirm"]');
@@ -161,7 +151,7 @@ describe('sc-github', () => {
 
   it('changes the repository from the same place, and says when a project is linked elsewhere than on GitHub', async () => {
     const app = await mount({ linked: true });
-    await app.click('.sc-github__change');
+    await app.click('.github__change');
     expect(app.find<HTMLInputElement>('input[name="repository"]')!.value).toBe('moi/roman');
     await app.type('moi/essai');
     await app.click('dialog [data-answer="confirm"]');
@@ -172,7 +162,7 @@ describe('sc-github', () => {
     vi.spyOn(backend.git, 'status').mockResolvedValue({ kind: 'repository', remote: 'git@example.org:moi/roman', changes: 0, ahead: 0, behind: 0, conflicts: [] });
     const elsewhere = await mount({ backend });
     expect(elsewhere.strip()).toBe(texts.offer);
-    await elsewhere.click('.sc-github__offer');
+    await elsewhere.click('.github__offer');
     expect(elsewhere.find('dialog')!.textContent).toContain(texts.foreign);
     expect(elsewhere.root.innerHTML).not.toContain('git@');
   });
@@ -180,7 +170,7 @@ describe('sc-github', () => {
   it('saves first, and does not start when a document is not saved', async () => {
     const app = await mount({ linked: true, save: () => Promise.resolve(false) });
     const sync = vi.spyOn(app.backend.git, 'sync');
-    await app.click('.sc-github__sync');
+    await app.click('.github__sync');
     expect(app.save).toHaveBeenCalledOnce();
     expect(sync).not.toHaveBeenCalled();
     expect(app.strip()).toContain(texts.notSaved);
@@ -191,19 +181,19 @@ describe('sc-github', () => {
     const app = await mount({ linked: true });
     const sync = vi.spyOn(app.backend.git, 'sync');
     const release = app.backend.controls.holdNextSync();
-    await app.click('.sc-github__sync');
+    await app.click('.github__sync');
     expect(app.state()).toBe(texts.percent(texts.steps.pull, 40));
-    expect(app.find('.sc-github__sync')!.textContent).toBe(texts.syncing);
-    expect(app.find('.sc-github__sync')!.getAttribute('aria-disabled')).toBe('true');
-    await app.click('.sc-github__sync');
-    await app.click('.sc-github__change');
+    expect(app.find('.github__sync')!.textContent).toBe(texts.syncing);
+    expect(app.find('.github__sync')!.getAttribute('aria-disabled')).toBe('true');
+    await app.click('.github__sync');
+    await app.click('.github__change');
     expect(app.find('dialog')).toBeNull();
     expect(sync).toHaveBeenCalledOnce();
 
     release();
     await app.settle();
     expect(app.state()).toBe(texts.upToDate);
-    expect(app.find('.sc-github__sync')!.getAttribute('aria-disabled')).toBeNull();
+    expect(app.find('.github__sync')!.getAttribute('aria-disabled')).toBeNull();
     expect(app.announced).toEqual([texts.started, texts.done]);
   });
 
@@ -211,32 +201,32 @@ describe('sc-github', () => {
     const app = await mount({ linked: true });
     app.backend.controls.writeFile(chapter, 'Autre chose.\n');
     const sync = fails(app.backend, 'sync', { code: 'gitSignedOut' });
-    await app.click('.sc-github__sync');
-    expect(app.find('.sc-github__failure p')!.textContent).toBe(errorText({ code: 'gitSignedOut' }));
-    await app.click('.sc-github__help-button');
+    await app.click('.github__sync');
+    expect(app.find('.github__failure p')!.textContent).toBe(errorText({ code: 'gitSignedOut' }));
+    await app.click('.github__help-button');
     expect(app.find('dialog')!.textContent).toContain('gh auth login');
     expect(app.find('dialog')!.textContent).toContain('Git Credential Manager');
     await app.click('dialog [data-answer="cancel"]');
 
     sync.mockRejectedValueOnce(new BackendError({ code: 'gitOffline' }));
-    await app.click('.sc-github__sync');
-    expect(app.find('.sc-github__failure p')!.textContent).toBe(`${errorText({ code: 'gitOffline' })} ${texts.safeHere}`);
-    expect(app.find('.sc-github__help-button')).toBeNull();
+    await app.click('.github__sync');
+    expect(app.find('.github__failure p')!.textContent).toBe(`${errorText({ code: 'gitOffline' })} ${texts.safeHere}`);
+    expect(app.find('.github__help-button')).toBeNull();
 
     sync.mockRestore();
-    await app.click('.sc-github__sync');
-    expect(app.find('.sc-github__failure')).toBeNull();
+    await app.click('.github__sync');
+    expect(app.find('.github__failure')).toBeNull();
     expect(app.state()).toBe(texts.upToDate);
   });
 
   it('says nothing of a synchronisation that ends with its project', async () => {
     const app = await mount({ linked: true });
     const release = app.backend.controls.holdNextSync();
-    await app.click('.sc-github__sync');
+    await app.click('.github__sync');
     await app.backend.projects.close(app.project.id);
     release();
     await app.settle();
-    expect(app.find('.sc-github__failure')).toBeNull();
+    expect(app.find('.github__failure')).toBeNull();
     expect(app.announced).toEqual([texts.started]);
   });
 
@@ -286,7 +276,7 @@ describe('sc-github', () => {
     app.backend.controls.writeFile('a.md', 'a');
     await vi.advanceTimersByTimeAsync(1000);
     vi.useRealTimers();
-    await app.click('.sc-github__sync');
+    await app.click('.github__sync');
     answer({ kind: 'none' });
     await app.settle();
     expect(app.state()).toBe(texts.upToDate);
@@ -294,7 +284,7 @@ describe('sc-github', () => {
 
   it('lists the documents that wait for a choice, and tells how many', async () => {
     const app = await inConflict([chapter, 'Notes.md'], 'bothChanged');
-    const choices = Array.from(app.root.querySelectorAll('.sc-github__choice'));
+    const choices = Array.from(app.root.querySelectorAll('.github__choice'));
     expect(choices.map(choice => choice.getAttribute('data-path'))).toEqual([chapter, 'Notes.md']);
     expect(choices[0].textContent).toBe(`01 - Le départ${texts.kinds.bothChanged}`);
     expect(app.state()).toBe(texts.waiting(2));
@@ -304,7 +294,7 @@ describe('sc-github', () => {
 
   it('says what another repository does to the documents that wait', async () => {
     const app = await inConflict([chapter]);
-    await app.click('.sc-github__change');
+    await app.click('.github__change');
     expect(app.find('dialog')!.textContent).toContain(texts.choicesDropped);
   });
 
@@ -320,7 +310,7 @@ describe('sc-github', () => {
     expect(dialog().textContent).toContain(texts.choice.title('01 - Le départ'));
     expect(dialog().textContent).toContain(texts.choice.intro.bothChanged);
     expect(dialog().textContent).toContain('Le leur.');
-    expect(app.root.querySelectorAll('.sc-github__passage').length).toBeGreaterThan(0);
+    expect(app.root.querySelectorAll('.github__passage').length).toBeGreaterThan(0);
     expect(app.root.querySelectorAll('dialog [data-choice]')).toHaveLength(3);
     app.save.mockClear();
     await app.click('dialog [data-choice="mine"]');
@@ -335,7 +325,7 @@ describe('sc-github', () => {
     await app.click('dialog [data-choice="theirs"]');
     expect(await app.read('Notes.md')).toBe('La version de l’autre ordinateur.\n');
     expect(sync).toHaveBeenCalledOnce();
-    expect(app.root.querySelector('.sc-github__choice')).toBeNull();
+    expect(app.root.querySelector('.github__choice')).toBeNull();
     expect(app.state()).toBe(texts.upToDate);
     expect(app.waiting).toHaveBeenLastCalledWith(0);
   });
@@ -351,7 +341,7 @@ describe('sc-github', () => {
     expect(await app.read(copy)).toBe('Le leur.\n');
     expect(await app.read(first)).toBe('déjà là\n');
     expect(await app.read(chapter)).toBe(before);
-    expect(app.created).toHaveBeenCalledExactlyOnceWith({ path: copy });
+    expect(app.created).toHaveBeenLastCalledWith(copy, 'Le leur.\n');
     expect(app.strip()).toContain(texts.choice.copyMade('01 - Le départ (autre version 2)'));
   });
 
@@ -369,7 +359,7 @@ describe('sc-github', () => {
     await app.click('dialog [data-choice="both"]');
     const name = '01 - Le départ (autre version)';
     expect(app.find('.sc-dialog__error')!.textContent).toContain(texts.choice.copyKept(name));
-    expect(app.root.querySelector('.sc-github__choice')).not.toBeNull();
+    expect(app.root.querySelector('.github__choice')).not.toBeNull();
     create.mockClear();
     await app.click('dialog [data-choice="both"]');
     expect(create).not.toHaveBeenCalled();
@@ -419,7 +409,7 @@ describe('sc-github', () => {
     const save = vi.fn(() => Promise.resolve(true));
     const app = await mount({ linked: true, save });
     app.backend.controls.conflictNextSync([chapter]);
-    await app.click('.sc-github__sync');
+    await app.click('.github__sync');
     save.mockResolvedValue(false);
     const resolve = vi.spyOn(app.backend.git, 'resolve');
     await choose(app, chapter);
@@ -428,7 +418,7 @@ describe('sc-github', () => {
     await app.click('dialog [data-answer="cancel"]');
     expect(app.find('dialog')).toBeNull();
     expect(resolve).not.toHaveBeenCalled();
-    expect(app.root.querySelector('.sc-github__choice')).not.toBeNull();
+    expect(app.root.querySelector('.github__choice')).not.toBeNull();
   });
 
   it('never takes a name from the other side for markup', async () => {

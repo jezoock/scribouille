@@ -1,15 +1,10 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, State, forceUpdate, h } from '@stencil/core';
-import type { Backend } from '../../backend/backend';
-import { errorText, toBackendError } from '../../backend/errors';
-import type { Conflict, GitStatus, Project, SyncProgress } from '../../backend/generated';
-import { fr } from '../../i18n/fr';
-import { nameOf, shortNameOf } from '../../names';
-import type { EntryCreatedDetail } from '../../zones';
-import { Dialog, openDialog } from '../dialog';
+import type { Conflict, GitStatus, Project, SyncProgress } from '../../src/backend/generated';
+import { Dialog, openDialog } from '../../src/components/dialog';
+import type { PluginApi } from '../../src/plugins/api';
+import { fr as texts } from './fr';
 import { Help } from './help';
-import { failureOf, isToSend, progressText, repositoryName, stateText, type Failure, type HelpKind, type Linked } from './words';
-
-const texts = fr.github;
+import { errorOf, failureOf, isToSend, progressText, repositoryName, stateText, type Failure, type HelpKind, type Linked } from './words';
 
 /** The changes that come together are one. */
 const groupAfter = 500;
@@ -25,10 +20,10 @@ type Open = { kind: 'link' } | { kind: 'choice'; conflict: Conflict } | { kind: 
  * without a click.
  */
 @Component({
-  tag: 'sc-github',
-  styleUrls: ['../dialog.scss', 'dialog.scss', 'sc-github.scss'],
+  tag: 'github-strip',
+  styleUrls: ['../../src/components/dialog.scss', 'dialog.scss', 'github-strip.scss'],
 })
-export class ScGithub {
+export class GithubStrip {
   private isGone = false;
   private stopWatching?: () => void;
   private groupTimer?: ReturnType<typeof setTimeout>;
@@ -44,10 +39,8 @@ export class ScGithub {
 
   @Element() host!: HTMLElement;
 
-  @Prop() backend!: Backend;
+  @Prop() api!: PluginApi;
   @Prop() project!: Project;
-  /** Saves every open document. False when one could not be: nothing is then sent. */
-  @Prop() save!: () => Promise<boolean>;
 
   @State() status?: GitStatus;
   /** Why the state could not be read: said when the user asks for GitHub. */
@@ -60,21 +53,17 @@ export class ScGithub {
   @State() note?: string;
   @State() open?: Open;
 
-  /** What a screen reader is to hear, from a region that is never hidden. */
-  @Event() scAnnounce!: EventEmitter<string>;
-  /** A version was kept in a new document, which the backend does not tell back. */
-  @Event() scEntryCreated!: EventEmitter<EntryCreatedDetail>;
   /** The number of documents that wait for a choice. */
-  @Event() scChoicesWaiting!: EventEmitter<number>;
+  @Event() githubWaiting!: EventEmitter<number>;
+  /** The state of the project was read again. */
+  @Event() githubRead!: EventEmitter<void>;
 
   componentWillLoad() {
     void this.read();
   }
 
-  async connectedCallback() {
-    const stop = await this.backend.projects.onChange(({ project }) => project === this.project.id && this.refresh());
-    if (this.isGone) stop();
-    else this.stopWatching = stop;
+  connectedCallback() {
+    this.stopWatching = this.api.entries.onChange(() => this.refresh());
   }
 
   disconnectedCallback() {
@@ -88,9 +77,8 @@ export class ScGithub {
     this.pending.splice(0).forEach(action => action());
   }
 
-  /** The project changed, by the application or another one: reads its state again, once the changes pause. */
-  @Method()
-  async refresh() {
+  /** The project changed: reads its state again, once the changes pause. */
+  private refresh() {
     clearTimeout(this.groupTimer);
     this.groupTimer = setTimeout(() => this.read(), groupAfter);
   }
@@ -112,13 +100,14 @@ export class ScGithub {
     this.reading = true;
     const sequence = ++this.sequence;
     try {
-      const status = await this.backend.git.status(this.project.id);
+      const status = await this.api.native.git!.status(this.project.id);
       if (!this.isGone && sequence === this.sequence) this.apply(status);
     } catch (reason) {
-      if (!this.isGone && sequence === this.sequence && toBackendError(reason).details.code !== 'projectNotOpen') {
+      if (!this.isGone && sequence === this.sequence && errorOf(reason)?.code !== 'projectNotOpen') {
         this.status = undefined;
         this.unreadable = reason;
         this.tellWaiting(0);
+        this.githubRead.emit();
       }
     }
     this.reading = false;
@@ -133,15 +122,16 @@ export class ScGithub {
 
   private apply(status: GitStatus) {
     // The main button is not the same before and after the link: the keyboard follows it.
-    const main = this.host.querySelector('.sc-github__main');
-    if (main && main === document.activeElement) this.pending.push(() => !main.isConnected && this.host.querySelector<HTMLElement>('.sc-github__main')?.focus());
+    const main = this.host.querySelector('.github__main');
+    if (main && main === document.activeElement) this.pending.push(() => !main.isConnected && this.host.querySelector<HTMLElement>('.github__main')?.focus());
     this.status = status;
     this.unreadable = undefined;
     this.tellWaiting(status.kind === 'repository' ? status.conflicts.length : 0);
+    this.githubRead.emit();
   }
 
   private tellWaiting(count: number) {
-    if (count !== this.waiting) this.scChoicesWaiting.emit((this.waiting = count));
+    if (count !== this.waiting) this.githubWaiting.emit((this.waiting = count));
   }
 
   private async sync() {
@@ -152,25 +142,27 @@ export class ScGithub {
     this.synced = false;
     // A state that is being read is older than what this gives.
     this.sequence++;
-    this.scAnnounce.emit(texts.started);
+    this.api.announce(texts.started);
     let failed = false;
     try {
-      if (!(await this.save())) this.fail({ text: texts.notSaved });
-      else if (!this.isGone) {
-        const status = await this.backend.git.sync(this.project.id, progress => {
+      const isSaved = await this.api.documents.saveAll();
+      if (this.isGone) return;
+      if (!isSaved) this.fail({ text: texts.notSaved });
+      else {
+        const status = await this.api.native.git!.sync(this.project.id, progress => {
           if (!this.isGone && this.progress !== undefined) this.progress = progress;
         });
         if (this.isGone) return;
         this.apply(status);
         const count = status.kind === 'repository' ? status.conflicts.length : 0;
         this.synced = !count;
-        this.scAnnounce.emit(count ? texts.waiting(count) : texts.done);
+        this.api.announce(count ? texts.waiting(count) : texts.done);
       }
     } catch (reason) {
       // The project was closed meanwhile, which the user knows.
-      if (this.isGone || toBackendError(reason).details.code === 'projectNotOpen') return;
+      if (this.isGone || errorOf(reason)?.code === 'projectNotOpen') return;
       failed = true;
-      this.fail(failureOf(reason));
+      this.fail(failureOf(reason, this.api.errorText));
     }
     this.progress = undefined;
     // What was committed waits.
@@ -180,7 +172,7 @@ export class ScGithub {
 
   private fail(failure: Failure) {
     this.failure = failure;
-    this.scAnnounce.emit(failure.text);
+    this.api.announce(failure.text);
   }
 
   private show(open: Open) {
@@ -194,7 +186,7 @@ export class ScGithub {
     this.open = undefined;
     const { opener } = this;
     this.pending.push(() => {
-      const targets = [...selectors.map(selector => this.host.querySelector<HTMLElement>(selector)), opener, this.host.querySelector<HTMLElement>('.sc-github__main')];
+      const targets = [...selectors.map(selector => this.host.querySelector<HTMLElement>(selector)), opener, this.host.querySelector<HTMLElement>('.github__main')];
       targets.find(target => target?.isConnected && target !== document.body)?.focus();
     });
     forceUpdate(this);
@@ -202,10 +194,10 @@ export class ScGithub {
 
   private readonly offer = () => {
     const { status, unreadable } = this;
-    if (unreadable) this.show({ kind: 'help', text: failureOf(unreadable).text });
+    if (unreadable) this.show({ kind: 'help', text: failureOf(unreadable, this.api.errorText).text });
     else if (status?.kind === 'unavailable') {
       const reason = status.outdated ? { code: 'gitTooOld', version: status.outdated } : { code: 'gitUnavailable' };
-      this.show({ kind: 'help', help: 'install', text: errorText(reason) });
+      this.show({ kind: 'help', help: 'install', text: this.api.errorText(reason) });
     } else this.show({ kind: 'link' });
   };
 
@@ -218,7 +210,7 @@ export class ScGithub {
   }
 
   private closeLink(sync: boolean) {
-    this.close('.sc-github__main');
+    this.close('.github__main');
     void this.linked();
     if (sync) void this.sync();
   }
@@ -232,8 +224,8 @@ export class ScGithub {
     this.failure = undefined;
     this.synced = false;
     const next = list[Math.min(before, list.length - 1)];
-    this.close(...(next ? [`[data-path="${next.path.replace(/["\\]/g, '\\$&')}"]`] : ['.sc-github__main']));
-    if (list.length) this.scAnnounce.emit(texts.waiting(list.length));
+    this.close(...(next ? [`[data-path="${next.path.replace(/["\\]/g, '\\$&')}"]`] : ['.github__main']));
+    if (list.length) this.api.announce(texts.waiting(list.length));
     // Nothing waits any more: the synchronisation the user asked for can end.
     else {
       void this.sync();
@@ -244,7 +236,7 @@ export class ScGithub {
 
   private renderOffer() {
     return (
-      <button key="offer" type="button" class="sc-github__main sc-github__offer" onClick={this.offer}>
+      <button key="offer" type="button" class="github__main github__offer" onClick={this.offer}>
         <ds-icon type="refresh"></ds-icon>
         <span>{texts.offer}</span>
       </button>
@@ -254,22 +246,22 @@ export class ScGithub {
   private renderChoices({ conflicts }: Linked) {
     if (!conflicts.length) return null;
     return [
-      <h3 key="title" class="sc-github__title" id="sc-github-choices">
+      <h3 key="title" class="github__title" id="github-choices">
         {texts.choices}
       </h3>,
-      <ul key="choices" class="sc-github__choices" aria-labelledby="sc-github-choices">
+      <ul key="choices" class="github__choices" aria-labelledby="github-choices">
         {conflicts.map(conflict => (
           <li key={conflict.path}>
             <button
               type="button"
-              class="sc-github__choice"
+              class="github__choice"
               data-path={conflict.path}
               title={conflict.path}
               aria-disabled={this.progress !== undefined ? 'true' : undefined}
               onClick={() => this.progress === undefined && this.show({ kind: 'choice', conflict })}
             >
-              <span class="sc-github__name">{shortNameOf(nameOf(conflict.path))}</span>
-              <span class="sc-github__detail">{texts.kinds[conflict.kind]}</span>
+              <span class="github__name">{this.api.entries.nameOf(conflict.path)}</span>
+              <span class="github__detail">{texts.kinds[conflict.kind]}</span>
             </button>
           </li>
         ))}
@@ -280,14 +272,14 @@ export class ScGithub {
   private renderLinked(status: Linked, repository: string) {
     const running = this.progress !== undefined;
     return [
-      <div key="row" class="sc-github__row">
-        <button type="button" class="sc-github__main sc-github__sync" aria-disabled={running ? 'true' : undefined} aria-describedby="sc-github-state" onClick={() => this.sync()}>
+      <div key="row" class="github__row">
+        <button type="button" class="github__main github__sync" aria-disabled={running ? 'true' : undefined} aria-describedby="github-state" onClick={() => this.sync()}>
           <ds-icon type={running ? 'loading' : 'refresh'}></ds-icon>
           <span>{running ? texts.syncing : texts.sync}</span>
         </button>
         <button
           type="button"
-          class="sc-icon-button sc-github__change"
+          class="sc-icon-button github__change"
           aria-label={texts.change}
           title={texts.change}
           aria-disabled={running ? 'true' : undefined}
@@ -296,10 +288,10 @@ export class ScGithub {
           <ds-icon type="ellipsis"></ds-icon>
         </button>
       </div>,
-      <p key="state" class="sc-github__state" id="sc-github-state">
+      <p key="state" class="github__state" id="github-state">
         {running ? progressText(this.progress!) : stateText(status, this.synced)}
       </p>,
-      <p key="repository" class="sc-github__detail">
+      <p key="repository" class="github__detail">
         {texts.repository(repository)}
       </p>,
     ];
@@ -309,10 +301,10 @@ export class ScGithub {
     const { failure } = this;
     if (!failure) return null;
     return (
-      <div key="failure" class="sc-github__failure">
+      <div key="failure" class="github__failure">
         <p>{failure.text}</p>
         {failure.help && (
-          <button type="button" class="sc-github__help-button" onClick={() => this.show({ kind: 'help', help: failure.help })}>
+          <button type="button" class="github__help-button" onClick={() => this.show({ kind: 'help', help: failure.help })}>
             {texts.whatToDo}
           </button>
         )}
@@ -326,39 +318,34 @@ export class ScGithub {
     if (open.kind === 'link') {
       const remote = status?.kind === 'repository' ? status.remote : null;
       return (
-        <sc-github-link
+        <github-link
           key="link"
-          backend={this.backend}
+          api={this.api}
           project={this.project}
           current={repositoryName(remote) ?? ''}
           foreign={!!remote && !repositoryName(remote)}
           waiting={status?.kind === 'repository' && status.conflicts.length > 0}
-          onScClose={(event: CustomEvent<boolean>) => this.closeLink(event.detail)}
-        ></sc-github-link>
+          onGithubClose={(event: CustomEvent<boolean>) => this.closeLink(event.detail)}
+        ></github-link>
       );
     }
     if (open.kind === 'choice') {
       return (
-        <sc-github-choice
+        <github-choice
           key={open.conflict.path}
-          backend={this.backend}
+          api={this.api}
           project={this.project}
           conflict={open.conflict}
-          save={this.save}
-          onScClose={() => {
+          onGithubClose={() => {
             this.close();
             void this.read();
           }}
-          onScEntryCreated={(event: CustomEvent<EntryCreatedDetail>) => {
-            event.stopPropagation();
-            this.scEntryCreated.emit(event.detail);
-          }}
-          onScResolved={(event: CustomEvent<{ status: GitStatus; note?: string }>) => this.resolved(event.detail.status, open.conflict.path, event.detail.note)}
-        ></sc-github-choice>
+          onGithubResolved={(event: CustomEvent<{ status: GitStatus; note?: string }>) => this.resolved(event.detail.status, open.conflict.path, event.detail.note)}
+        ></github-choice>
       );
     }
     return (
-      <Dialog id="sc-github-help-title" title={open.help ? texts.help.titles[open.help] : texts.help.title} onClose={() => this.close()}>
+      <Dialog id="github-help-title" title={open.help ? texts.help.titles[open.help] : texts.help.title} onClose={() => this.close()}>
         {open.text && <p>{open.text}</p>}
         {open.help && <Help kind={open.help} />}
         <div class="sc-dialog__buttons">
@@ -378,11 +365,11 @@ export class ScGithub {
     const { status } = this;
     const repository = status?.kind === 'repository' ? repositoryName(status.remote) : undefined;
     return (
-      <Host role="region" aria-label={texts.region}>
+      <Host>
         {status?.kind === 'repository' && repository ? this.renderLinked(status, repository) : (status || this.unreadable) && this.renderOffer()}
         {this.renderFailure()}
         {this.note && (
-          <p key="note" class="sc-github__detail">
+          <p key="note" class="github__detail">
             {this.note}
           </p>
         )}

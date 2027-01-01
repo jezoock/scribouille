@@ -40,7 +40,7 @@ const other: Plugin = {
     kind: 'ready',
     manifest: {
       ...{ id: 'other', version: '1.0.0', name: 'Autre', description: 'Rien', api: 1, app: '0.1.0', main: 'main.js', styles: [], files: {} },
-      ...{ needs: [], textTypes: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+      ...{ needs: [], textTypes: [], views: [], panels: [], bar: [], settings: [], welcome: [], shortcuts: [], editorPanels: [] },
     },
   },
 };

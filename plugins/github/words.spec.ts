@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BackendError } from '../../backend/errors';
-import { fr } from '../../i18n/fr';
+import { BackendError, errorText } from '../../src/backend/errors';
+import { fr as texts } from './fr';
+import type { CommandError } from '../../src/backend/generated';
 import { failureOf, progressText, repositoryName, stateText, type Linked } from './words';
 
-const texts = fr.github;
-
 const linked = (changes: Partial<Linked> = {}): Linked => ({ kind: 'repository', remote: 'github.com/moi/roman', changes: 0, ahead: 0, behind: 0, conflicts: [], ...changes });
+
+const failure = (error: CommandError) => failureOf(new BackendError(error), errorText);
 
 describe('the words of a state', () => {
   it('says what is to send and to receive', () => {
@@ -34,9 +35,9 @@ describe('the words of a state', () => {
   });
 
   it('gives the way out of a failure', () => {
-    expect(failureOf(new BackendError({ code: 'gitSignedOut' })).help).toBe('signedOut');
-    expect(failureOf(new BackendError({ code: 'gitTooOld', version: '2.34.1' })).help).toBe('install');
-    expect(failureOf(new BackendError({ code: 'gitAccessDenied' })).help).toBeUndefined();
-    expect(failureOf(new BackendError({ code: 'gitOffline' })).text).toContain(texts.safeHere);
+    expect(failure({ code: 'gitSignedOut' }).help).toBe('signedOut');
+    expect(failure({ code: 'gitTooOld', version: '2.34.1' }).help).toBe('install');
+    expect(failure({ code: 'gitAccessDenied' }).help).toBeUndefined();
+    expect(failure({ code: 'gitOffline' }).text).toContain(texts.safeHere);
   });
 });

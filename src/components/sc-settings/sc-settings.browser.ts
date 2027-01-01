@@ -129,15 +129,15 @@ describe('sc-settings', () => {
     expect(current()).toBe('shortcuts');
     await type('{ArrowRight}');
     expect(current()).toBe('appearance');
-    await type('{ArrowUp}{ArrowLeft}{ArrowLeft}');
-    await hasFocus('#sc-settings-tab-data');
+    await type('{ArrowUp}{ArrowLeft}');
+    await hasFocus('#sc-settings-tab-plugins');
     await type('{Home}');
-    await go('data');
+    await go('plugins');
     await type('{Escape}');
     await textHasFocus();
     await shortcut();
     await isOpen();
-    expect(current()).toBe('data');
+    expect(current()).toBe('plugins');
   });
 
   it('gives its size and its font to the text at once, and keeps them', async () => {
@@ -154,31 +154,6 @@ describe('sc-settings', () => {
     await type('{ArrowRight}{ArrowRight}');
     await expect.poll(look).toEqual([22, 'monospace']);
     await expect.poll(preferences).toEqual({ theme: 'system', textSize: 'large', textFont: 'typewriter' });
-  });
-
-  it('links the project over itself, and the left panel shows it at once', async () => {
-    await shortcut();
-    await isOpen();
-    await go('data');
-    await expect.poll(() => query('sc-settings-data [data-action="link"]')).not.toBeNull();
-    await tabTo('[data-action="link"], [data-action="link"] *');
-    await type('{Enter}');
-    await hasFocus('sc-github-link input');
-    await type('moi/roman{Enter}');
-    await expect.poll(() => query('sc-github-link')).toBeNull();
-    await hasFocus('[data-action="link"], [data-action="link"] *');
-    await expect.poll(() => find('sc-settings-data dd').textContent).toBe('moi/roman');
-    await expect.poll(() => find('sc-github').textContent).toContain(fr.github.sync);
-    expect(find('sc-github').textContent).not.toContain(fr.github.offer);
-
-    // Escape closes the form, and not the settings under it.
-    await type('{Enter}');
-    await hasFocus('sc-github-link input');
-    await type('{Escape}');
-    await expect.poll(() => query('sc-github-link')).toBeNull();
-    expect(dialog()).not.toBeNull();
-    await userEvent.click(dialog()!, { position: { x: -40, y: 20 }, force: true });
-    await isClosed();
   });
 
   it('installs, turns off and removes a plugin with the keyboard, and says so once the page is there again', async () => {

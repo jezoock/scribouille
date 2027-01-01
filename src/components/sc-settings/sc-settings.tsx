@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
-import type { Preferences, Project } from '../../backend/generated';
+import type { Preferences } from '../../backend/generated';
 import { fr } from '../../i18n/fr';
 import type { PluginHost, Point } from '../../plugins/host';
 import { Dialog, openDialog } from '../dialog';
@@ -31,8 +31,6 @@ export class ScSettings {
   @Element() host!: HTMLElement;
 
   @Prop() backend!: Backend;
-  /** The open one, if any. */
-  @Prop() project?: Project;
   /** Those the window shows. */
   @Prop() preferences!: Preferences;
   /** Shows others in the whole window. */
@@ -50,8 +48,6 @@ export class ScSettings {
   @Event() scSettingsClose!: EventEmitter<void>;
   /** The user goes to another tab. */
   @Event() scSettingsTab!: EventEmitter<string>;
-  /** The project was linked to a repository. */
-  @Event() scProjectLinked!: EventEmitter<void>;
 
   componentWillLoad() {
     this.saved = new SavedPreferences(this.backend.settings, this.preferences, preferences => this.apply(preferences));
@@ -101,8 +97,6 @@ export class ScSettings {
     switch (tab as SettingsTab) {
       case 'appearance':
         return <sc-settings-appearance saved={this.saved} preferences={this.preferences} />;
-      case 'data':
-        return <sc-settings-data backend={this.backend} project={this.project} shown={this.tab === tab} onScLinked={() => this.scProjectLinked.emit()} />;
       case 'plugins':
         return <sc-settings-plugins backend={this.backend} change={this.changePlugins} onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)} />;
       case 'shortcuts':

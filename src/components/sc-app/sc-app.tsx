@@ -1,6 +1,6 @@
 import { Component, Element, Host, Listen, Prop, State, forceUpdate, h } from '@stencil/core';
 import type { Backend } from '../../backend/backend';
-import { errorText } from '../../backend/errors';
+import { BackendError, errorText } from '../../backend/errors';
 import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/generated';
 import { loadBackend } from '../../backend/load';
 import { DocumentStore } from '../../documents/document-store';
@@ -69,7 +69,6 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
 })
 export class ScApp {
   private documents?: HTMLScDocumentsElement;
-  private github?: HTMLScGithubElement;
   private editor?: HTMLScEditorElement;
   private welcome?: HTMLScWelcomeElement;
   private main?: HTMLElement;
@@ -88,12 +87,14 @@ export class ScApp {
   /** The project is being closed, or left for another one. */
   private leaving = false;
   private stopListening?: () => void;
+  private stopWatching?: () => void;
   private isGone = false;
   /** None when no plugin is ready. */
   private plugins?: PluginHost;
   // What the plugins add, which does not change until the page loads again.
   private views: Point<'views'>[] = [];
   private lines: Point<'bar'>[] = [];
+  private welcomeActions: Point<'welcome'>[] = [];
   /** Under what the side has already. */
   private under: Record<Side, Point<'panels'>[]> = { left: [], right: [] };
   /** One is seen at a time. The right side is only there with a plugin that fills it. */
@@ -143,8 +144,8 @@ export class ScApp {
   /** What a plugin says. */
   @State() pluginNotice?: { text: string };
   @State() announcement = '';
-  /** The documents that wait for a choice after a synchronisation. */
-  @State() waiting = 0;
+  /** The panels where something waits for the user, by their key, with what says it. */
+  @State() waiting: Record<string, string | undefined> = {};
   /** The window was displayed once: the plugins can start. */
   @State() displayed = false;
 
@@ -174,6 +175,7 @@ export class ScApp {
     this.isGone = true;
     this.startIsOver();
     this.stopListening?.();
+    this.stopWatching?.();
     this.store?.close();
     clearTimeout(this.startTimer);
     this.questions.forEach(({ answer }) => answer(false));
@@ -187,6 +189,8 @@ export class ScApp {
     const plugins = new PluginHost({
       ...this.pluginLoader,
       backend: this.backend!,
+      documents: { use: path => this.useDocument(path), saveAll: () => this.save() },
+      entries: { create: (path, text) => this.createDocument(path, text) },
       confirm: question => this.ask(question),
       announce: text => (this.announcement = text),
       report: detail => this.reportOfPlugin(detail),
@@ -201,12 +205,30 @@ export class ScApp {
     this.plugins = plugins;
     this.views = plugins.points('views');
     this.lines = plugins.points('bar');
+    this.welcomeActions = plugins.points('welcome');
     const panels = plugins.points('panels');
     for (const side of sides) {
       const [under, beside] = [true, false].map(isUnder => panels.filter(point => point.side === side && point.under === isUnder));
       this.under[side] = under;
       this.sidePanels[side].push(...beside.map(point => ({ key: point.key, label: point.label, point })));
     }
+    this.backend!.projects.onChange(({ project }) => project === this.project?.id && plugins.entriesChanged())
+      .then(stop => (this.isGone ? stop() : (this.stopWatching = stop)))
+      .catch(reason => this.report({ reason }));
+  }
+
+  /** For a plugin. */
+  private async useDocument(path: EntryPath) {
+    if (!this.store) throw new BackendError({ code: 'projectNotOpen' });
+    return this.store.use(path);
+  }
+
+  /** For a plugin. */
+  private async createDocument(path: EntryPath, text: string) {
+    const { project } = this;
+    if (!project) throw new BackendError({ code: 'projectNotOpen' });
+    await this.backend!.documents.create(project.id, path, text);
+    if (this.project === project) this.entryCreated();
   }
 
   private ask(question: Question) {
@@ -351,7 +373,6 @@ export class ScApp {
     this.current = undefined;
     this.overlay = undefined;
     this.chooser = undefined;
-    this.waiting = 0;
     this.pending.push(focus);
   }
 
@@ -475,7 +496,6 @@ export class ScApp {
     this.current = undefined;
     this.overlay = undefined;
     this.chooser = undefined;
-    this.waiting = 0;
     this.pending.push(() => this.welcome?.focusFirst());
   }
 
@@ -494,13 +514,19 @@ export class ScApp {
 
   /** The application itself changed an entry or a tag, which `project-changed` does not tell. */
   private projectWritten() {
-    void this.github?.refresh?.();
+    this.plugins?.entriesChanged();
   }
 
-  /** A choice waits and the panel that lists it is out of sight: its button says so. */
-  private waitingMark() {
-    const out = this.waiting > 0 && !this.isOpen('left');
-    return { 'data-waiting': out ? 'true' : undefined, 'aria-description': out ? texts.github.waiting(this.waiting) : undefined };
+  private entryCreated() {
+    void this.documents?.readAgain();
+    this.projectWritten();
+  }
+
+  /** Something waits in a panel of these sides, that are out of sight: the button that shows them says it. */
+  private waitingMark(...hidden: Side[]) {
+    const panels = hidden.filter(side => !this.isOpen(side)).flatMap(side => [...this.sidePanels[side], ...this.under[side]]);
+    const sentences = panels.map(({ key }) => this.waiting[key]).filter(Boolean);
+    return sentences.length ? { 'data-waiting': 'true', 'aria-description': sentences.join(' ') } : { 'data-waiting': undefined, 'aria-description': undefined };
   }
 
   /** In the text, or in the view that has its place. */
@@ -672,10 +698,24 @@ export class ScApp {
     );
   }
 
-  /** What a plugin puts in a side: there from the first time it is seen, or once the plugin runs for its line of the bar. */
+  /**
+   * What a plugin puts in a side: there from the first time it is seen, or once the plugin runs for its line of the bar. One that is always
+   * seen does not wait for its side, that the user may have folded: it may have something to ask.
+   */
   private renderPanel(point: Point<'panels'>, isSeen: boolean, attributes: Record<string, unknown>) {
-    if (this.displayed && (isSeen || point.plugin.manifest.bar.length)) this.filled.add(point.key);
-    return this.filled.has(point.key) && <sc-plugin-zone key={point.key} point={point} hidden={!isSeen} {...attributes} />;
+    const { key, under, plugin } = point;
+    if (this.displayed && (isSeen || plugin.manifest.bar.length || (under && this.project))) this.filled.add(key);
+    return (
+      this.filled.has(key) && (
+        <sc-plugin-zone
+          key={key}
+          point={point}
+          hidden={!isSeen}
+          onScPanelWaiting={(event: CustomEvent<string | undefined>) => (this.waiting = { ...this.waiting, [key]: event.detail })}
+          {...attributes}
+        />
+      )
+    );
   }
 
   private renderPanelTabs(side: Side) {
@@ -717,7 +757,7 @@ export class ScApp {
         tooltip={`${open ? hide : show} (${shortcutLabel(command, this.mac)})`}
         position={side === 'left' ? 'bottom-left' : 'bottom-right'}
         data-panel={side}
-        {...(side === 'left' ? this.waitingMark() : undefined)}
+        {...this.waitingMark(side)}
         aria-expanded={String(open)}
         aria-controls={id}
         aria-keyshortcuts={ariaShortcut(command, this.mac)}
@@ -736,7 +776,7 @@ export class ScApp {
         tooltip={`${label} (${shortcutLabel('focusMode', this.mac)})`}
         position="bottom-right"
         aria-keyshortcuts={ariaShortcut('focusMode', this.mac)}
-        {...(this.focusMode ? this.waitingMark() : undefined)}
+        {...(this.focusMode ? this.waitingMark(...sides) : undefined)}
         onMouseDown={keepFocus}
         onClick={() => this.toggleFocusMode()}
       />
@@ -847,6 +887,7 @@ export class ScApp {
             <sc-welcome
               ref={element => (this.welcome = element)}
               backend={backend!}
+              actions={this.welcomeActions}
               onScProjectOpen={(event: CustomEvent<Project>) => this.openProject(event.detail)}
               onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
             />
@@ -898,18 +939,6 @@ export class ScApp {
                 onScError={fromOpenProject((detail: ErrorDetail) => this.report(detail))}
               />
             )}
-            {project && (
-              <sc-github
-                key={`github-${project.id}`}
-                ref={element => (this.github = element)}
-                backend={backend!}
-                project={project}
-                save={this.save}
-                onScAnnounce={fromOpenProject((sentence: string) => (this.announcement = sentence))}
-                onScChoicesWaiting={fromOpenProject((count: number) => (this.waiting = count))}
-                onScEntryCreated={fromOpenProject(() => this.documents?.readAgain())}
-              />
-            )}
             {this.renderPluginPanels('left')}
           </aside>
           {this.renderSplitter('left', widths.left, noSplitter || !!view)}
@@ -925,10 +954,7 @@ export class ScApp {
                 plugins={this.plugins}
                 focusMode={focusMode}
                 onScCurrentDocument={fromOpenProject((path: EntryPath | null) => (this.current = path ?? undefined))}
-                onScEntryCreated={fromOpenProject(() => {
-                  this.documents?.readAgain();
-                  this.projectWritten();
-                })}
+                onScEntryCreated={fromOpenProject(() => this.entryCreated())}
                 onScOpenPlugins={fromOpenProject(() => this.openSettings('plugins'))}
                 onScDocumentKept={fromOpenProject((path: EntryPath) => this.showKept(path))}
                 onScError={fromOpenProject((detail: ErrorDetail) => this.report(detail))}
@@ -969,7 +995,6 @@ export class ScApp {
             <sc-settings
               key="settings"
               backend={backend!}
-              project={project}
               preferences={this.preferences}
               apply={this.applyPreferences}
               plugins={this.plugins}
@@ -977,7 +1002,6 @@ export class ScApp {
               tab={this.settingsTab}
               onScSettingsTab={(event: CustomEvent<string>) => (this.settingsTab = event.detail)}
               onScSettingsClose={() => this.closeSettings()}
-              onScProjectLinked={() => this.github?.linked?.()}
             />
           )}
           {asked && <sc-question key={`question-${asked.id}`} question={asked.question} onScAnswer={(event: CustomEvent<boolean>) => this.answer(asked.id, event.detail)} />}

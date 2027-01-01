@@ -2,13 +2,19 @@ import { h, render } from '@stencil/vitest';
 import { describe, expect, it, vi } from 'vitest';
 import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
+import type { Point } from '../../plugins/host';
 import './sc-welcome';
 
-const mount = async (backend: Simulation = createSimulation()) => {
+const mount = async (backend: Simulation = createSimulation(), actions: Point<'welcome'>[] = []) => {
   const opened = vi.fn();
   const failed = vi.fn();
   const { root, waitForChanges } = await render(
-    <sc-welcome backend={backend} onScProjectOpen={(event: CustomEvent) => opened(event.detail)} onScError={(event: CustomEvent) => failed(event.detail)}></sc-welcome>,
+    <sc-welcome
+      backend={backend}
+      actions={actions}
+      onScProjectOpen={(event: CustomEvent) => opened(event.detail)}
+      onScError={(event: CustomEvent) => failed(event.detail)}
+    ></sc-welcome>,
   );
   const open = root.querySelector<HTMLElement>('.sc-welcome__body > ds-trigger')!;
   const create = root.querySelector<HTMLElement>('.sc-welcome__create ds-trigger')!;
@@ -48,16 +54,28 @@ describe('sc-welcome', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
-  it('offers to get a project from GitHub, in a dialog that gives the keyboard back', async () => {
-    const { root, click } = await mount();
-    const offer = root.querySelector<HTMLElement>('[data-action="clone"]')!;
-    expect(offer.textContent).toBe(texts.github.cloneOffer);
-    expect(root.querySelector('sc-github-clone')).toBeNull();
-    await click(offer);
-    const dialog = root.querySelector('sc-github-clone')!;
-    dialog.dispatchEvent(new CustomEvent('scClose'));
-    await click(root.querySelector<HTMLElement>('h1')!);
-    expect(root.querySelector('sc-github-clone')).toBeNull();
+  it('has a button for each action of the plugins, and gives the keyboard back to it', async () => {
+    const point = (id: string, label: string) => ({ kind: 'welcome', key: `samples--${id}`, id, label }) as Point<'welcome'>;
+    const { root, click, opened, settle } = await mount(undefined, [point('model', 'Partir d’un modèle…'), point('import', 'Importer…')]);
+    const offers = Array.from(root.querySelectorAll<HTMLElement>('[data-welcome]'));
+    expect(offers.map(offer => offer.textContent)).toEqual(['Partir d’un modèle…', 'Importer…']);
+    expect(root.querySelector('sc-plugin-zone')).toBeNull();
+    await click(offers[1]);
+    const zone = root.querySelector('sc-plugin-zone')!;
+    const project = { id: 'x', name: 'Importé', location: '~' };
+    zone.dispatchEvent(new CustomEvent('scActionProject', { detail: project }));
+    expect(opened).toHaveBeenCalledExactlyOnceWith(project);
+    const focus = vi.fn();
+    offers[1].addEventListener('focus', focus);
+    zone.dispatchEvent(new CustomEvent('scActionClose'));
+    await settle();
+    expect(root.querySelector('sc-plugin-zone')).toBeNull();
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it('has nothing to offer without a plugin', async () => {
+    const { root } = await mount();
+    expect(root.querySelectorAll('.sc-welcome__body > ds-trigger')).toHaveLength(1);
   });
 
   it('creates a project with the name, without its spaces', async () => {

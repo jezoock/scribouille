@@ -94,7 +94,7 @@ La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'o
 | T32 | Plugin Scénario                                                                                                | T28, T29      | terminée |
 | T33 | Plugin Musique                                                                                                 | T28, T29      | terminée |
 | T34 | Plugin Relecture par un CLI                                                                                    | T28, T29      | terminée |
-| T35 | Plugin GitHub                                                                                                  | T28, T29      | à faire  |
+| T35 | Plugin GitHub                                                                                                  | T28, T29      | terminée |
 | T36 | Plugin Colonnes : affichage et navigation                                                                      | T29, T31, T41 | à faire  |
 | T37 | Plugin Colonnes : écrire, créer, déplacer, supprimer                                                           | T36           | à faire  |
 | T38 | Plugin Relecture par API, avec la clé dans le trousseau du système                                             | T34           | à faire  |

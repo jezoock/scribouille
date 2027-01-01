@@ -212,8 +212,7 @@ describe('sc-projects', () => {
     await expect.poll(() => query('sc-document:not([hidden]) .sc-document__messages')?.textContent).toContain(first.split('/')[1]);
   });
 
-  it('shows nothing of a project in another: filter, tags, synchronisation', async () => {
-    await backend.git.link(sample as Parameters<Simulation['git']['link']>[0], 'moi/roman');
+  it('shows nothing of a project in another: filter, tags', async () => {
     await userEvent.click(find('[data-action="view"]'));
     await userEvent.click(find('.sc-menu__item[role="menuitemcheckbox"]'));
     await userEvent.keyboard('{Escape}');
@@ -224,7 +223,6 @@ describe('sc-projects', () => {
     expect(query('.sc-documents__filter')).toBeNull();
     // This project has no tag to filter by.
     expect(query('[data-action="view"]')?.getAttribute('aria-label')).not.toBe(texts.viewMenu);
-    expect(query('.sc-github__sync')).toBeNull();
     expect(visible('.sc-app__notice')).toBe(false);
   });
 });

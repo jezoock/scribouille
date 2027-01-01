@@ -3,8 +3,9 @@ import type { Backend } from '../backend/backend';
 import { errorText } from '../backend/errors';
 import type { PluginManifest, Project } from '../backend/generated';
 import { fr as texts } from '../i18n/fr';
+import { nameOf, shortNameOf } from '../names';
 import type { ErrorDetail } from '../zones';
-import type { Activate, EditorPanel, Focusable, Mounted, PluginApi, Question, Section, Stop, View } from './api';
+import type { Activate, EditorPanel, Mounted, Panel, PluginApi, Question, Section, Stop, View, WelcomeAction } from './api';
 import { pointKey } from './shortcuts';
 import { declareTextType, type TextTypeDefinition } from './text-types';
 
@@ -12,9 +13,10 @@ import { declareTextType, type TextTypeDefinition } from './text-types';
 export interface Registrations {
   textTypes: TextTypeDefinition;
   views: View;
-  panels: Focusable;
+  panels: Panel;
   bar: Mounted;
   settings: Section;
+  welcome: WelcomeAction;
   shortcuts: () => void;
   editorPanels: EditorPanel;
 }
@@ -50,6 +52,8 @@ export interface Surroundings {
   readonly backend: Pick<Backend, 'llm' | 'git'>;
   readonly project: Project | null;
   onProject(listener: (project: Project | null) => void): Stop;
+  readonly documents: PluginApi['documents'];
+  readonly entries: Omit<PluginApi['entries'], 'nameOf'>;
   confirm(question: Question): Promise<boolean>;
   announce(text: string): void;
   /** Gives what takes the message back. */
@@ -227,6 +231,11 @@ export class RunningPlugin {
       if (registered.has(`${kind} ${id}`)) throw new Error(`${id} of ${kind} is registered twice`);
       registered.set(`${kind} ${id}`, registration);
     };
+    /** The end of the plugin stops it too. */
+    const until = (stop: Stop) => {
+      undo.push(stop);
+      return stop;
+    };
     const key = (name: string) => `sc-plugin:${manifest.id}:${name}`;
     const { llm, git } = around.backend;
     return {
@@ -236,15 +245,18 @@ export class RunningPlugin {
       registerPanel: (id, panel) => register('panels', id, panel),
       registerBar: (id, bar) => register('bar', id, bar),
       registerSettings: (id, section) => register('settings', id, section),
+      registerWelcome: (id, action) => register('welcome', id, action),
       registerShortcut: (id, run) => register('shortcuts', id, run),
       registerEditorPanel: (id, panel) => register('editorPanels', id, panel),
       get project() {
         return around.project;
       },
-      onProject: listener => {
-        const stop = around.onProject(project => this.isolate(() => listener(project)));
-        undo.push(stop);
-        return stop;
+      onProject: listener => until(around.onProject(project => this.isolate(() => listener(project)))),
+      documents: around.documents,
+      entries: {
+        nameOf: path => shortNameOf(nameOf(path)),
+        create: (path, text) => around.entries.create(path, text),
+        onChange: listener => until(around.entries.onChange(() => this.isolate(listener))),
       },
       native: { ...(manifest.needs.includes('llm') && { llm }), ...(manifest.needs.includes('git') && { git }) },
       storage: {

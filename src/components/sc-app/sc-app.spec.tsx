@@ -7,7 +7,6 @@ import { fr as texts } from '../../i18n/fr';
 import type { PluginApi } from '../../plugins/api';
 import '../sc-documents/sc-documents';
 import '../sc-editor/sc-editor';
-import '../sc-github/sc-github';
 import '../sc-plugin-zone/sc-plugin-zone';
 import '../sc-projects/sc-projects';
 import '../sc-settings/sc-settings';
@@ -404,54 +403,72 @@ describe('sc-app', () => {
     expect((await mount()).find('[role="tab"][aria-selected="true"]')!.id).toBe('sc-settings-tab-plugins');
   });
 
-  it('keeps the synchronisation under the documents, a new one for each project', async () => {
-    const { panel, click, find, choose } = await mount();
-    const github = find('sc-github')!;
-    expect(Array.from(panel('left').children).map(child => child.tagName.toLowerCase())).toEqual(['button', 'sc-documents', 'sc-github']);
-    await choose('close');
-    expect(find('sc-github')).toBeNull();
-    await click(find('.sc-welcome__project')!);
-    expect(find('sc-github')).not.toBe(github);
+  /** The window, whose plugin has started, and what the plugin gets. */
+  const withPlugin = async () => {
+    let api!: PluginApi;
+    const app = await mount(withRightSide(), given => (api = given));
+    await app.click(app.button('Notes'));
+    return { ...app, api };
+  };
+
+  it('has nothing under the documents without a plugin', async () => {
+    const { panel } = await mount();
+    expect(Array.from(panel('left').children).map(child => child.tagName.toLowerCase())).toEqual(['button', 'sc-documents']);
   });
 
-  it('gives the synchronisation the means to save, and passes what it says to the window', async () => {
-    const { root, find, settle } = await mount();
-    const github = find<HTMLScGithubElement>('sc-github')!;
-    vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValue(false);
-    await expect(github.save()).resolves.toBe(false);
+  it('gives a plugin the means to save, to read a document and to make one', async () => {
+    const { api, backend, find, choose } = await withPlugin();
+    vi.spyOn(find<HTMLScEditorElement>('sc-editor')!, 'save').mockResolvedValueOnce(false);
+    await expect(api.documents.saveAll()).resolves.toBe(false);
+    const document = await api.documents.use('Chapitres/01 - Le départ.md');
+    expect(document.text).toContain('# Le départ');
+    document.release();
+
     const readAgain = vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
-    github.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
+    await api.entries.create('Notes/b.md', 'Une note.\n');
+    expect(new TextDecoder().decode(backend.controls.readFile('Notes/b.md'))).toBe('Une note.\n');
     expect(readAgain).toHaveBeenCalledOnce();
-    github.dispatchEvent(new CustomEvent('scAnnounce', { detail: texts.github.done }));
-    await settle();
-    expect(Array.from(root.querySelectorAll('[role="status"]')).map(status => status.textContent)).toContain(texts.github.done);
+    await expect(api.entries.create('Notes/b.md', '')).rejects.toMatchObject({ details: { code: 'alreadyExists' } });
+    expect(readAgain).toHaveBeenCalledOnce();
+
+    await choose('close');
+    await expect(api.documents.use('Notes/b.md')).rejects.toMatchObject({ details: { code: 'projectNotOpen' } });
+    await expect(api.entries.create('Notes/c.md', '')).rejects.toMatchObject({ details: { code: 'projectNotOpen' } });
   });
 
-  it('reads the state of the synchronisation again when the application changes the project itself', async () => {
-    const { find } = await mount();
-    const refresh = vi.spyOn(find<HTMLScGithubElement>('sc-github')!, 'refresh').mockResolvedValue();
+  it('tells a plugin what changes in the project, by the application or by another one', async () => {
+    const { api, backend, find, settle } = await withPlugin();
+    const changed = vi.fn();
+    const stop = api.entries.onChange(changed);
     vi.spyOn(find<HTMLScDocumentsElement>('sc-documents')!, 'readAgain').mockResolvedValue();
     find('sc-documents')!.dispatchEvent(new CustomEvent('scProjectWritten'));
     find('sc-editor')!.dispatchEvent(new CustomEvent('scEntryCreated', { detail: { path: 'Notes/b.md' } }));
-    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(changed).toHaveBeenCalledTimes(2);
+    backend.controls.writeFile('Notes/c.md', 'x');
+    await settle();
+    expect(changed).toHaveBeenCalledTimes(3);
+    stop();
+    find('sc-documents')!.dispatchEvent(new CustomEvent('scProjectWritten'));
+    expect(changed).toHaveBeenCalledTimes(3);
   });
 
-  it('marks the button of the panel when a choice waits out of sight', async () => {
-    const { button, click, find, settle } = await mount();
-    const documents = () => button(texts.documents);
-    const waiting = async (count: number) => {
-      find('sc-github')!.dispatchEvent(new CustomEvent('scChoicesWaiting', { detail: count }));
+  it('marks the button of a side when a panel waits for the user out of sight', async () => {
+    const { button, click, find, settle } = await withPlugin();
+    const waiting = async (sentence?: string) => {
+      find('.sc-app__side.--right sc-plugin-zone')!.dispatchEvent(new CustomEvent('scPanelWaiting', { detail: sentence }));
       await settle();
     };
-    await waiting(2);
-    expect(documents().hasAttribute('data-waiting')).toBe(false);
-    await click(documents());
-    expect(documents().dataset.waiting).toBe('true');
-    expect(documents().getAttribute('aria-description')).toBe(texts.github.waiting(2));
+    const notes = () => button('Notes');
+    await waiting('Deux notes attendent.');
+    expect(notes().hasAttribute('data-waiting')).toBe(false);
+    await click(notes());
+    expect(notes().dataset.waiting).toBe('true');
+    expect(notes().getAttribute('aria-description')).toBe('Deux notes attendent.');
+    expect(button(texts.documents).hasAttribute('data-waiting')).toBe(false);
 
     await click(button(texts.focusMode));
     expect(button(texts.leaveFocusMode).dataset.waiting).toBe('true');
-    await waiting(0);
+    await waiting();
     expect(button(texts.leaveFocusMode).hasAttribute('data-waiting')).toBe(false);
   });
 
@@ -546,16 +563,13 @@ describe('sc-app', () => {
     });
 
     it('does not listen to the zones of the project that was left', async () => {
-      const { root, find, choose, settle, button, click, roman } = await twoProjects();
-      const [documents, github] = [find('sc-documents')!, find('sc-github')!];
+      const { root, find, choose, settle, roman } = await twoProjects();
+      const documents = find('sc-documents')!;
       const editor = find('sc-editor')!;
       await choose(roman.id);
-      await click(button(texts.documents));
-      github.dispatchEvent(new CustomEvent('scChoicesWaiting', { detail: 2 }));
       documents.dispatchEvent(new CustomEvent('scError', { detail: { reason: new BackendError({ code: 'diskFailed', detail: 'x' }) } }));
       editor.dispatchEvent(new CustomEvent('scCurrentDocument', { detail: 'Notes.md' }));
       await settle();
-      expect(button(texts.documents).hasAttribute('data-waiting')).toBe(false);
       expect(root.querySelector<HTMLElement>('ds-alert')!.hidden).toBe(true);
       expect(find<HTMLScDocumentsElement>('sc-documents')!.current).toBeUndefined();
     });

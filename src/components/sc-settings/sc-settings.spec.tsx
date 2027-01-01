@@ -6,7 +6,6 @@ import { createSimulation } from '../../backend/simulation/simulation';
 import { fr } from '../../i18n/fr';
 import { defaultPreferences } from '../../preferences';
 import '../sc-settings-appearance/sc-settings-appearance';
-import '../sc-settings-data/sc-settings-data';
 import './sc-settings';
 
 const texts = fr.settings;
@@ -44,21 +43,21 @@ describe('sc-settings', () => {
   it('has a tab for each section, whose panel is made once and kept', async () => {
     const { root, find, click } = await mount();
     const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
-    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'Données', 'Plugins', 'Raccourcis']);
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'Plugins', 'Raccourcis']);
     const state = () =>
       tabs.map(tab => [tab.getAttribute('aria-selected'), tab.getAttribute('tabindex'), root.querySelector(`#${tab.getAttribute('aria-controls')}`)!.hasAttribute('hidden')]);
     const off = ['false', '-1', true];
-    expect(state()).toEqual([['true', '0', false], off, off, off]);
-    expect(root.querySelector('sc-settings-data')).toBeNull();
+    expect(state()).toEqual([['true', '0', false], off, off]);
+    expect(root.querySelector('sc-settings-plugins')).toBeNull();
     const told = vi.fn();
     root.addEventListener('scSettingsTab', event => told((event as CustomEvent).detail));
     const look = find('sc-settings-appearance');
-    await click('#sc-settings-tab-data');
-    await click('#sc-settings-tab-data');
-    expect(told.mock.calls).toEqual([['data']]);
-    expect(state()).toEqual([off, ['true', '0', false], off, off]);
+    await click('#sc-settings-tab-plugins');
+    await click('#sc-settings-tab-plugins');
+    expect(told.mock.calls).toEqual([['plugins']]);
+    expect(state()).toEqual([off, ['true', '0', false], off]);
     expect(find('sc-settings-appearance')).toBe(look);
-    expect(find('#sc-settings-panel-data').getAttribute('aria-labelledby')).toBe('sc-settings-tab-data');
+    expect(find('#sc-settings-panel-plugins').getAttribute('aria-labelledby')).toBe('sc-settings-tab-plugins');
   });
 
   it('saves the size and the font of the text, and says which one could not be', async () => {

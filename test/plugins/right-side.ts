@@ -7,7 +7,7 @@ import type { PluginLoader } from '../../src/plugins/host';
 const manifest: PluginManifest = {
   ...{ id: 'notes', version: '1.0.0', api: 1, app: '0.1.0', name: 'Notes', description: '', main: 'main.js', files: {}, styles: [], needs: [] },
   panels: [{ id: 'list', label: 'Notes', icon: 'list', side: 'right', under: false, shortcuts: [] }],
-  ...{ textTypes: [], views: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+  ...{ textTypes: [], views: [], bar: [], settings: [], welcome: [], shortcuts: [], editorPanels: [] },
 };
 
 /** The simulation, with this plugin installed. */

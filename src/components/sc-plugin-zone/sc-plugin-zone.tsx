@@ -1,13 +1,14 @@
 import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
+import type { Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
+import type { EditorPlace, PanelPlace, SettingsDialog, WelcomeScreen } from '../../plugins/api';
 import type { Point } from '../../plugins/host';
-import type { EditorPlace } from '../../plugins/api';
 import type { Filled } from '../../plugins/plugin';
 
 /**
- * A place of the window that a plugin fills: a view, a panel, a line of the bar, a section of the settings, a panel in the text. It starts
- * the plugin, waits for it without holding the window back, and says when it does not work. It is never moved: what the plugin puts there
- * would start again.
+ * A place of the window that a plugin fills: a view, a panel, a line of the bar, a section of the settings, an action of the welcome screen, a
+ * panel in the text. It starts the plugin, waits for it without holding the window back, and says when it does not work. It is never moved:
+ * what the plugin puts there would start again.
  */
 @Component({
   tag: 'sc-plugin-zone',
@@ -19,6 +20,7 @@ export class ScPluginZone {
   private filling?: Promise<void>;
   private isGone = false;
   private busy = false;
+  private waiting?: string;
 
   @Element() host!: HTMLElement;
 
@@ -33,6 +35,12 @@ export class ScPluginZone {
   @Event({ bubbles: false }) scZoneFailed!: EventEmitter<void>;
   /** A section of the settings has native dialogs open, or no longer has. */
   @Event({ bubbles: false }) scSettingsBusy!: EventEmitter<boolean>;
+  /** Something in a panel waits for the user: the sentence that says it. Undefined: nothing does. */
+  @Event({ bubbles: false }) scPanelWaiting!: EventEmitter<string | undefined>;
+  /** An action of the welcome screen has a project to open. */
+  @Event({ bubbles: false }) scActionProject!: EventEmitter<Project>;
+  /** It is over, without a project. */
+  @Event({ bubbles: false }) scActionClose!: EventEmitter<void>;
 
   componentDidLoad() {
     this.filling = this.fill();
@@ -41,6 +49,7 @@ export class ScPluginZone {
   disconnectedCallback() {
     this.isGone = true;
     this.setBusy(false);
+    this.setWaiting(undefined);
     this.filled?.empty();
   }
 
@@ -75,12 +84,23 @@ export class ScPluginZone {
     try {
       const registration = await plugin.use(kind, id);
       if (this.isGone) return;
-      const given = this.place ?? { setBusy: (busy: boolean) => !this.isGone && !this.failed && this.setBusy(busy) };
-      this.filled = plugin.fill<unknown>(registration, this.content!, given);
+      // Each kind has a part of it: see `api.ts`.
+      const window: SettingsDialog & PanelPlace & WelcomeScreen = {
+        setBusy: busy => this.works && this.setBusy(busy),
+        setWaiting: sentence => this.works && this.setWaiting(sentence),
+        openProject: project => this.works && this.scActionProject.emit(project),
+        close: () => this.works && this.scActionClose.emit(),
+      };
+      this.filled = plugin.fill<unknown>(registration, this.content!, this.place ?? window);
     } catch {
       return this.fail();
     }
     await this.focusContent();
+  }
+
+  /** What a plugin still does in a place that failed, or is gone, changes nothing. */
+  private get works() {
+    return !this.isGone && !this.failed;
   }
 
   private setBusy(busy: boolean) {
@@ -89,9 +109,16 @@ export class ScPluginZone {
     this.scSettingsBusy.emit(busy);
   }
 
+  private setWaiting(sentence: string | undefined) {
+    if (sentence === this.waiting) return;
+    this.waiting = sentence;
+    this.scPanelWaiting.emit(sentence);
+  }
+
   private fail() {
-    // What does not work does not keep the settings open.
+    // What does not work does not keep the settings open, nor asks for anything.
     this.setBusy(false);
+    this.setWaiting(undefined);
     this.failed = true;
     this.scZoneFailed.emit();
   }

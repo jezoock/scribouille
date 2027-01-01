@@ -10,7 +10,7 @@ import { declareTextType } from './text-types';
 /** How the files of the plugins are loaded. A test gives its own. */
 export type PluginLoader = Pick<Surroundings, 'importModule' | 'addStyle' | 'patience'>;
 
-type PointsOfWindow = 'views' | 'panels' | 'bar' | 'settings' | 'editorPanels';
+type PointsOfWindow = 'views' | 'panels' | 'bar' | 'settings' | 'welcome' | 'editorPanels';
 
 /** A point of a plugin that has a place in the window. */
 export type Point<Kind extends PointsOfWindow = PointsOfWindow> = PluginManifest[Kind][number] & {
@@ -36,7 +36,17 @@ export const pageLoader: PluginLoader = {
     }),
 };
 
-export type HostOptions = Pick<Surroundings, 'confirm' | 'announce' | 'report' | 'openSettings'> & { backend: Pick<Backend, 'llm' | 'git'> } & Partial<PluginLoader>;
+export type HostOptions = Pick<Surroundings, 'documents' | 'confirm' | 'announce' | 'report' | 'openSettings'> & {
+  backend: Pick<Backend, 'llm' | 'git'>;
+  entries: Pick<Surroundings['entries'], 'create'>;
+} & Partial<PluginLoader>;
+
+/** What is called until the function it gives is called. Each call has its own: the same function can listen twice. */
+const add = <Listener extends (value: never) => void>(listeners: Set<Listener>, listener: Listener) => {
+  const heard = ((value: never) => listener(value)) as Listener;
+  listeners.add(heard);
+  return () => void listeners.delete(heard);
+};
 
 export class PluginHost {
   /** All that are installed, those that are off or refused included. */
@@ -45,6 +55,7 @@ export class PluginHost {
   shortcuts: PluginShortcut[] = [];
   private readonly plugins = new Map<string, RunningPlugin>();
   private readonly listeners = new Set<(project: Project | null) => void>();
+  private readonly entriesListeners = new Set<() => void>();
   private openProject: Project | null = null;
 
   constructor(private readonly options: HostOptions) {}
@@ -59,7 +70,7 @@ export class PluginHost {
       await Promise.all(names.map(name => declareTextType(name, () => Promise.reject(new Error('The plugins are asleep')))));
       return;
     }
-    const { listeners } = this;
+    const { listeners, entriesListeners } = this;
     const project = () => this.openProject;
     const around: Surroundings = {
       ...pageLoader,
@@ -67,12 +78,8 @@ export class PluginHost {
       get project() {
         return project();
       },
-      onProject: listener => {
-        // Each call has its own: the same function can listen twice.
-        const heard = (project: Project | null) => listener(project);
-        listeners.add(heard);
-        return () => void listeners.delete(heard);
-      },
+      onProject: listener => add(listeners, listener),
+      entries: { ...this.options.entries, onChange: listener => add(entriesListeners, listener) },
     };
     for (const manifest of ready) this.plugins.set(manifest.id, new RunningPlugin(manifest, around));
     this.shortcuts = findShortcuts([...this.plugins.values()]);
@@ -111,5 +118,10 @@ export class PluginHost {
     if (project?.id === this.openProject?.id) return;
     this.openProject = project;
     [...this.listeners].forEach(listener => listener(project));
+  }
+
+  /** Something changed in the open project, for every plugin. */
+  entriesChanged() {
+    [...this.entriesListeners].forEach(listener => listener());
   }
 }

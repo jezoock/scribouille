@@ -4,7 +4,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import type { PanelPoint, Plugin, PluginManifest } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
-import type { Activate, EditorPanel, EditorPlace, PluginApi, SettingsDialog, View } from '../../plugins/api';
+import type { Activate, EditorPanel, EditorPlace, PanelPlace, PluginApi, SettingsDialog, View, WelcomeScreen } from '../../plugins/api';
 
 // The window with plugins of the test: their modules are functions, and nothing of them is on a disk.
 
@@ -40,6 +40,7 @@ const manifest = (id: string, changes: Partial<PluginManifest>): PluginManifest 
   panels: [],
   bar: [],
   settings: [],
+  welcome: [],
   shortcuts: [],
   editorPanels: [],
   files: {},
@@ -337,7 +338,6 @@ describe('the panels', () => {
     expect(find('.sc-app__side.--right').getAttribute('aria-label')).toBe(texts.rightPanel);
     // Under the documents, without a tab.
     await appears('#test-goal');
-    expect(visible('sc-github')).toBe(true);
     expect(steps.sort()).toEqual(['fill goal', 'fill list']);
 
     find('#sc-app-tab-notes--list').focus();
@@ -359,6 +359,37 @@ describe('the panels', () => {
     await appears('#test-list');
     expect([find('#test-list'), find('#test-more')]).toEqual([list, more]);
     expect(steps.sort()).toEqual(['fill goal', 'fill list', 'fill more']);
+  });
+
+  it.each(['fails', 'goes away'])('leaves no mark on the button of its side when one that waited %s', async reason => {
+    let place!: PanelPlace;
+    const mark = () => find('button[data-panel="left"]').dataset.waiting;
+    await mount([
+      [
+        manifest('notes', { panels: [panel('goal', 'Objectif', 'left', true)] }),
+        api =>
+          api.registerPanel('goal', {
+            mount: (_, given) => {
+              place = given;
+              place.setWaiting('Un objectif attend.');
+              if (reason === 'fails') throw new Error('no');
+            },
+          }),
+      ],
+    ]);
+    await expect.poll(() => !!place).toBe(true);
+    await shortcut('D');
+    await disappears('.sc-app__side.--left');
+    if (reason === 'fails') await expect.poll(notice).toContain(texts.pluginFailed('Plugin notes'));
+    else {
+      await expect.poll(mark).toBe('true');
+      find('.sc-app__under').remove();
+    }
+    await expect.poll(mark).toBeUndefined();
+    // What it still says changes nothing.
+    place.setWaiting('Encore un.');
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(mark()).toBeUndefined();
   });
 
   it('are found again at the next start', async () => {
@@ -769,6 +800,47 @@ describe('a panel in the text', () => {
     await shortcut('U');
     await userEvent.keyboard('Encore. ');
     await expect.poll(written).toContain('Encore. ');
+  });
+});
+
+describe('the welcome screen', () => {
+  const offers = (activate: Activate): [PluginManifest, Activate] => [manifest('samples', { welcome: [{ id: 'model', label: 'Partir d’un modèle…' }] }), activate];
+  const leave = async () => {
+    await shortcut('O');
+    await userEvent.click(page.getByRole('option', { name: texts.closeProject }));
+    await appears('[data-welcome="samples--model"]');
+  };
+
+  it('starts a plugin when its button is pressed, and opens the project that it gives', async () => {
+    let screen!: WelcomeScreen;
+    const steps: string[] = [];
+    const { backend, imports, project } = await mount([
+      offers(api => api.registerWelcome('model', { mount: (element, given) => ((screen = given), button('model', steps).mount(element)) })),
+    ]);
+    await leave();
+    expect(imports).toEqual([]);
+    await userEvent.click(find('[data-welcome="samples--model"]'));
+    await appears('#test-model');
+    screen.close();
+    await disappears('#test-model');
+    await hasFocus('[data-welcome="samples--model"]');
+    await userEvent.keyboard('{Enter}');
+    await appears('#test-model');
+    screen.openProject(await backend.projects.reopen(project.id));
+    await appears(text);
+    expect(steps).toEqual(['fill model', 'empty model', 'fill model', 'empty model']);
+  });
+
+  it('opens a project as usual while a plugin is slow, or when it fails', async () => {
+    await mount([offers(() => new Promise<never>(() => {}))], { patience: 500 });
+    await leave();
+    await userEvent.click(find('[data-welcome="samples--model"]'));
+    await appears('ds-alert p');
+    await hasFocus('[data-welcome="samples--model"]');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(find('.sc-welcome__project'));
+    await appears(text);
+    await writes();
   });
 });
 

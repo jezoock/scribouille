@@ -46,9 +46,6 @@ pub enum Need {
     Music,
 }
 
-/// The domains whose functions are still in the application, which needs them without any plugin. T35 (GitHub) takes its own out of this list.
-const ALWAYS_AWAKE: &[Need] = &[Need::Git];
-
 impl Need {
     fn of_domain(domain: &str) -> Option<Self> {
         match domain {
@@ -370,7 +367,6 @@ pub struct Plugins {
     folder: PathBuf,
     keys: Vec<&'static str>,
     source: Source,
-    always_awake: &'static [Need],
     /// Replaced as a whole after each change. The lock is never held during a read of the disk.
     installed: RwLock<Arc<Installed>>,
     /// Held while something changes in the folder.
@@ -392,7 +388,6 @@ impl Plugins {
             folder,
             keys,
             source,
-            always_awake: ALWAYS_AWAKE,
             installed: RwLock::new(Arc::new(installed)),
             changing: Mutex::default(),
             catalogue: Mutex::default(),
@@ -437,7 +432,7 @@ pub fn check_awake<R: Runtime>(app: &AppHandle<R>, domain: &str) -> Result<()> {
     };
     let is_awake = app
         .try_state::<Plugins>()
-        .is_some_and(|plugins| plugins.always_awake.contains(&need) || plugins.installed().needs(need));
+        .is_some_and(|plugins| plugins.installed().needs(need));
     if is_awake {
         Ok(())
     } else {

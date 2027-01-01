@@ -2,7 +2,7 @@
 
 How a plugin extends the application: what is true now, then what is still a draft, with the task that builds it. The reasons and the measures come from the trial (T26), whose prototype is at commit [`743921f`](https://github.com/jezoock/scribouille/commit/743921f8c37f0bf0ed70a71175937732421868b2).
 
-**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts, panels in the text. The first [official ones](#the-official-ones), the screenplay, the music and the review, are in `plugins/`. There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
+**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, buttons of the welcome screen, shortcuts, panels in the text. The [official ones](#the-official-ones), the screenplay, the music, the review and GitHub, are in `plugins/`. There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
 
 | What                                                 | Where                                                                      |
 | ---------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -109,6 +109,9 @@ export const activate: Activate = api => {
 - **It has 10 seconds to start**, and as much to save. After that it has failed: neither a document nor the user waits for it. What it does later is undone at once.
 - **It stops in the opposite order**: the function that `activate` gave, which still has everything, then its listeners, then its styles. Its module stays in memory and its elements stay defined, without a use: a page cannot forget them. So an update or a removal needs the page to load again.
 - **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and `api.report` gives what takes the message back once it is no longer true. **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up. **`api.openSettings(id)`** opens the settings on a section of the plugin.
+- **`api.documents`**: `use(path)` gives the live document of the tabs ([editor.md](editor.md#the-live-documents)), once it is read, and the plugin releases it. `saveAll()` saves everything before something else reads the files, and is false when something could not be, which the user sees. Never call it from `save()` of a view, which it waits for.
+- **`api.entries`**: `create(path, text)` makes a document that the tree then shows, and rejects with `alreadyExists` when the name is taken. `onChange(listener)` tells that the project changed, by the application or by another one, without what: a plugin that reads something again waits for a pause. `nameOf(path)` is the name that the tree shows. What the user types is not told: the event `kmInput` of the editor reaches the window.
+- **What a command rejects with** has its code in `reason.details`. A plugin does not import `src/backend/errors.ts`, which has all the texts of the application.
 - The errors and the native questions stay those of the application: **`api.errorText(reason)`** gives the text of an error, for a message where the user is. A plugin brings its own texts, in French, and never `src/i18n/fr.ts`.
 
 ### A text type
@@ -133,6 +136,7 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 | Panel    | `panels`: id, label, icon, `side`, `under`, `shortcuts` | At the `left` or at the `right`. From the first time it is seen, as long as the window                                       |
 | Bar      | `bar`: id, label                                        | In the bar, one beside the other. After the first display, also without a project. Filled again each time the bar comes back |
 | Settings | `settings`: id, label                                   | A tab after those of the application. From the first time it is shown until the settings close                               |
+| Welcome  | `welcome`: id, label                                    | A button of the welcome screen, and what it opens. Until the plugin closes it, or a project is open                          |
 | Shortcut | `shortcuts`: id, label, `keys`                          | In the whole window, also without a project, never while a dialog is open                                                    |
 | In text  | `editorPanels`: id, label, icon, `shortcut`             | A button beside the tabs, and [in the text](#a-panel-in-the-text). From the first press until its project closes             |
 
@@ -140,8 +144,11 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 - **Nothing is moved.** A view or a panel that is not seen is hidden, and goes on.
 - **A view** is chosen in the bar, or with its shortcut, which goes back to the text too. `view.save()` is called before the user leaves the view, and for each view of the project before the project or the window closes: false keeps the user there, so the view has to say why. An error, or no answer, is told and keeps nobody: the documents are saved by the application. The view that a project was left in is found again at the next start.
 - **A view must not write behind the editor**: it uses the live documents, and never gets `document_write`. When a document cannot be saved, the text comes back in the place of the view, with the message that says why.
-- **A panel** shares its side with the others, one at a time, under tabs that the arrows go through; alone, it has no tab. With `under`, it is always seen, under the others, as GitHub is. The right side is only there with a plugin that has a panel for it. The `shortcuts` of a panel (id, label, `keys`) are only listed: the panel listens to its own keys.
+- **A panel** shares its side with the others, one at a time, under tabs that the arrows go through; alone, it has no tab. With `under`, it is always seen with its side, under the others, as GitHub is; it is then filled as soon as a project is open, even if the side is folded, since it may have something to ask. The right side is only there with a plugin that has a panel for it. The `shortcuts` of a panel (id, label, `keys`) are only listed: the panel listens to its own keys.
 - **`focus()`** is called when the keyboard has to go there. Until then, the element of the application has it, so it is never lost.
+- **A panel where something waits for the user** calls `place.setWaiting(sentence)`, which `mount(element, place)` gives. While its side is out of sight, the button that shows it has a mark, described by the sentence, and so has the button that leaves the focus mode. `setWaiting(undefined)` takes it back, and so does a panel that fails.
+- **An action of the welcome screen** is a button that the application draws, so the plugin only starts when it is pressed. `mount(element, screen)` opens what it wants, most often a dialog, then calls `screen.openProject(project)`, or `screen.close()`, which gives the keyboard back to the button.
+- **A dialog of a plugin** is the one of the application, which has its rules for the keyboard, Escape and a click beside: `Dialog` and `openDialog` of `src/components/dialog.tsx`, with `dialog.scss`. They bring nothing else in the plugin. It stays on the screen when the side that holds it is hidden.
 - **A section of the settings** whose native dialogs are open calls `settings.setBusy(true)`, which `mount(element, settings)` gives: the settings stay there until `setBusy(false)`, or until this section fails or goes away.
 - **A place that cannot be filled** says so, and a view gives its place back to the text. The next time that the user asks for it, the plugin tries again.
 - **A shortcut is refused** when the application, the editor, the system, a panel of a plugin or a plugin before it has these keys (`shortcuts.ts`). The tab "Raccourcis" of the settings lists those of the plugins, and says what has the keys of one that is refused. Prefer `Mod-Shift` and a letter: with `Alt`, a Mac and a French keyboard type a character.
@@ -201,7 +208,7 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 
 ## Native code that sleeps
 
-`ipc.rs` refuses the commands of a domain (`llm::`, `git::`) with the error `asleep`, while no plugin that is ready asks for it in `needs`. `ALWAYS_AWAKE` in `plugins/mod.rs` has the domains that the application still uses by itself: `git`, until T35.
+`ipc.rs` refuses the commands of a domain (`llm::`, `git::`) with the error `asleep`, while no plugin that is ready asks for it in `needs`. The application uses none of them by itself: without a plugin, they all sleep.
 
 The choice of the program of the reviews and of the custom command is in the domain `llm` too, so a page without a plugin that reviews cannot even ask for a command. They stay in `settings.json`, as the first version wrote them, and nothing of the settings changes them: a plugin that comes back finds them.
 
@@ -237,8 +244,11 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 | `screenplay` | The type of the `.fountain`: `index.ts`, the lines that protect a document (`lines.ts`), its page (`style.scss`), its shortcuts in the manifest |
 | `music`      | The player mPlay3r: see [below](#the-music)                                                                                                     |
 | `review`     | The review of a text by a program of the user: see [proposals.md](proposals.md)                                                                 |
+| `github`     | The synchronisation with GitHub: see [below](#github)                                                                                           |
 
 `version` is `0.1.0` and `app` is `0.1.0` in their manifests, since an application refuses a plugin made for a later one. The release 0.2.0 (T39) puts `version` at `1.0.0` and `app` at `0.2.0`, once the application is at `0.2.0`: `0.1.0` has no plugins.
+
+The page of the application without them is 1574 kB on the disk, and the files of the four are 385 kB. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
 
 ### The music
 
@@ -255,6 +265,15 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 - **Files dropped on the window** do not reach the page: Tauri takes them. The player gets them in a browser only.
 - **Language**: the line and the settings are in French (`fr.ts`), the rest of the player is in English.
 - **Weight**: 188 kB of module (61 kB with gzip) and 38 kB of style, of which most is the player itself. The page of the application is 246 kB lighter without it, and its first display quicker.
+
+### GitHub
+
+`plugins/github/` is what the user sees of [git.md](git.md): the strip under the documents (`github-strip`) with the link (`github-link`) and the choice between two versions (`github-choice`), the button of the welcome screen (`github-clone`), and the section « GitHub » of the settings (`github-settings`). The native code, its questions and the texts of its errors stay in the application.
+
+- **The strip** is a new element for each project: nothing that it was told of another one is left. It reads `git.status` when its project opens, after `entries.onChange` (grouped), after a pause in the typing when nothing was to send, and after its own operations. Never the network without a click.
+- **Turned off, or removed**: `git` sleeps, and nothing of GitHub is on the screen but in the catalogue. The link and a merge that waits are in `.git`, which nobody touches: with the plugin again, the strip is as it was left.
+- **The strip and the section** tell each other what they change: a link made in one is at once in the other (`index.ts`).
+- **Weight**: 60 kB (20 kB with gzip). The page of the application is 41 kB lighter without it.
 
 ## Publishing
 
@@ -326,30 +345,19 @@ npx tauri signer generate -w "$HOME/scribouille-2.key"
 ```ts
 interface PluginApi {
   readonly documents: {
-    /** The same live document as in the tabs: one text, one autosave, one conflict. */
-    use(path: EntryPath): Promise<LiveDocument>;
     show(path: EntryPath): void;
-    saveAll(): Promise<boolean>;
   };
   readonly entries: {
     // The order and the pairs included: a view never computes them.
     tree(): Promise<Entry[]>;
-    onChange(listener: () => void): Stop;
-    create(…): Promise<EntryPath>;
     move(…): Promise<void>; // saves first, and the tags follow
     trash(…): Promise<boolean>; // asks the user, as the tree does
   };
 }
 ```
 
-- **`documents`** (T36): the live documents that the tabs and a view share are there, with the type `LiveDocument` ([editor.md](editor.md#the-live-documents)). A plugin does not get them yet.
-- **`entries`** (T36).
+- **`documents.show`** and the rest of **`entries`** (T36). `create` then also takes the place of the document in the order.
 - **`needs`** gets `llmApi` (T38: sends a text to a service, with the key in Rust).
-
-### Taking the last one out (T35)
-
-- The first version had the screenplay, the music, the review and GitHub in the application. Only GitHub is left.
-- In the trial, the page without the first four was 1469 kB on the disk in place of 1861 kB, and the binary for Linux 6.01 MB in place of 6.12 MB, before the loader and the download. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
 
 ### For other authors, later
 

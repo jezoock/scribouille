@@ -922,7 +922,7 @@ const plugin = (id: string, state: 'ready' | 'off', extension: string): Plugin =
     kind: state,
     manifest: {
       ...{ id, version: '1.0.0', api: 1, app: '0.1.0', name: id, description: id, main: 'main.js', styles: [], files: {} },
-      ...{ needs: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+      ...{ needs: [], views: [], panels: [], bar: [], settings: [], welcome: [], shortcuts: [], editorPanels: [] },
       textTypes: [{ name: id, extensions: [extension], label: id, newLabel: id, icon: 'doc', shortcuts: [] }],
     },
   },

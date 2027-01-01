@@ -1,6 +1,6 @@
 # Git
 
-How `src-tauri/src/git/` keeps the rules GIT of [contracts.md](contracts.md), with the `git` and the accounts of the computer.
+How `src-tauri/src/git/` keeps the rules GIT of [contracts.md](contracts.md), with the `git` and the accounts of the computer. What the user sees is the plugin [GitHub](plugins.md#github): without it, every command of this page is refused (`asleep`), so git never runs, and the `.git` of a project that is linked stays as it is, a merge that waits included.
 
 | File            | What                                                                       |
 | --------------- | -------------------------------------------------------------------------- |
