@@ -24,6 +24,7 @@ const manifest = (id: string, changes: Partial<PluginManifest> = {}): PluginMani
   panels: [],
   bar: [],
   settings: [],
+  welcome: [],
   shortcuts: [],
   editorPanels: [],
   files: {},
@@ -44,8 +45,12 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
   const confirm = vi.fn(async () => true);
   const report = vi.fn();
   const openSettings = vi.fn();
+  const documents = { use: vi.fn(), saveAll: vi.fn(async () => true) };
+  const entries = { create: vi.fn(async () => {}) };
   const host = new PluginHost({
     backend,
+    documents,
+    entries,
     confirm,
     announce,
     report,
@@ -62,7 +67,7 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
     },
   });
   await host.load(plugins, options);
-  return { host, backend, steps, confirm, announce, report, openSettings };
+  return { host, backend, steps, documents, entries, confirm, announce, report, openSettings };
 };
 
 const view = { mount: () => {} };

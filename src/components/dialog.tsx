@@ -14,7 +14,7 @@ interface Props {
 let pressed: EventTarget | null = null;
 
 /**
- * The frame of the dialogs of GitHub and of the settings: a native modal dialog, which keeps the keyboard and the pointer in it. The component opens it
+ * The frame of the dialogs of the settings and of the plugins: a native modal dialog, which keeps the keyboard and the pointer in it. The component opens it
  * with `openDialog`, once it is in the page.
  */
 export const Dialog: FunctionalComponent<Props> = ({ id, title, onClose, busy, wide }, children) => {

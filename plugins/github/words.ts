@@ -1,9 +1,6 @@
 // What the interface says of the state of the synchronisation. No state, no page.
-import { toBackendError, errorText } from '../../backend/errors';
-import type { GitStatus, SyncProgress } from '../../backend/generated';
-import { fr } from '../../i18n/fr';
-
-const texts = fr.github;
+import type { CommandError, GitStatus, SyncProgress } from '../../src/backend/generated';
+import { fr as texts } from './fr';
 
 export type Linked = Extract<GitStatus, { kind: 'repository' }>;
 
@@ -36,9 +33,12 @@ export interface Failure {
   help?: HelpKind;
 }
 
-/** A failure of a command of GitHub, with the way out when there is one. */
-export const failureOf = (reason: unknown): Failure => {
-  const { code } = toBackendError(reason).details;
+/** What a command of the application rejected with. Undefined when it is something else. */
+export const errorOf = (reason: unknown) => (reason as { details?: CommandError } | undefined)?.details;
+
+/** A failure of a command of GitHub, with the way out when there is one. `errorText`: the one of the application. */
+export const failureOf = (reason: unknown, errorText: (reason: unknown) => string): Failure => {
+  const code = errorOf(reason)?.code;
   const help = code === 'gitSignedOut' ? 'signedOut' : code === 'gitUnavailable' || code === 'gitTooOld' ? 'install' : undefined;
   const safe = code === 'gitOffline' || code === 'gitFailed' ? ` ${texts.safeHere}` : '';
   return { text: errorText(reason) + safe, help };

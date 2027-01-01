@@ -2,23 +2,29 @@ import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, h }
 import type { Backend } from '../../backend/backend';
 import type { Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
+import type { Point } from '../../plugins/host';
 import type { ErrorDetail } from '../../zones';
 import { NewProject, enterProject, failedContext, recentProjects, type ProjectChoice } from '../projects';
 
-/** What is shown without an open project: open a folder, get one from GitHub, create a project, or take up a recent one. */
+/** What is shown without an open project: open a folder, create a project, take up a recent one, or what the plugins offer. */
 @Component({
   tag: 'sc-welcome',
   styleUrl: 'sc-welcome.scss',
 })
 export class ScWelcome {
   private busy = false;
+  /** The action that was just closed: its button takes the keyboard back. */
+  private closed?: Point<'welcome'>;
 
   @Element() host!: HTMLElement;
 
   @Prop() backend!: Backend;
+  /** What the plugins offer. */
+  @Prop() actions: Point<'welcome'>[] = [];
 
   @State() recent: Project[] = [];
-  @State() cloning = false;
+  /** The action of a plugin that is open. */
+  @State() action?: Point<'welcome'>;
 
   @Event() scProjectOpen!: EventEmitter<Project>;
   @Event() scError!: EventEmitter<ErrorDetail>;
@@ -50,13 +56,21 @@ export class ScWelcome {
     }
   }
 
-  private closeClone() {
-    this.host.querySelector('dialog')?.close?.();
-    this.cloning = false;
-    this.host.querySelector<HTMLElement>('[data-action="clone"]')?.focus();
+  private closeAction(action: Point<'welcome'>) {
+    this.closed = action;
+    this.action = undefined;
+  }
+
+  componentDidRender() {
+    console.log('R', this.closed, !!this.action);
+    // A dialog that is still in the page keeps the keyboard.
+    if (this.action || !this.closed) return;
+    this.host.querySelector<HTMLElement>(`[data-welcome="${this.closed.key}"]`)?.focus();
+    this.closed = undefined;
   }
 
   render() {
+    const { action } = this;
     return (
       <Host>
         <div class="sc-welcome__body">
@@ -66,11 +80,20 @@ export class ScWelcome {
           <ds-trigger type="button" mods="stl-1" onClick={() => this.enter({ kind: 'open' })}>
             {texts.openFolder}
           </ds-trigger>
-          <ds-trigger type="button" mods="stl-2" data-action="clone" onClick={() => (this.cloning = true)}>
-            {texts.github.cloneOffer}
-          </ds-trigger>
-          {/* The project it opens is told to the window like the others: its event goes up through this component. */}
-          {this.cloning && <sc-github-clone backend={this.backend} onScClose={() => this.closeClone()}></sc-github-clone>}
+          {this.actions.map(point => (
+            <ds-trigger key={point.key} type="button" mods="stl-2" data-welcome={point.key} onClick={() => (this.action = point)}>
+              {point.label}
+            </ds-trigger>
+          ))}
+          {action && (
+            <sc-plugin-zone
+              key={`open-${action.key}`}
+              point={action}
+              onScActionProject={(event: CustomEvent<Project>) => this.scProjectOpen.emit(event.detail)}
+              onScActionClose={() => this.closeAction(action)}
+              onScZoneFailed={() => this.closeAction(action)}
+            />
+          )}
 
           <NewProject class="sc-welcome__create" onCreate={name => this.enter({ kind: 'create', name })} />
 

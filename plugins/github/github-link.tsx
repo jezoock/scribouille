@@ -1,22 +1,19 @@
 import { Component, Element, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
-import type { Backend } from '../../backend/backend';
-import { errorText } from '../../backend/errors';
-import type { Project } from '../../backend/generated';
-import { fr } from '../../i18n/fr';
-import { Dialog, openDialog } from '../dialog';
-import { RepositoryField, readField } from '../sc-github/repository-field';
-
-const texts = fr.github;
+import type { Project } from '../../src/backend/generated';
+import { Dialog, openDialog } from '../../src/components/dialog';
+import type { PluginApi } from '../../src/plugins/api';
+import { fr as texts } from './fr';
+import { RepositoryField, readField } from './repository-field';
 
 /** The dialog that links the project to a repository, then offers the first synchronisation, which it does not start itself. */
 @Component({
-  tag: 'sc-github-link',
-  styleUrls: ['../dialog.scss', '../sc-github/dialog.scss'],
+  tag: 'github-link',
+  styleUrls: ['../../src/components/dialog.scss', 'dialog.scss'],
 })
-export class ScGithubLink {
+export class GithubLink {
   @Element() host!: HTMLElement;
 
-  @Prop() backend!: Backend;
+  @Prop() api!: PluginApi;
   @Prop() project!: Project;
   /** The repository the project is linked to, or ''. */
   @Prop() current = '';
@@ -34,7 +31,7 @@ export class ScGithubLink {
   @State() linked?: string;
 
   /** The dialog is over. The detail: whether the user asks for the synchronisation now. */
-  @Event() scClose!: EventEmitter<boolean>;
+  @Event() githubClose!: EventEmitter<boolean>;
 
   componentWillLoad() {
     this.value = this.current;
@@ -57,17 +54,17 @@ export class ScGithubLink {
     this.busy = true;
     try {
       // False: the user gave up in the question of the system.
-      if (await this.backend.git.link(this.project.id, repository)) {
+      if (await this.api.native.git!.link(this.project.id, repository)) {
         if (this.offerSync) this.linked = repository;
-        else this.scClose.emit(false);
+        else this.githubClose.emit(false);
       }
     } catch (reason) {
-      this.error = errorText(reason);
+      this.error = this.api.errorText(reason);
     }
     this.busy = false;
   };
 
-  private readonly close = () => this.scClose.emit(false);
+  private readonly close = () => this.githubClose.emit(false);
 
   private renderForm() {
     return (
@@ -79,9 +76,9 @@ export class ScGithubLink {
         </p>
         <p>{texts.mustExist}</p>
         {this.waiting && <p>{texts.choicesDropped}</p>}
-        <details class="sc-github__help">
+        <details class="github__help">
           <summary>{texts.createSummary}</summary>
-          <ol class="sc-github__steps">
+          <ol class="github__steps">
             {texts.createSteps.map(step => (
               <li>{step}</li>
             ))}
@@ -92,7 +89,7 @@ export class ScGithubLink {
         </p>
         <div class="sc-dialog__buttons">
           <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={this.close}>
-            {fr.cancel}
+            {texts.cancel}
           </ds-trigger>
           <ds-trigger type="button" mods="stl-1" data-answer="confirm" onClick={this.link}>
             {texts.link}
@@ -111,7 +108,7 @@ export class ScGithubLink {
           <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={this.close}>
             {texts.later}
           </ds-trigger>
-          <ds-trigger type="button" mods="stl-1" data-answer="confirm" onClick={() => this.scClose.emit(true)}>
+          <ds-trigger type="button" mods="stl-1" data-answer="confirm" onClick={() => this.githubClose.emit(true)}>
             {texts.sync}
           </ds-trigger>
         </div>
@@ -123,7 +120,7 @@ export class ScGithubLink {
     return (
       <Host>
         <Dialog
-          id="sc-github-link-title"
+          id="github-link-title"
           title={this.current ? texts.change : texts.linkTitle}
           busy={this.busy}
           // Linked already: closing is "later".

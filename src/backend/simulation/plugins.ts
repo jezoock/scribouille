@@ -7,7 +7,7 @@ import { fail, type State } from './state';
 /** It adds nothing: its files are not there. */
 const manifestOf = ({ id, version, name, description, needs }: AvailablePlugin): PluginManifest => ({
   ...{ id, version, name, description, needs, api: 1, app: '0.1.0', main: 'main.js', styles: [], files: {} },
-  ...{ textTypes: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] },
+  ...{ textTypes: [], views: [], panels: [], bar: [], settings: [], welcome: [], shortcuts: [], editorPanels: [] },
 });
 
 export const simulatePlugins = (state: State): Plugins => {

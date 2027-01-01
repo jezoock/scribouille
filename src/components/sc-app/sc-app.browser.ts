@@ -156,8 +156,8 @@ describe('sc-app', () => {
       expect(find('h1').textContent).toBe(texts.appName);
       expect(find('ds-field label').textContent).toContain(texts.newProject);
 
-      // Past the project of GitHub, the name of a new one.
-      await userEvent.keyboard('{Tab}{Tab}');
+      // The name of a new project.
+      await userEvent.keyboard('{Tab}');
       await userEvent.keyboard('Nouvelles{Enter}');
       await expect.poll(() => find('h1').textContent).toBe('Nouvelles');
       await hasFocus(() => find('.sc-editor__empty'));

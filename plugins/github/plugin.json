@@ -1,0 +1,12 @@
+{
+  "id": "github",
+  "version": "0.1.0",
+  "api": 1,
+  "app": "0.1.0",
+  "name": "GitHub",
+  "description": "Synchroniser un projet avec GitHub, pour le retrouver sur un autre ordinateur",
+  "needs": ["git"],
+  "panels": [{ "id": "sync", "label": "Synchronisation avec GitHub", "icon": "refresh", "side": "left", "under": true }],
+  "settings": [{ "id": "github", "label": "GitHub" }],
+  "welcome": [{ "id": "clone", "label": "Récupérer un projet depuis GitHub…" }]
+}

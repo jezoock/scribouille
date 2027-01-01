@@ -1,3 +1,3 @@
-export type SettingsTab = 'appearance' | 'ai' | 'data' | 'plugins' | 'shortcuts';
+export type SettingsTab = 'appearance' | 'ai' | 'plugins' | 'shortcuts';
 
-export const settingsTabs: SettingsTab[] = ['appearance', 'ai', 'data', 'plugins', 'shortcuts'];
+export const settingsTabs: SettingsTab[] = ['appearance', 'ai', 'plugins', 'shortcuts'];

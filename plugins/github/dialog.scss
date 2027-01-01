@@ -1,0 +1,24 @@
+// What the dialogs of GitHub hold.
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+.github__help {
+  margin-block-end: ds.ds-spacing(2);
+
+  summary {
+    cursor: pointer;
+    color: var(--sc-color-accent);
+  }
+}
+
+.github__steps {
+  margin: ds.ds-spacing(2) 0;
+  padding-inline-start: ds.ds-spacing(5);
+
+  li {
+    margin-block-end: ds.ds-spacing(1);
+  }
+}
+
+.sc-dialog .github__state {
+  color: var(--sc-color-ink-muted);
+}

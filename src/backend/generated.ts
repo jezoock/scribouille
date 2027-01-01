@@ -200,7 +200,11 @@ bar: Array<PluginPoint>,
 /**
  * Its sections of the settings.
  */
-settings: Array<PluginPoint>, shortcuts: Array<ShortcutPoint>, editorPanels: Array<EditorPanelPoint>, 
+settings: Array<PluginPoint>, 
+/**
+ * What it offers on the welcome screen, as a button: a way to get a project.
+ */
+welcome: Array<PluginPoint>, shortcuts: Array<ShortcutPoint>, editorPanels: Array<EditorPanelPoint>, 
 /**
  * Every file that the page may load, with its SHA-256.
  */

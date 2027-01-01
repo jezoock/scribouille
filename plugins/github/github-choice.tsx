@@ -1,15 +1,13 @@
 import { Component, Element, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
-import type { Backend } from '../../backend/backend';
-import { errorText, toBackendError } from '../../backend/errors';
-import type { Conflict, ConflictSide, EntryPath, GitStatus, OtherVersion, Project } from '../../backend/generated';
-import { differences, fold, type Block, type Line } from '../../differences';
-import { fr } from '../../i18n/fr';
-import { copyPaths, nameOf, shortNameOf, typeOfName } from '../../names';
-import type { EntryCreatedDetail } from '../../zones';
-import { Dialog, openDialog } from '../dialog';
-import { dateText } from '../sc-github/words';
+import type { Conflict, ConflictSide, EntryPath, GitStatus, OtherVersion, Project } from '../../src/backend/generated';
+import { Dialog, openDialog } from '../../src/components/dialog';
+import { differences, fold, type Block, type Line } from '../../src/differences';
+import { copyPaths } from '../../src/names';
+import type { PluginApi } from '../../src/plugins/api';
+import { fr } from './fr';
+import { dateText, errorOf } from './words';
 
-const texts = fr.github.choice;
+const texts = fr.choice;
 
 type Keep = ConflictSide | 'both';
 
@@ -24,10 +22,10 @@ interface Versions {
  * before it reads and before it writes, and asks again before a choice that removes the document.
  */
 @Component({
-  tag: 'sc-github-choice',
-  styleUrls: ['../dialog.scss', '../sc-github/dialog.scss', 'sc-github-choice.scss'],
+  tag: 'github-choice',
+  styleUrls: ['../../src/components/dialog.scss', 'dialog.scss', 'github-choice.scss'],
 })
-export class ScGithubChoice {
+export class GithubChoice {
   /** The copy of the other version, once made: it is made once. */
   private copy?: EntryPath;
   private blocks: Block[] = [];
@@ -35,10 +33,9 @@ export class ScGithubChoice {
 
   @Element() host!: HTMLElement;
 
-  @Prop() backend!: Backend;
+  @Prop() api!: PluginApi;
   @Prop() project!: Project;
   @Prop() conflict!: Conflict;
-  @Prop() save!: () => Promise<boolean>;
 
   @State() versions?: Versions;
   @State() busy = false;
@@ -46,10 +43,9 @@ export class ScGithubChoice {
   /** The choice that removes the document, which the user is asked to confirm. */
   @State() removal?: ConflictSide;
 
-  @Event() scClose!: EventEmitter<void>;
+  @Event() githubClose!: EventEmitter<void>;
   /** A version is kept: the state that the backend gives, and what to say of a copy. */
-  @Event() scResolved!: EventEmitter<{ status: GitStatus; note?: string }>;
-  @Event() scEntryCreated!: EventEmitter<EntryCreatedDetail>;
+  @Event() githubResolved!: EventEmitter<{ status: GitStatus; note?: string }>;
 
   componentWillLoad() {
     void this.load();
@@ -60,52 +56,54 @@ export class ScGithubChoice {
   }
 
   private get name() {
-    return shortNameOf(nameOf(this.conflict.path));
+    return this.api.entries.nameOf(this.conflict.path);
   }
 
   private async load() {
-    const { documents, git } = this.backend;
+    const { documents, native } = this.api;
     const { path, kind } = this.conflict;
     try {
-      // What is typed and not saved is part of the version of the user.
-      if (!(await this.save())) {
+      // The choice is between two files.
+      if (!(await documents.saveAll())) {
         this.error = texts.notSaved;
         return;
       }
-      const mine =
-        kind === 'removedHere'
-          ? null
-          : await documents.read(this.project.id, path).then(
-              ({ text }) => text,
-              (reason: unknown) => {
-                // A picture, or another file that the application does not show.
-                if (['notEditable', 'notUtf8', 'tooLarge'].includes(toBackendError(reason).details.code)) return null;
-                throw reason;
-              },
-            );
-      const other = await git.otherVersion(this.project.id, path);
+      const mine = kind === 'removedHere' ? null : await this.readMine();
+      const other = await native.git!.otherVersion(this.project.id, path);
       if (mine !== null && other.text !== null) this.blocks = differences(mine, other.text);
       this.versions = { mine, other };
     } catch (reason) {
-      this.error = errorText(reason);
+      this.error = this.api.errorText(reason);
+    }
+  }
+
+  /** Null: a picture, or another file that the application does not show. */
+  private async readMine() {
+    try {
+      const document = await this.api.documents.use(this.conflict.path);
+      const { text } = document;
+      document.release();
+      return text;
+    } catch (reason) {
+      if (['notEditable', 'notUtf8', 'tooLarge'].includes(errorOf(reason)?.code ?? '')) return null;
+      throw reason;
     }
   }
 
   /** Puts the other version in a new document next to this one, at the first free name. */
   private async copyOther() {
-    const { documents, git } = this.backend;
+    const { entries, native } = this.api;
     const { path } = this.conflict;
-    const { text } = await git.otherVersion(this.project.id, path);
+    const { text } = await native.git!.otherVersion(this.project.id, path);
     if (text === null) return false;
     for (const to of copyPaths(path, texts.otherName)) {
       try {
-        await documents.create(this.project.id, to, text);
+        await entries.create(to, text);
       } catch (reason) {
-        if (toBackendError(reason).details.code === 'alreadyExists') continue;
+        if (errorOf(reason)?.code === 'alreadyExists') continue;
         throw reason;
       }
       this.copy = to;
-      this.scEntryCreated.emit({ path: to });
       return true;
     }
     return false;
@@ -117,16 +115,16 @@ export class ScGithubChoice {
     this.error = undefined;
     const { path } = this.conflict;
     try {
-      if (!(await this.save())) this.error = texts.notSaved;
+      if (!(await this.api.documents.saveAll())) this.error = texts.notSaved;
       else if (choice === 'both' && !this.copy && !(await this.copyOther())) this.error = texts.noCopy;
       else {
-        const status = await this.backend.git.resolve(this.project.id, path, choice === 'theirs' ? 'theirs' : 'mine');
-        this.scResolved.emit({ status, note: this.copy && texts.copyMade(shortNameOf(nameOf(this.copy))) });
+        const status = await this.api.native.git!.resolve(this.project.id, path, choice === 'theirs' ? 'theirs' : 'mine');
+        this.githubResolved.emit({ status, note: this.copy && texts.copyMade(this.api.entries.nameOf(this.copy)) });
         return;
       }
     } catch (reason) {
       // The copy stays, and nothing else was changed.
-      this.error = [errorText(reason), this.copy && texts.copyKept(shortNameOf(nameOf(this.copy)))].filter(Boolean).join(' ');
+      this.error = [this.api.errorText(reason), this.copy && texts.copyKept(this.api.entries.nameOf(this.copy))].filter(Boolean).join(' ');
     }
     this.removal = undefined;
     this.busy = false;
@@ -152,25 +150,25 @@ export class ScGithubChoice {
   }
 
   private renderLine(line: Line) {
-    return <span class="sc-github__line">{line.length ? line.map(({ text, changed }) => (changed ? <mark>{text}</mark> : text)) : '\u00a0'}</span>;
+    return <span class="github__line">{line.length ? line.map(({ text, changed }) => (changed ? <mark>{text}</mark> : text)) : '\u00a0'}</span>;
   }
 
   private renderSide(lines: Line[], label: string, side: 'mine' | 'theirs') {
     return (
-      <div class={`sc-github__side --${side}`}>
-        <span class="sc-github__label">{label}</span>
-        {lines.length ? lines.map(line => this.renderLine(line)) : <span class="sc-github__line sc-github__nothing">{texts.nothing}</span>}
+      <div class={`github__side --${side}`}>
+        <span class="github__label">{label}</span>
+        {lines.length ? lines.map(line => this.renderLine(line)) : <span class="github__line github__nothing">{texts.nothing}</span>}
       </div>
     );
   }
 
   private renderSame(lines: string[], first: boolean, last: boolean) {
     const { before, left, after } = fold(lines, first, last);
-    const line = (text: string) => <span class="sc-github__line">{text || '\u00a0'}</span>;
+    const line = (text: string) => <span class="github__line">{text || '\u00a0'}</span>;
     return (
-      <div class="sc-github__same">
+      <div class="github__same">
         {before.map(line)}
-        {left.length > 0 && <span class="sc-github__skipped">{texts.sameLines(left.length)}</span>}
+        {left.length > 0 && <span class="github__skipped">{texts.sameLines(left.length)}</span>}
         {after.map(line)}
       </div>
     );
@@ -181,14 +179,14 @@ export class ScGithubChoice {
     if (mine === null || theirs === null) {
       const text = (mine ?? theirs)!;
       return (
-        <div class="sc-github__comparison --single" tabindex="0" role="group" aria-label={mine === null ? texts.there : texts.here}>
-          <div class="sc-github__same">
-            <span class="sc-github__label">{mine === null ? texts.there : texts.here}</span>
+        <div class="github__comparison --single" tabindex="0" role="group" aria-label={mine === null ? texts.there : texts.here}>
+          <div class="github__same">
+            <span class="github__label">{mine === null ? texts.there : texts.here}</span>
             {text
               .replace(/\n$/, '')
               .split('\n')
               .map(line => (
-                <span class="sc-github__line">{line || '\u00a0'}</span>
+                <span class="github__line">{line || '\u00a0'}</span>
               ))}
           </div>
         </div>
@@ -197,10 +195,10 @@ export class ScGithubChoice {
     const identical = this.blocks.every(block => !block.changed);
     return [
       identical && <p>{texts.identical}</p>,
-      <div class="sc-github__comparison" tabindex="0" role="group" aria-label={texts.comparison}>
+      <div class="github__comparison" tabindex="0" role="group" aria-label={texts.comparison}>
         {this.blocks.map((block, index) =>
           block.changed ? (
-            <div class="sc-github__passage">
+            <div class="github__passage">
               {this.renderSide(block.before, texts.here, 'mine')}
               {this.renderSide(block.after, texts.there, 'theirs')}
             </div>
@@ -216,7 +214,7 @@ export class ScGithubChoice {
     const { kind } = this.conflict;
     const textless = kind === 'removedHere' ? other.text === null : mine === null || (kind !== 'removedThere' && other.text === null);
     return [
-      <dl class="sc-github__dates">
+      <dl class="github__dates">
         <div>
           <dt>{texts.here}</dt>
           <dd>{other.changedHere === null ? texts.removed : texts.changedOn(dateText(other.changedHere))}</dd>
@@ -245,11 +243,11 @@ export class ScGithubChoice {
   }
 
   private renderButtons() {
-    const { kind, path } = this.conflict;
+    const { kind } = this.conflict;
     const { versions, removal } = this;
     if (removal)
       return [
-        <p class="sc-github__question" role="alert">
+        <p class="github__question" role="alert">
           <strong>{(kind === 'removedThere' ? texts.confirmRemoveHere : texts.confirmRemoveThere)(this.name)}</strong> {texts.confirmText}
         </p>,
         <div class="sc-dialog__buttons">
@@ -267,12 +265,12 @@ export class ScGithubChoice {
           {this.renderButton(texts.remove, () => this.keep(removal), 'remove')}
         </div>,
       ];
-    const both = kind === 'bothChanged' && versions?.other.text != null && !!typeOfName(nameOf(path));
+    const both = kind === 'bothChanged' && versions?.other.text != null;
     return [
-      versions && <p class="sc-github__note">{texts.kept}</p>,
+      versions && <p class="github__note">{texts.kept}</p>,
       <div class="sc-dialog__buttons">
-        <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={() => !this.busy && this.scClose.emit()}>
-          {versions ? fr.github.later : fr.github.close}
+        <ds-trigger type="button" mods="stl-2" data-answer="cancel" onClick={() => !this.busy && this.githubClose.emit()}>
+          {versions ? fr.later : fr.close}
         </ds-trigger>
         {versions &&
           kind === 'bothChanged' && [
@@ -300,13 +298,13 @@ export class ScGithubChoice {
     return (
       <Host>
         <Dialog
-          id="sc-github-choice-title"
+          id="github-choice-title"
           title={(this.conflict.kind === 'bothChanged' ? texts.title : texts.removedTitle)(this.name)}
           busy={this.busy}
           wide
-          onClose={() => this.scClose.emit()}
+          onClose={() => this.githubClose.emit()}
         >
-          <p class="sc-github__path">{this.conflict.path}</p>
+          <p class="github__path">{this.conflict.path}</p>
           <p>{texts.intro[this.conflict.kind]}</p>
           {versions ? this.renderVersions(versions) : !error && <p>{texts.loading}</p>}
           <p class="sc-dialog__error" role="status">

@@ -1,19 +1,17 @@
 import { h, render } from '@stencil/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { BackendError, errorText } from '../../backend/errors';
-import { createSimulation } from '../../backend/simulation/simulation';
-import { fr } from '../../i18n/fr';
-import './sc-github-clone';
-
-const texts = fr.github;
+import { BackendError, errorText } from '../../src/backend/errors';
+import { createSimulation } from '../../src/backend/simulation/simulation';
+import { pluginApi } from '../../test/plugins/api';
+import { fr as texts } from './fr';
+import './github-clone';
 
 const mount = async () => {
   const backend = createSimulation();
+  const { api } = await pluginApi(backend, ['git']);
   const opened = vi.fn();
   const closed = vi.fn();
-  const { root, waitForChanges } = await render(
-    <sc-github-clone backend={backend} onScProjectOpen={(event: CustomEvent) => opened(event.detail)} onScClose={closed}></sc-github-clone>,
-  );
+  const { root, waitForChanges } = await render(<github-clone api={api} onGithubProject={(event: CustomEvent) => opened(event.detail)} onGithubClose={closed}></github-clone>);
   const settle = async () => {
     for (let turn = 0; turn < 3; turn++) {
       await new Promise(resolve => setTimeout(resolve));
@@ -32,7 +30,7 @@ const mount = async () => {
   return { root, backend, opened, closed, find, settle, submit };
 };
 
-describe('sc-github-clone', () => {
+describe('github-clone', () => {
   it('gets the repository that is typed or pasted, and opens the project', async () => {
     const { backend, opened, submit } = await mount();
     const clone = vi.spyOn(backend.git, 'clone');

@@ -2,10 +2,11 @@
 // `plugin.json` are in src/backend/generated.ts (`PluginManifest`).
 import type { TextType } from 'k-meleon';
 import type { Git, Llm } from '../backend/backend';
-import type { Project } from '../backend/generated';
+import type { EntryPath, Project } from '../backend/generated';
 import type { Line } from '../components/sc-editor/rewriting';
+import type { LiveDocument } from '../documents/live-document';
 
-export type { Line };
+export type { Line, LiveDocument };
 
 /** Undoes something. */
 export type Stop = () => void;
@@ -40,9 +41,38 @@ export interface SettingsDialog {
   setBusy(busy: boolean): void;
 }
 
+/**
+ * What a button of the welcome screen opens: most often a dialog. It is there until the plugin closes it, or a project is open. The button
+ * comes from the manifest.
+ */
+export interface WelcomeAction {
+  mount(element: HTMLElement, screen: WelcomeScreen): void | Stop;
+}
+
+/** What the welcome screen gives to an action. */
+export interface WelcomeScreen {
+  /** Opens this project in the window, as if the user had chosen its folder. */
+  openProject(project: Project): void;
+  /** The user gave up: the keyboard goes back to the button. */
+  close(): void;
+}
+
 export interface Focusable extends Mounted {
   /** Takes the keyboard. Without it, the element of the application has it. */
   focus?(): void;
+}
+
+export interface Panel extends Pick<Focusable, 'focus'> {
+  mount(element: HTMLElement, place: PanelPlace): void | Stop;
+}
+
+/** What the window gives to a panel. */
+export interface PanelPlace {
+  /**
+   * Something in the panel waits for the user, which this sentence says. The button that shows its side has a mark, with the sentence, while
+   * the side is hidden. `undefined`: nothing waits any more.
+   */
+  setWaiting(sentence: string | undefined): void;
 }
 
 export interface View extends Focusable {
@@ -71,9 +101,10 @@ export interface PluginApi {
   registerTextType(type: TextType, options?: TextTypeOptions): void;
   /** In the place of the tree and of the text. */
   registerView(id: string, view: View): void;
-  registerPanel(id: string, panel: Focusable): void;
+  registerPanel(id: string, panel: Panel): void;
   registerBar(id: string, bar: Mounted): void;
   registerSettings(id: string, section: Section): void;
+  registerWelcome(id: string, action: WelcomeAction): void;
   registerShortcut(id: string, run: () => void): void;
   /** In the text of a document. */
   registerEditorPanel(id: string, panel: Focusable): void;
@@ -82,6 +113,27 @@ export interface PluginApi {
   readonly project: Project | null;
   /** Tells each change of `project`, until the plugin stops. */
   onProject(listener: (project: Project | null) => void): Stop;
+
+  /** Those of the open project. */
+  readonly documents: {
+    /** The document at this path, once it is read: the same text, autosave and problem as in the tabs. Release it after. Rejects when it cannot be read. */
+    use(path: EntryPath): Promise<LiveDocument>;
+    /** Saves everything, before something else reads the files. False: something could not be saved, and the user sees what. Never from `save()` of a view. */
+    saveAll(): Promise<boolean>;
+  };
+
+  /** The tree of the open project. */
+  readonly entries: {
+    /** The name of an entry as the tree shows it: a document has no extension. */
+    nameOf(path: EntryPath): string;
+    /** Creates a document, which the tree then shows. Rejects with `alreadyExists` when something has this path. */
+    create(path: EntryPath, text: string): Promise<void>;
+    /**
+     * Tells that the project changed, whoever did it: a document, a folder, their order, a tag. Several changes may come together. What the
+     * user types is not told. Until the plugin stops.
+     */
+    onChange(listener: () => void): Stop;
+  };
 
   /** The native code that the manifest `needs`. */
   readonly native: { readonly llm?: Llm; readonly git?: Git };

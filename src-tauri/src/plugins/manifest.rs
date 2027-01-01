@@ -54,6 +54,9 @@ pub struct Manifest {
     /// Its sections of the settings.
     #[serde(default)]
     pub settings: Vec<PluginPoint>,
+    /// What it offers on the welcome screen, as a button: a way to get a project.
+    #[serde(default)]
+    pub welcome: Vec<PluginPoint>,
     #[serde(default)]
     pub shortcuts: Vec<ShortcutPoint>,
     #[serde(default)]
@@ -221,7 +224,7 @@ impl Manifest {
 
         // The id, the label, the icon and the keys of each point.
         type Fields<'a> = (&'a str, &'a str, Option<&'a str>, Option<&'a str>);
-        let points: [(&str, Vec<Fields>); 6] = [
+        let points: [(&str, Vec<Fields>); 7] = [
             (
                 "views",
                 self.views
@@ -243,6 +246,13 @@ impl Manifest {
             (
                 "settings",
                 self.settings
+                    .iter()
+                    .map(|at| (&*at.id, &*at.label, None, None))
+                    .collect(),
+            ),
+            (
+                "welcome",
+                self.welcome
                     .iter()
                     .map(|at| (&*at.id, &*at.label, None, None))
                     .collect(),

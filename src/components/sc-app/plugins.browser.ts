@@ -40,6 +40,7 @@ const manifest = (id: string, changes: Partial<PluginManifest>): PluginManifest 
   panels: [],
   bar: [],
   settings: [],
+  welcome: [],
   shortcuts: [],
   editorPanels: [],
   files: {},
@@ -337,7 +338,6 @@ describe('the panels', () => {
     expect(find('.sc-app__side.--right').getAttribute('aria-label')).toBe(texts.rightPanel);
     // Under the documents, without a tab.
     await appears('#test-goal');
-    expect(visible('sc-github')).toBe(true);
     expect(steps.sort()).toEqual(['fill goal', 'fill list']);
 
     find('#sc-app-tab-notes--list').focus();

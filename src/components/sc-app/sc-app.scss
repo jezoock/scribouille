@@ -188,7 +188,7 @@ sc-app {
   overflow-y: auto;
   background: var(--sc-color-surface-alt);
 
-  // The tree scrolls, the synchronisation stays under it.
+  // The tree scrolls, in its panel.
   &.--left {
     display: flex;
     flex-direction: column;
@@ -197,12 +197,6 @@ sc-app {
     > sc-documents {
       flex: 1;
       min-block-size: 0;
-      overflow-y: auto;
-    }
-
-    > sc-github {
-      flex: none;
-      max-block-size: 60%;
       overflow-y: auto;
     }
   }
@@ -239,6 +233,37 @@ sc-app {
 
   &:focus-visible {
     outline-offset: -2px;
+  }
+}
+
+// The panel that holds a dialog is hidden, by a window that became narrow for example: the dialog stays, or the page would be blocked with
+// nothing to answer.
+.sc-app__side[hidden]:has(dialog[open]),
+.sc-app__side > sc-plugin-zone[hidden]:has(dialog[open]) {
+  display: block;
+  position: absolute;
+  overflow: hidden;
+  inline-size: 0;
+  visibility: hidden;
+
+  dialog {
+    visibility: visible;
+  }
+}
+
+// A dot on the button that shows a side, while something waits for the user there, out of sight.
+sc-app .sc-icon-button[data-waiting] {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.3rem;
+    inset-inline-end: 0.3rem;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    border-radius: 50%;
+    background: var(--sc-color-accent);
   }
 }
 
