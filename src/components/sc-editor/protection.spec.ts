@@ -2,7 +2,7 @@ import { HtmlRenderer, Parser } from 'commonmark';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DocumentType } from '../../backend/generated';
 import commonmark from '../../../test/fixtures/commonmark.json';
-import { frontMatterOf, join, loadRewrite, protectionOf, split } from './protection';
+import { frontMatterOf, join, loadRewrite, protectionOf, rewriteText, split } from './protection';
 
 let rewrite: Awaited<ReturnType<typeof loadRewrite>>;
 
@@ -195,4 +195,20 @@ describe('the judgment of another reader of Markdown', () => {
     }
     expect(free).toBeGreaterThan(600);
   }, 30_000);
+});
+
+describe('a text that comes from elsewhere', () => {
+  const rich = { type: 'markdown', asIs: false } as const;
+
+  it('is written as the editor does, without what no text keeps', async () => {
+    expect(await rewriteText('* un\u0000\n* deux\n', rich)).toEqual({ text: '- un\n- deux' });
+  });
+
+  it('comes with the first line that the editor cannot keep', async () => {
+    expect((await rewriteText('Un.\n\n  Deux&nbsp;!', rich)).lost).toBe('Deux&nbsp;!');
+  });
+
+  it('is left as it is in a plain text and in the source', async () => {
+    expect(await rewriteText('* un\u0000\n<div>\n', { ...rich, asIs: true })).toEqual({ text: '* un\n<div>\n' });
+  });
 });
