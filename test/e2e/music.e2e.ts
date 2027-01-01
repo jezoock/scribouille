@@ -8,7 +8,7 @@ import { until } from './webdriver';
 
 declare global {
   interface Window {
-    __TAURI_INTERNALS__: { invoke(command: string): Promise<unknown> };
+    __TAURI_INTERNALS__: { invoke(command: string, parameters?: unknown): Promise<unknown> };
   }
 }
 
