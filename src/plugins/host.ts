@@ -18,8 +18,8 @@ export type Point<Kind extends 'views' | 'panels' | 'bar' | 'settings' = 'views'
   readonly plugin: RunningPlugin;
 };
 
-const page: PluginLoader = {
-  importModule: address => import(address),
+export const pageLoader: PluginLoader = {
+  importModule: address => import(/* @vite-ignore */ address),
   addStyle: address =>
     new Promise((resolve, reject) => {
       const link = document.createElement('link');
@@ -60,7 +60,7 @@ export class PluginHost {
     const { listeners } = this;
     const project = () => this.openProject;
     const around: Surroundings = {
-      ...page,
+      ...pageLoader,
       ...this.options,
       get project() {
         return project();
@@ -87,6 +87,11 @@ export class PluginHost {
     return [...this.plugins.values()].flatMap(plugin =>
       plugin.manifest[kind].map(declared => ({ ...declared, key: pointKey(plugin.manifest.id, declared.id), kind, plugin }) as unknown as Point<Kind>),
     );
+  }
+
+  /** The types of document that they add. */
+  get textTypes() {
+    return [...this.plugins.values()].flatMap(({ manifest }) => manifest.textTypes);
   }
 
   /** The shortcut that is pressed, if it is not refused. */

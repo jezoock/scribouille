@@ -137,7 +137,11 @@ const states: Record<string, () => Promise<unknown>> = {
     await show('left');
   },
   'a document': () => mount(),
-  'a screenplay': () => mount(files[1]),
+  'a document whose plugin is not there': async () => {
+    await mount();
+    await click('.sc-tab:nth-of-type(2) [role="tab"]');
+    await appears('.sc-editor__missing');
+  },
   'a plain text': () => mount(files[2]),
   'a protected document': async () => {
     await mount();
@@ -340,8 +344,7 @@ it('tells the tab in front from the others with the colors of the system', async
 });
 
 describe('with the keyboard alone', () => {
-  // As the settings say: in a screenplay, Tab goes to the next element.
-  it.each([files[1], files[3], first])('leaves the text of %s with Escape, then Tab', async path => {
+  it.each([files[3], first])('leaves the text of %s with Escape, then Tab', async path => {
     if (path === files[3]) await states['a protected document']();
     else await mount(path);
     await click(text);

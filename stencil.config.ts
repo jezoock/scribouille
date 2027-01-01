@@ -62,6 +62,8 @@ export const config: Config = {
       copy: [
         { src: '../node_modules/dot-stash/dist/css/LICENSE-icons.txt', dest: 'build/LICENSE-icons.txt' },
         { src: '../node_modules/mplay3r/LICENSE', dest: 'build/LICENSE-mplay3r.txt' },
+        // For the simulation of `npm start`. Never in the application, whose files are those of `npm run build`.
+        ...(process.argv.includes('--dev') ? [{ src: '../plugins/dist', dest: 'plugins' }] : []),
       ],
     },
   ],

@@ -136,9 +136,9 @@ pub fn write(request: &RunRequest, guard: Guard) -> Prompt {
     };
     let syntax = match &request.document_type {
         DocumentType::Markdown => MARKDOWN,
-        // Nothing is known here of the syntax of a plugin.
+        // The one of an official plugin. Nothing is known here of the syntax of the others.
+        DocumentType::OfPlugin(name) if name == "screenplay" => SCREENPLAY,
         DocumentType::Plain | DocumentType::OfPlugin(_) => PLAIN,
-        DocumentType::Screenplay => SCREENPLAY,
     };
     let document = guard.apply(&request.text, mark);
 

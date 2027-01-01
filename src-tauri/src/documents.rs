@@ -19,13 +19,19 @@ use crate::watch::{hash, Change, Folder, Hash};
 /// What a document is written in: a text type of k-meleon. A type of a plugin is a name that a manifest gives, never the page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[cfg_attr(test, ts(type = "'markdown' | 'plain' | 'screenplay' | (string & {})"))]
+#[cfg_attr(test, ts(type = "'markdown' | 'plain' | (string & {})"))]
 #[serde(try_from = "String", into = "String")]
 pub enum DocumentType {
     Markdown,
     Plain,
-    Screenplay,
     OfPlugin(String),
+}
+
+/// What edits a type of document that the application does not.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct OfficialPlugin {
+    id: &'static str,
+    name: &'static str,
 }
 
 /// The types of the plugins that are ready, by extension.
@@ -34,36 +40,40 @@ static OF_PLUGINS: RwLock<Vec<(String, DocumentType)>> = RwLock::new(Vec::new())
 impl DocumentType {
     /// The extensions the application edits by itself, the first ones of the list. The interface reads them in
     /// `src/backend/generated.ts`, and those of the plugins in their manifests.
-    pub const EXTENSIONS: &[(&str, Self)] = &[
-        ("md", Self::Markdown),
-        ("txt", Self::Plain),
-        ("fountain", Self::Screenplay),
-    ];
+    pub const EXTENSIONS: &[(&str, Self)] = &[("md", Self::Markdown), ("txt", Self::Plain)];
+
+    /// The extensions of the official plugins, whose place in the list is after those of the application: a document keeps its folder,
+    /// its name and its order when its plugin is not there. It then has no type.
+    pub const OFFICIAL: &[(&str, OfficialPlugin)] = &[(
+        "fountain",
+        OfficialPlugin {
+            id: "screenplay",
+            name: "Scénario",
+        },
+    )];
 
     /// The type of a document, from its extension in any case. None: the application cannot edit it.
     pub fn of(path: &EntryPath) -> Option<Self> {
-        Self::find(path.name()).map(|(_, _, document_type)| document_type)
+        Self::find(path.name()).and_then(|(_, _, document_type)| document_type)
     }
 
-    /// The name of a document without its extension, and the place of this one in the list.
+    /// The name of a document without its extension, and the place of this one in the list. Also when its plugin is not there.
     pub fn split(name: &str) -> Option<(&str, usize)> {
         Self::find(name).map(|(stem, place, _)| (stem, place))
     }
 
-    fn find(name: &str) -> Option<(&str, usize, Self)> {
+    fn find(name: &str) -> Option<(&str, usize, Option<Self>)> {
         let (stem, extension) = name.rsplit_once('.')?;
         let of_plugins = OF_PLUGINS.read().unwrap_or_else(PoisonError::into_inner);
-        let all = Self::EXTENSIONS
-            .iter()
-            .map(|(known, document_type)| (*known, document_type));
-        let all = all.chain(
-            of_plugins
-                .iter()
-                .map(|(known, document_type)| (known.as_str(), document_type)),
-        );
-        let mut places = all.enumerate();
-        let (place, (_, document_type)) = places.find(|(_, (known, _))| known.eq_ignore_ascii_case(extension))?;
-        Some((stem, place, document_type.clone()))
+        let own = Self::EXTENSIONS.iter().map(|(known, own)| (*known, Some(own)));
+        let official = Self::OFFICIAL.iter().map(|(known, _)| (*known, None));
+        let added = of_plugins.iter().map(|(known, added)| (known.as_str(), Some(added)));
+        let all = own.chain(official).chain(added).enumerate();
+        let mut same = all.filter(|(_, (known, _))| known.eq_ignore_ascii_case(extension));
+        let (place, (_, document_type)) = same.next()?;
+        // The place of an official plugin, which is with the others when it is there.
+        let document_type = document_type.or_else(|| same.find_map(|(_, (_, document_type))| document_type));
+        Some((stem, place, document_type.cloned()))
     }
 
     /// Adds the types of the plugins (an extension, a name), in the place of those that were added before.
@@ -78,7 +88,6 @@ impl DocumentType {
         match self {
             Self::Markdown => "markdown",
             Self::Plain => "plain",
-            Self::Screenplay => "screenplay",
             Self::OfPlugin(name) => name,
         }
     }
@@ -461,7 +470,7 @@ fn move_entry(folder: &Folder, from: EntryPath, to: EntryPath, beside: Option<&B
     // The folder first: on Windows, a file that is open in it stops everything before anything has moved.
     let mut parts = Vec::new();
     if let Some(pair) = node.as_ref().and_then(Node::pair) {
-        if DocumentType::of(&to).is_none() {
+        if DocumentType::split(to.name()).is_none() {
             return Err(Error::NotEditable { path: to.into() });
         }
         let name = to.without_extension();

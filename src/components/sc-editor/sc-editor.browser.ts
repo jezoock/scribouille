@@ -451,20 +451,20 @@ describe('sc-editor', () => {
   });
 
   it('follows a rename that only changes the case, or the type', async () => {
-    await start({ 'scène.md': 'INT. GARE - NUIT\n\n*Un* quai.\n' });
+    await start({ 'scène.md': 'INT. GARE - NUIT\n\n*Un* quai.' });
     await open('scène.md');
-    for (const path of ['Scène.md', 'Scène.fountain']) {
+    for (const path of ['Scène.md', 'Scène.txt']) {
       const from = current.at(-1)!;
       await backend.documents.move(project.id, from, path);
       await editor.entryMoved(from, path);
       await expect.poll(() => tab('Scène')?.title).toBe(path);
       expect(current.at(-1)).toBe(path);
     }
-    await expect.poll(() => [kmEditor().type, content().closest('.km-editor--screenplay') !== null]).toEqual(['screenplay', true]);
+    await expect.poll(() => [kmEditor().type, content().closest('.km-editor--plain') !== null]).toEqual(['plain', true]);
     await hasFocus(content);
     await toEnd();
     await type(' Seul.');
-    await expect.poll(() => onDisk('Scène.fountain'), saved).toBe('INT. GARE - NUIT\n\n*Un* quai. Seul.\n');
+    await expect.poll(() => onDisk('Scène.txt'), saved).toBe('INT. GARE - NUIT\n\n*Un* quai. Seul.');
   });
 
   it('waits for a text to be seen before it gives it the keyboard', async () => {

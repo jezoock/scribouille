@@ -60,7 +60,6 @@ export class ScSettingsAppearance {
         <p class="sc-settings-appearance__sample" aria-hidden="true">
           {texts.sample}
         </p>
-        <p class="sc-settings__note">{texts.screenplayFont}</p>
       </Host>
     );
   }

@@ -32,7 +32,7 @@ describe('the simulation', () => {
     const { lastProject } = await settings.read();
     const { id } = await projects.reopen(lastProject!);
     const types = JSON.stringify(await documents.tree(id));
-    for (const type of ['"markdown"', '"plain"', '"screenplay"', 'null']) expect(types).toContain(`"type":${type}`);
+    for (const type of ['"markdown"', '"plain"', 'null']) expect(types).toContain(`"type":${type}`);
     expect((await tags.list(id)).tags.map(({ name }) => name)).toEqual(['À relire', 'Brouillon', 'Fini']);
   });
 

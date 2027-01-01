@@ -1,0 +1,9 @@
+// The page of a screenplay, as k-meleon draws it.
+@use 'pkg:k-meleon/scss/themes/default/screenplay';
+
+// The space beside the column belongs to the text, as for the other documents.
+sc-document .km-editor--screenplay:not(.km-editor--source) .km-editor__content {
+  max-inline-size: none;
+  margin-inline: 0;
+  padding-inline: max(var(--sc-editor-gutter), (100% - 60ch) / 2);
+}

@@ -72,7 +72,7 @@ fn the_extension_gives_the_type_of_a_document() {
 
     assert_eq!(document_type("Chapitres/01.md"), Some(DocumentType::Markdown));
     assert_eq!(document_type("notes.TXT"), Some(DocumentType::Plain));
-    assert_eq!(document_type("film.v2.fountain"), Some(DocumentType::Screenplay));
+    assert_eq!(document_type("roman.v2.md"), Some(DocumentType::Markdown));
     for path in ["image.png", "page.html", "sans-extension", "dossier.md/fichier"] {
         assert_eq!(document_type(path), None, "{path}");
     }
@@ -83,10 +83,7 @@ fn the_extension_gives_the_type_of_a_document() {
 fn plg_2_a_type_of_a_plugin_is_one_like_the_others_while_the_plugin_is_there() {
     let _types = lock(&DOCUMENT_TYPES);
     let computer = Computer::new();
-    let project = computer.open(
-        "Roman",
-        &[("Un.sampling", b"a"), ("Un/Deux.md", b""), ("Un.fountain", b"")],
-    );
+    let project = computer.open("Roman", &[("Un.sampling", b"a"), ("Un/Deux.md", b""), ("Un.txt", b"")]);
     let entries = || {
         let entries = tree(project.app(), project.id()).expect("the tree");
         let entry = |entry| match entry {
@@ -103,7 +100,7 @@ fn plg_2_a_type_of_a_plugin_is_one_like_the_others_while_the_plugin_is_there() {
     let is_known = || serde_json::from_value::<DocumentType>("sample".into()).is_ok();
     let created = |at: &str| create(project.app(), project.id(), path(at), String::new());
     let without = [
-        ("Un.fountain".to_string(), Some(DocumentType::Screenplay), true),
+        ("Un.txt".to_string(), Some(DocumentType::Plain), true),
         ("Un.sampling".to_string(), None, false),
     ];
     assert_eq!(entries(), without);
@@ -121,15 +118,15 @@ fn plg_2_a_type_of_a_plugin_is_one_like_the_others_while_the_plugin_is_there() {
         entries(),
         [
             ("Trois.sampling".to_string(), Some(sample.clone()), false),
-            ("Un.fountain".to_string(), Some(DocumentType::Screenplay), true),
             ("Un.sampling".to_string(), Some(sample.clone()), false),
+            ("Un.txt".to_string(), Some(DocumentType::Plain), true),
         ]
     );
     trash(project.app(), project.id(), path("Trois.sampling")).expect("in the trash");
     rename(
         project.app(),
         project.id(),
-        path("Un.fountain"),
+        path("Un.txt"),
         path("Quatre.sampling"),
         None,
     )
@@ -146,13 +143,67 @@ fn plg_2_a_type_of_a_plugin_is_one_like_the_others_while_the_plugin_is_there() {
         project.app(),
         project.id(),
         path("Quatre.sampling"),
-        path("Un.fountain"),
+        path("Un.txt"),
         None,
     )
     .expect("back");
 
     DocumentType::add(Vec::new());
     assert_eq!(entries(), without);
+}
+
+#[test]
+fn par_1_a_document_of_an_official_plugin_keeps_its_folder_and_its_place_without_the_plugin() {
+    let _types = lock(&DOCUMENT_TYPES);
+    let computer = Computer::new();
+    let files = [
+        "Film.fountain",
+        "Film/a.md",
+        "Un.fountain",
+        "Un.md",
+        "Un/a.md",
+        "Deux.fountain",
+        "Deux.other",
+        "Deux/a.md",
+    ];
+    let project = computer.open("Roman", &files.map(|path| (path, &b""[..])));
+    // The document of each folder, and its type.
+    let pairs = || {
+        let entries = tree(project.app(), project.id()).expect("the tree");
+        let pair = |entry| match entry {
+            Entry::File {
+                path,
+                document_type,
+                children: Some(_),
+                ..
+            } => Some((path.to_string(), document_type)),
+            _ => None,
+        };
+        entries.into_iter().filter_map(pair).collect::<Vec<_>>()
+    };
+    let expected = |document_type: Option<DocumentType>| {
+        [
+            ("Deux.fountain".to_string(), document_type.clone()),
+            ("Film.fountain".to_string(), document_type),
+            ("Un.md".to_string(), Some(DocumentType::Markdown)),
+        ]
+    };
+    assert_eq!(pairs(), expected(None));
+    assert_eq!(code(project.read("Film.fountain")), "notEditable");
+    assert_eq!(code(project.create("Trois.fountain", "")), "notEditable");
+    let before = project.all_files();
+    project.rename("Film.fountain", "Court.fountain").expect("moved");
+    assert!(project.all_files().contains(&"Court/a.md".to_string()));
+    project.rename("Court", "Film").expect("moved");
+    assert_eq!(project.all_files(), before);
+
+    // A plugin that comes before it does not change its place.
+    DocumentType::add(vec![
+        ("other".into(), "another".into()),
+        ("fountain".into(), "screenplay".into()),
+    ]);
+    assert_eq!(pairs(), expected(Some(DocumentType::OfPlugin("screenplay".into()))));
+    DocumentType::add(Vec::new());
 }
 
 #[test]

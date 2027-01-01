@@ -329,6 +329,15 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         refusal(json!({ "views": [view(json!({ "shortcut": null }))] })),
         Value::Null
     );
+    let with_keys = |keys: &str| {
+        let mut script = text_type("script", &["script"]);
+        script["shortcuts"] = json!([{ "id": "next", "label": "Suite", "keys": keys }]);
+        json!({ "textTypes": [script] })
+    };
+    // Only listed: in a text, a key alone does something.
+    for keys in ["Tab", "Shift-Enter", "Mod-1"] {
+        assert_eq!(refusal(with_keys(keys)), Value::Null, "{keys}");
+    }
     let files = |path: &str| json!({ "main.js": hash, "styles/style.css": sha256(STYLE.as_bytes()), path: hash });
     for changes in [
         json!({ "api": "1" }),
@@ -369,6 +378,8 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         json!({ "views": [view(json!({ "shortcut": "Meta-l" }))] }),
         json!({ "panels": [{ "id": "music", "label": "Musique", "icon": "music", "side": "top" }] }),
         json!({ "bar": [{ "id": "music" }] }),
+        with_keys(""),
+        with_keys("Meta-1"),
         json!({ "textTypes": [text_type("Script", &["script"])] }),
         json!({ "textTypes": [text_type("script", &[])] }),
         json!({ "textTypes": [text_type("script", &[".script"])] }),

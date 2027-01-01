@@ -151,7 +151,8 @@ sc-editor {
   }
 }
 
-.sc-editor__empty {
+.sc-editor__empty,
+.sc-editor__missing {
   display: grid;
   flex: 1;
   gap: ds.ds-spacing(1);
@@ -159,10 +160,19 @@ sc-editor {
   padding: ds.ds-spacing(4);
   color: var(--sc-color-ink-muted);
   text-align: center;
-  outline: none;
+
+  // It only holds the keyboard: nothing can be done with it.
+  &:focus-visible {
+    outline: none;
+  }
 
   p {
     margin: 0;
+  }
+
+  ds-trigger {
+    justify-self: center;
+    margin-block-start: ds.ds-spacing(2);
   }
 }
 
