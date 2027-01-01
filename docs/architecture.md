@@ -64,11 +64,10 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-projects`    | The chooser of the projects, in a dialog               | While it is open                           |
 | `sc-documents`   | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each |
 | `sc-editor`      | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each |
-| `sc-review`      | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                           |
 | `sc-github`      | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each |
 | `sc-splitter`    | Separator of a panel: WAI-ARIA window splitter         | With the panels                            |
 | `sc-settings`    | The settings, in a dialog ([Settings](#settings))      | While it is open                           |
-| `sc-settings-*`  | One of its tabs: appearance, AI, data, plugins         | From the first time its tab is shown       |
+| `sc-settings-*`  | One of its tabs: appearance, data, plugins             | From the first time its tab is shown       |
 | `sc-plugin-zone` | What a plugin puts in a place of the window            | See [plugins.md](plugins.md#what-it-shows) |
 | `sc-question`    | A question of a plugin, in a dialog                    | Until the answer                           |
 
@@ -82,7 +81,7 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 - **What the plugins add** ([plugins.md](plugins.md#what-it-shows)) is known before the first display, and is empty without a plugin that is ready: neither the host (`src/plugins/host.ts`) nor these components are then loaded. The components that Stencil waits for before the first display have nothing of a plugin: its places are filled after (`displayed`).
 - **A view of a plugin** takes the place of the text and of the whole left side, which goes with the text: Ctrl+Shift+D, and its button, go back to both. The right side stays beside the view, or opens over it in a narrow window. The focus mode leaves only the view. Escape does what it does with the text, and never leaves the view. The keys of the tabs do nothing, except Ctrl+S, which saves every document. `sc-app` shows the text again when a document cannot be saved, or when one that the view released gets its tab (`scDocumentKept`).
 - **What waits for the page** (`pending` in `sc-app`), mostly to move the keyboard, waits for the page that has the new state: Stencil tells a page as rendered once what is new in it is loaded, and the state may be another one by then.
-- **Shortcuts** (`sc-app/shortcuts.ts`, read and named by `keys.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+O another project (not P, which prints in WebView2), Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M the right side, when there is one; Ctrl+comma the settings, also without a project and in the focus mode; and Ctrl+Shift+K the review by an LLM (`sc-editor/shortcuts.ts`). Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types, and added to the list of the settings (`sc-settings/shortcut-list.ts`).
+- **Shortcuts** (`sc-app/shortcuts.ts`, read and named by `keys.ts`), with Command on a Mac in the place of Ctrl: Ctrl+Shift+O another project (not P, which prints in WebView2), Ctrl+Shift+F focus mode, Ctrl+Shift+D documents, Ctrl+Shift+M the right side, when there is one; Ctrl+comma the settings, also without a project and in the focus mode. Those of the tabs are in `sc-editor/shortcuts.ts`, and those of the plugins in their manifests. Escape leaves the focus mode, or closes a panel that is over the text, unless the focus is where Escape already means something (a field, a dialog, a menu, the editor). `<km-editor>` uses none of these: a new shortcut has to be checked against the `keymap` of its text types, and added to the list of the settings (`sc-settings/shortcut-list.ts`).
 - **Errors**: a zone emits `scError` (`ErrorDetail`: what the backend rejected with, and an optional sentence before it). `sc-app` shows it with `errorText` in one message that does not take the focus. What a plugin reports (`api.report`) has the same place, but never replaces a message of the application: it is shown once this one is closed, until the plugin takes it back or the user closes it.
 
 ### Between the zones
@@ -104,6 +103,7 @@ The types of the details are in `src/zones.ts`.
 | `sc-app`       | the text   | property `store`: the live documents of the project                                           |
 | `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
 | `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
+| `sc-app`       | the text   | property `plugins`, and `togglePanel(key)` for the shortcut of a panel in the text            |
 | `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions   |
 | `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`          |
 | `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide       |
@@ -123,23 +123,20 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **T31** is done: a document and the folder of its name are one node (PAR-1), whose key is the path of the document. The click and Enter open its text; the chevron and the arrows fold it. What is open is kept as paths of folders, so that a folder that gets or loses its text stays open. A pair that moves emits `scEntryMoved` once for each of its two paths. The menu of the header has three orders: free (by default, the one that `tree_read` gives), by name, by tag. With the free order and no filter, a move also gives the place (`beside` of `entry_move`): dropped or pasted between two nodes, or with Alt+↑ and Alt+↓, and a new document comes after the one selected. In a folder that is closed, and with another order or a filter, only the folder changes. The page never sees a rank.
 - **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
-- **T17** is done: see [proposals.md](proposals.md). `sc-app` and the other zones know nothing of it. `controls.scriptNextRun` of the simulation scripts a run (`answer`, `until`, `error`, `endless`).
+- **T17** is done: see [proposals.md](proposals.md). It is a plugin since T34: the application knows nothing of it. `controls.scriptNextRun` of the simulation scripts a run (`answer`, `until`, `error`, `endless`).
 - **T18** is done: see [Settings](#settings).
 
 ### Settings
 
-`sc-settings` is one dialog with five tabs (WAI-ARIA tabs), then those of the plugins: the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
+`sc-settings` is one dialog with four tabs (WAI-ARIA tabs), then those of the plugins: the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
 
 - **`sc-app` opens it, keeps the tab seen last, and applies the preferences** (`applyPreferences`, `src/preferences.ts`): the class of the theme, and `data-text-size` and `data-text-font` on the root element, from which `scss/_writing.scss` gives `--sc-font-size-writing` and `--sc-font-family-writing`. It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
 - **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A type of document may keep its own, as the screenplay of its plugin, which has the one of the trade; its source takes the font of the settings.
-- **AI** (`sc-settings-ai`): the program that reviews the texts, and the custom command.
 - **Data** (`sc-settings-data`): the repository of the open project, linked with the same form as the strip under the tree (`sc-github-link`, here without its offer to synchronise). Then `sc-app` tells the strip (`linked()` of `sc-github`). `git.status` is read each time the tab is shown.
 - **Plugins** (`sc-settings-plugins`): those that are installed, and the catalogue once the user asks for it. A change ends with the page that loads again: see [Installing](plugins.md#installing-updating-removing).
 - **Shortcuts** (`shortcuts.tsx`, `shortcut-list.ts`): those of the application come from where they are used. Those of `<km-editor>` are written there: a test compares them with the library, and a browser test presses them. A new version of the library may ask for a change there. Those of the plugins, of their types of document and of their panels, come from their manifests.
 - **The writes wait for each other** (`SavedPreferences`). Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
-- **No event for the others**: the panel of the review reads the settings and the programs again each time it opens, and so does the dialog.
-- **Shared with others**: the list of the programs with the panel of the review (`programs.tsx`, `choices.scss`), the frame with the dialogs of GitHub (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.
-- **The arguments** of the custom command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [security.md](security.md#the-custom-command).
+- **Shared with others**: the frame with the dialogs of GitHub (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.
 
 ### Closing the window
 

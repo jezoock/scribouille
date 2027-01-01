@@ -746,6 +746,31 @@ export const describeLlm = (create: () => Harness) => {
       expect(await refusal(backend.llm.run({ ...request, provider: 'custom' }, event => events.push(event)))).toBe('llmUnavailable');
       expect(events).toEqual([]);
     });
+
+    it('LLM-7: keeps the program that the user chose, and the preferences as they are', async () => {
+      const { llm, settings } = create().backend;
+      const { preferences } = await settings.read();
+      expect(await llm.choice()).toEqual({ provider: null, customCommand: null });
+      await llm.choose('ollama');
+      expect(await llm.choice()).toEqual({ provider: 'ollama', customCommand: null });
+      expect((await settings.read()).preferences).toEqual(preferences);
+      await settings.write({ ...preferences, theme: 'dark' });
+      expect((await llm.choice()).provider).toBe('ollama');
+    });
+
+    it('LLM-8: changes the custom command only when the user accepts it', async () => {
+      const { backend, cancelNextDialog } = create();
+      const { llm } = backend;
+      cancelNextDialog();
+      expect(await llm.chooseCommand(['--quiet'])).toBeNull();
+      expect(await llm.choice()).toEqual({ provider: null, customCommand: null });
+
+      const customCommand = await llm.chooseCommand(['--quiet']);
+      expect(customCommand?.arguments).toEqual(['--quiet']);
+      expect(await llm.choice()).toEqual({ provider: 'custom', customCommand });
+      expect((await llm.providers()).at(-1)).toEqual({ id: 'custom', available: true });
+      expect(await refusal(llm.chooseCommand(['a'.repeat(5000)]))).toBe('invalidArgument');
+    });
   });
 };
 
@@ -881,23 +906,10 @@ export const describeSettings = (create: () => Harness) => {
   describe('settings', () => {
     it('SET-1: gives back the preferences the page wrote', async () => {
       const { settings } = create().backend;
-      expect((await settings.read()).preferences).toEqual({ theme: 'system', textSize: 'normal', textFont: 'serif', provider: null });
-      const chosen: Preferences = { theme: 'dark', textSize: 'large', textFont: 'typewriter', provider: 'ollama' };
+      expect((await settings.read()).preferences).toEqual({ theme: 'system', textSize: 'normal', textFont: 'serif' });
+      const chosen: Preferences = { theme: 'dark', textSize: 'large', textFont: 'typewriter' };
       await settings.write(chosen);
       expect((await settings.read()).preferences).toEqual(chosen);
-    });
-
-    it('SET-2: changes the custom command only when the user accepts it', async () => {
-      const { backend, cancelNextDialog } = create();
-      cancelNextDialog();
-      expect(await backend.settings.chooseCommand(['--quiet'])).toBeNull();
-      expect(await backend.settings.read()).toMatchObject({ customCommand: null, preferences: { provider: null } });
-
-      const command = await backend.settings.chooseCommand(['--quiet']);
-      expect(command?.arguments).toEqual(['--quiet']);
-      expect(await backend.settings.read()).toMatchObject({ customCommand: command, preferences: { provider: 'custom' } });
-      expect((await backend.llm.providers()).at(-1)).toEqual({ id: 'custom', available: true });
-      expect(await refusal(backend.settings.chooseCommand(['a'.repeat(5000)]))).toBe('invalidArgument');
     });
   });
 };

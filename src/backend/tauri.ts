@@ -52,6 +52,9 @@ export const createTauriBackend = (): Backend => ({
     providers: () => call('llm_providers', {}),
     run: (request, onEvent) => call('llm_run', { request, events: new Channel(onEvent) }),
     cancel: id => run('llm_cancel', { run: id }),
+    choice: () => call('llm_choice', {}),
+    choose: provider => run('llm_choose', { provider }),
+    chooseCommand: args => call('llm_choose_command', { arguments: args }),
   },
   git: {
     status: project => call('git_status', { project }),
@@ -64,7 +67,6 @@ export const createTauriBackend = (): Backend => ({
   settings: {
     read: () => call('settings_read', {}),
     write: preferences => run('settings_write', { preferences }),
-    chooseCommand: args => call('settings_choose_command', { arguments: args }),
   },
   plugins: {
     list: () => call('plugin_list', {}),

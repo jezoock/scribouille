@@ -1,24 +1,10 @@
 // What an LLM gets of a document, and what its answer becomes: see docs/proposals.md. No state, no page.
 import type { SelectedValue } from 'k-meleon';
-import type { Action, DocumentType } from '../../backend/generated';
-import { differences, type Block, type Piece } from '../../differences';
-import { merge } from '../../merge';
-import { countWords } from '../../words';
-import { withoutUnkept, type Rewrite } from '../sc-editor/protection';
-import { firstRealChange } from '../sc-editor/rewriting';
-
-/** What the page of a document says of its text. The front matter is never in it. */
-export interface Content {
-  /** The whole text, as `<km-editor>` has it. */
-  body: string;
-  type: DocumentType;
-  /** The view: in the source view, a text is written as it is. */
-  mode: 'rich' | 'source';
-  readonly: boolean;
-  selected: SelectedValue;
-  /** The selection is inside a block of code, where a text is written as it is too. */
-  inCode: boolean;
-}
+import type { Action, DocumentType } from '../../src/backend/generated';
+import { differences, type Block, type Piece } from '../../src/differences';
+import { merge } from '../../src/merge';
+import type { EditorPlace, ReadText } from '../../src/plugins/api';
+import { countWords } from '../../src/words';
 
 /** What a request is about. */
 export interface Target {
@@ -31,7 +17,7 @@ export interface Target {
 }
 
 /** The selection when there is one, else the whole text. Spaces are not a selection, and the selection of everything is the document. */
-export const targetOf = ({ body, type, selected, inCode }: Content): Target => {
+export const targetOf = ({ text: body, type, selected, inCode }: ReadText): Target => {
   const isPart = !selected.empty && selected.value.trim() !== '' && selected.value !== body;
   const text = isPart ? selected.value : body;
   return {
@@ -54,7 +40,7 @@ export interface Outcome {
   changes: number;
   /** How many passages of the proposal are left out, since the user changed them meanwhile. */
   kept: number;
-  /** The start of the first line of the proposal that the rich view cannot hold as it is. */
+  /** The first line of the proposal that the rich view cannot hold as it is. */
   lost?: string;
   /** The proposal is far shorter than what it was made from, when nobody asked for it: the LLM may have stopped too soon. */
   shortened: boolean;
@@ -68,32 +54,21 @@ const isShortened = ({ kind }: Action, before: string, after: string) => {
   return kind !== 'modify' && words >= fewWords && countWords(after) < (words * 2) / 3;
 };
 
-/** The first text from this line on. */
-const firstWords = (text: string, line: number) =>
-  text
-    .split('\n')
-    .slice(line - 1)
-    .find(words => words.trim())
-    ?.trim();
-
 /**
- * `now`: what the page says at this moment. In the rich view, all the texts are compared as `<km-editor>` writes them: it writes the
- * whole document in this form at the next edit anyway, and only real changes are then shown.
+ * `now`: what the document has at this moment. In the rich view, all the texts are compared as the editor writes them: it writes the whole
+ * document in this form at the next edit anyway, and only real changes are then shown.
  */
-export const outcomeOf = (target: Target, action: Action, answer: string, now: Pick<Content, 'body' | 'type' | 'mode'>, rewrite: Rewrite): Outcome => {
-  const isRaw = now.mode === 'source' || now.type === 'plain' || target.inCode;
-  const written = (text: string) => (isRaw ? text : rewrite(now.type, text));
-  const proposal = withoutUnkept(answer);
-  const before = written(target.selection ? target.text : now.body);
-  let after = written(proposal);
-  // The end of the last line is not a line: a raw text keeps it, the rich view never has it.
-  const lost = firstRealChange(now.type, proposal.replace(/\n+$/, ''), after.replace(/\n+$/, ''));
+export const outcomeOf = async (target: Target, action: Action, answer: string, now: ReadText, rewrite: EditorPlace['rewrite']): Promise<Outcome> => {
+  const form = { type: now.type, asIs: now.asIs || target.inCode };
+  const written = async (text: string) => (await rewrite(text, form)).text;
+  const [before, proposal] = await Promise.all([written(target.selection ? target.text : now.text), rewrite(answer, form)]);
+  let after = proposal.text;
   let kept = 0;
   if (!target.selection) {
-    const base = written(target.text);
+    const base = await written(target.text);
     const merged = merge(base, before, after);
     kept = merged.kept;
-    if (before !== base) after = written(merged.text);
+    if (before !== base) after = await written(merged.text);
   }
   const blocks = differences(before, after);
   return {
@@ -102,8 +77,8 @@ export const outcomeOf = (target: Target, action: Action, answer: string, now: P
     blocks,
     changes: blocks.filter(({ changed }) => changed).length,
     kept,
-    lost: lost === undefined ? undefined : firstWords(proposal, lost),
-    shortened: isShortened(action, target.text, proposal),
+    lost: proposal.lost,
+    shortened: isShortened(action, target.text, answer),
   };
 };
 

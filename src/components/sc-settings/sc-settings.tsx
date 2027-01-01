@@ -97,19 +97,10 @@ export class ScSettings {
 
   private renderPanel(tab: string) {
     const section = this.sections.get(tab);
-    if (section) return <sc-plugin-zone point={section} />;
+    if (section) return <sc-plugin-zone point={section} onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)} />;
     switch (tab as SettingsTab) {
       case 'appearance':
         return <sc-settings-appearance saved={this.saved} preferences={this.preferences} />;
-      case 'ai':
-        return (
-          <sc-settings-ai
-            backend={this.backend}
-            saved={this.saved}
-            provider={this.preferences.provider}
-            onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)}
-          />
-        );
       case 'data':
         return <sc-settings-data backend={this.backend} project={this.project} shown={this.tab === tab} onScLinked={() => this.scProjectLinked.emit()} />;
       case 'plugins':

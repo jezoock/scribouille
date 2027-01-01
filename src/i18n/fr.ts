@@ -1,18 +1,5 @@
 import type { ErrorTexts } from '../backend/errors';
-import type { Action, GitLimit, PluginNeed, PluginRefusal, ProviderId } from '../backend/generated';
-
-const providers: Record<ProviderId, string> = {
-  claude: 'Claude',
-  codex: 'Codex',
-  antigravity: 'Antigravity',
-  ollama: 'Ollama',
-  custom: 'La commande personnalisée',
-};
-
-/** What a request does, as a name: the start of what is said of it. */
-const reviewActions: Record<Action['kind'], string> = { clean: 'Nettoyage', improve: 'Amélioration', modify: 'Modification' };
-
-const passages = (count: number) => `${count.toLocaleString('fr-FR')}\u00a0${count > 1 ? 'passages' : 'passage'}`;
+import type { GitLimit, PluginNeed, PluginRefusal } from '../backend/generated';
 
 const gitLimits: Record<GitLimit, string> = {
   insideRepository: 'Ce dossier fait partie d’un dépôt plus grand. Ouvrez plutôt le dossier de ce dépôt, ou déplacez le projet.',
@@ -45,13 +32,6 @@ const pluginNeeds: Record<PluginNeed, string> = {
 };
 
 const pluginCan = (needs: PluginNeed[]) => new Intl.ListFormat('fr').format(needs.map(need => pluginNeeds[need]));
-
-/** What to do in a terminal to connect a program to an account. */
-const signIn: Partial<Record<ProviderId, string>> = {
-  claude: 'tapez «\u00a0claude\u00a0», puis «\u00a0/login\u00a0», et connectez-vous',
-  codex: 'tapez «\u00a0codex login\u00a0», et connectez-vous',
-  antigravity: 'tapez «\u00a0agy login\u00a0», et connectez-vous',
-};
 
 const errors: ErrorTexts = {
   invalidArgument: () => 'Cette valeur n’est pas acceptée.',
@@ -86,12 +66,12 @@ const errors: ErrorTexts = {
   tagExists: ({ name }) => `Le tag «\u00a0${name}\u00a0» existe déjà.`,
 
   notAProgram: () => 'Ce fichier n’est pas un programme que Scribouille peut lancer, ou son chemin contient des caractères illisibles.',
-  llmUnavailable: ({ provider }) => `${providers[provider]} n’est pas disponible sur cet ordinateur.`,
-  llmSignedOut: ({ provider }) =>
-    `${providers[provider]} n’est pas connecté à votre compte. Ouvrez un terminal (sur Windows, PowerShell), ${signIn[provider] ?? 'et connectez-y ce programme'}. Revenez ensuite ici, et recommencez.`,
+  // A plugin that runs one says it better: it knows which one it is.
+  llmUnavailable: () => 'Ce programme n’est pas disponible sur cet ordinateur.',
+  llmSignedOut: () => 'Ce programme n’est pas connecté à votre compte.',
   llmBusy: () => 'Une demande est déjà en cours.',
-  llmTimedOut: ({ provider }) => `${providers[provider]} n’a pas répondu à temps.`,
-  llmFailed: ({ provider, detail }) => `${providers[provider]} a échoué\u00a0: ${detail}`,
+  llmTimedOut: () => 'Ce programme n’a pas répondu à temps.',
+  llmFailed: ({ detail }) => `Ce programme a échoué\u00a0: ${detail}`,
 
   gitUnavailable: () => 'Git n’est pas installé sur cet ordinateur. Installez-le (git-scm.com), puis relancez Scribouille.',
   gitTooOld: ({ version }) => `Git est trop ancien sur cet ordinateur (${version})\u00a0: il faut la version 2.38 ou une plus récente.`,
@@ -261,7 +241,7 @@ export const fr = {
   settings: {
     title: 'Réglages',
     close: 'Fermer les réglages',
-    tabs: { appearance: 'Apparence', ai: 'IA', data: 'Données', plugins: 'Plugins', shortcuts: 'Raccourcis' },
+    tabs: { appearance: 'Apparence', data: 'Données', plugins: 'Plugins', shortcuts: 'Raccourcis' },
 
     appearance: {
       titles: { theme: 'Thème', textSize: 'Taille du texte', textFont: 'Police du texte' },
@@ -293,7 +273,7 @@ export const fr = {
     plugins: {
       installed: 'Installés',
       about: 'Un plugin peut lire et modifier les documents du projet ouvert. Scribouille ne lance que ceux que l’auteur de Scribouille a signés.',
-      reloads: 'Après un changement, la fenêtre se recharge\u00a0: vos textes sont enregistrés avant, la musique s’arrête, et une relecture qui attend votre réponse est perdue.',
+      reloads: 'Après un changement, la fenêtre se recharge\u00a0: vos textes sont enregistrés avant, et ce que les plugins étaient en train de faire s’arrête.',
       reading: 'Lecture des plugins…',
       unread: 'Les plugins n’ont pas pu être lus.',
       none: 'Aucun plugin n’est installé.',
@@ -327,7 +307,7 @@ export const fr = {
       wasTurned: (name: string, on: boolean) => (on ? `«\u00a0${name}\u00a0» est activé.` : `«\u00a0${name}\u00a0» est désactivé.`),
       notChanged: 'Rien n’a changé.',
       unsaved: 'Un de vos textes n’a pas pu être enregistré. Fermez les réglages pour voir lequel, puis recommencez.',
-      llmBusy: 'Une relecture est en cours. Attendez sa fin ou arrêtez-la, puis recommencez.',
+      llmBusy: 'Un plugin se sert encore d’un programme d’IA. Attendez sa fin ou arrêtez-le, puis recommencez.',
 
       removeTitle: (name: string) => `Retirer «\u00a0${name}\u00a0»\u00a0?`,
       removeKeeps: 'Aucun document n’est supprimé ni modifié. Ceux que seul ce plugin sait ouvrir restent dans le projet, et s’ouvriront à nouveau si vous le réinstallez.',
@@ -345,7 +325,7 @@ export const fr = {
         inPanel: 'Ces touches agissent quand le clavier est dans ce panneau.',
         others: { copy: 'Copier', cut: 'Couper', paste: 'Coller', place: 'Changer la place dans le dossier', toolbar: 'Barre de mise en forme' },
       },
-      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document', ai: 'IA' },
+      titles: { window: 'Fenêtre', text: 'Texte', document: 'Mise en forme d’un document' },
       window: {
         projects: 'Changer de projet',
         settings: 'Ouvrir les réglages',
@@ -377,28 +357,7 @@ export const fr = {
         'code-block': 'Bloc de code',
         'hard-break': 'Aller à la ligne sans changer de paragraphe',
       },
-      ai: { review: 'Relire la sélection ou le document' },
     },
-
-    programFailed: 'Les programmes n’ont pas pu être cherchés.',
-    programChosen: (id: ProviderId) => `${providers[id]} relira vos textes.`,
-
-    command: 'Commande personnalisée',
-    commandHint: 'Pour confier vos textes à un autre programme.',
-    commandGives: 'Le programme reçoit la consigne et le texte sur son entrée standard. Il doit écrire le texte corrigé, et rien d’autre, sur sa sortie standard.',
-    noPassword: 'Ils sont gardés en clair dans les réglages\u00a0: n’y mettez pas de mot de passe.',
-    addCommand: 'Ajouter une commande…',
-    replaceCommand: 'Remplacer la commande…',
-    argumentsField: 'Arguments, un par ligne (facultatif)',
-    argumentsHint: 'Sans guillemets autour. Les lignes vides ne comptent pas.',
-    chooseProgram: 'Choisir le programme…',
-    program: 'Programme',
-    arguments: 'Arguments',
-    noArgument: 'Aucun argument',
-    commandGone: 'Ce programme n’est plus à cet endroit, ou ne peut plus être lancé. Remettez-le, ou remplacez la commande.',
-    tooLong:
-      'Scribouille doit pouvoir vous montrer la commande entière avant votre accord, et celle-ci est trop longue. Raccourcissez les arguments, ou mettez-les dans un script.',
-    commandNotSaved: 'La commande n’a pas changé.',
   },
 
   /** A sentence that says what failed, before the text of the error. */
@@ -415,6 +374,8 @@ export const fr = {
   documentSaved: (name: string) => `«\u00a0${name}\u00a0» est enregistré.`,
   documentInTrouble: 'à vérifier',
   wordCount: (count: number) => `${count.toLocaleString('fr-FR')}\u00a0${count > 1 ? 'mots' : 'mot'}`,
+  /** Why the button of a panel of a plugin does nothing. */
+  panelNeedsText: 'Le texte de ce document n’est pas affiché.',
   noDocument: 'Aucun document ouvert.',
   noDocumentHint: 'Choisissez-en un dans le projet pour écrire.',
   /** « Scénario », the name of an official plugin. */
@@ -455,94 +416,6 @@ export const fr = {
 
   /** By code: read them with `errorText` (src/backend/errors.ts). */
   errors,
-
-  /** The text cleaned, improved or modified by an LLM: its proposal is read, then accepted or refused. */
-  review: {
-    region: 'Relecture',
-    open: 'Nettoyer, améliorer ou modifier le texte',
-
-    selection: (words: string) => `La sélection\u00a0: ${words}`,
-    document: (words: string) => `Tout le document\u00a0: ${words}`,
-    empty: 'Ce document est vide\u00a0: il n’y a encore rien à relire.',
-    readonly: 'Ce document est en lecture seule dans cette vue\u00a0: rien ne peut y être remplacé.',
-    clean: 'Nettoyer',
-    cleanHint: 'Corriger l’orthographe, la ponctuation et la typographie, sans toucher au style.',
-    improve: 'Améliorer',
-    improveHint: 'Rendre le texte plus clair et plus fluide, sans changer ce qu’il dit.',
-    modify: 'Modifier',
-    instruction: 'Ou dites ce qu’il faut changer',
-    instructionHint: 'Par exemple\u00a0: passe ce passage au présent.',
-    instructionMissing: 'Dites d’abord ce qu’il faut changer.',
-    nothingYet: 'Vous verrez les changements avant de les accepter.',
-
-    programTitle: 'Quel programme relit vos textes\u00a0?',
-    programIntro: 'Scribouille confie le texte à un programme installé sur cet ordinateur. Vous pourrez en changer ici.',
-    programGone: (name: string) => `${name} n’est plus disponible sur cet ordinateur.`,
-    noProgram: 'Aucun de ces programmes n’est installé sur cet ordinateur. Installez-en un et connectez-le à votre compte, puis revenez ici.',
-    orSettings: 'Vous pouvez aussi en choisir un autre dans les réglages.',
-    looking: 'Recherche des programmes…',
-    programs: providers,
-    /** Where the text goes. */
-    destinations: {
-      claude: 'Le texte est envoyé à Anthropic.',
-      codex: 'Le texte est envoyé à OpenAI.',
-      antigravity: 'Le texte est envoyé à Google. Antigravity en garde aussi une copie sur cet ordinateur (~/.gemini/antigravity-cli).',
-      ollama: 'Le texte reste sur cet ordinateur.',
-      custom: 'Le texte va là où votre commande l’envoie.',
-    } satisfies Record<ProviderId, string>,
-    notInstalled: 'non installé',
-    currentProgram: 'choisi',
-    with: (id: ProviderId) => (id === 'custom' ? 'Avec la commande personnalisée.' : `Avec ${providers[id]}.`),
-    changeProgram: 'Changer de programme',
-    programNotSaved: 'Le choix du programme n’a pas pu être enregistré.',
-
-    /** `name`: the document, when it is not the one that is read. */
-    title: (kind: Action['kind'], isPart: boolean, name?: string) =>
-      `${reviewActions[kind]} ${name ? `${isPart ? 'd’un passage ' : ''}de «\u00a0${name}\u00a0»` : isPart ? 'de la sélection' : 'du document'}`,
-    by: (id: ProviderId) => (id === 'custom' ? 'par la commande personnalisée' : `par ${providers[id]}`),
-    started: (title: string) => `${title} en cours. Vous pouvez continuer à écrire.`,
-    waiting: 'en attente de la réponse',
-    waitingFor: (seconds: number) => `en attente de la réponse depuis ${seconds < 60 ? `${seconds}\u00a0s` : `${Math.floor(seconds / 60)}\u00a0min`}`,
-    /** Codex. */
-    waitingWhole: 'la réponse viendra en une fois',
-    received: (words: string) => `${words} reçus`,
-    stop: 'Arrêter',
-    stopped: 'La demande est arrêtée. Le texte n’a pas changé.',
-    stopFailed: 'Le programme n’a peut-être pas pu être arrêté.',
-    ready: (title: string, count: number) => `${title}\u00a0: ${passages(count)} à relire.`,
-    same: (title: string) => `${title}\u00a0: rien à changer.`,
-    failed: (title: string, message: string) => `${title}\u00a0: ${message}`,
-    see: 'Voir les différences',
-    again: 'Recommencer',
-
-    differences: 'Différences',
-    legend: { removed: 'retiré', added: 'ajouté' },
-    /** Read before a passage. */
-    removed: 'Retiré\u00a0:',
-    added: 'Ajouté\u00a0:',
-    /** Read after it, when the text goes on. */
-    end: 'Fin.',
-    sameLines: (count: number) => `… ${passages(count)} sans changement …`,
-    shortened: (before: string, after: string) =>
-      `La proposition est bien plus courte que le texte\u00a0: ${after} au lieu de ${before}. La réponse a peut-être été coupée. Vérifiez la fin.`,
-    lost: (line: string) =>
-      `La mise en forme de ce document ne peut pas garder toute la proposition telle quelle, à partir de «\u00a0${line}\u00a0». Vous voyez le texte tel qu’il sera écrit.`,
-    kept: (count: number) =>
-      count > 1
-        ? `Vous avez changé ${passages(count)} pendant la relecture\u00a0: votre version y reste.`
-        : 'Vous avez changé un passage pendant la relecture\u00a0: votre version y reste.',
-    updated: 'Le texte vient de changer. Les différences sont à jour\u00a0: relisez-les avant d’accepter.',
-    stale: 'Le passage n’est plus tel qu’il a été relu\u00a0: il a changé, ou il est affiché dans l’autre vue. Rien n’a été remplacé.',
-    noLongerWritable: 'Ce document est maintenant en lecture seule dans cette vue. Rien n’a été remplacé.',
-    nothingLeft: 'Il ne reste rien à changer dans le texte.',
-    accept: 'Accepter',
-    refuse: 'Refuser',
-    back: 'Revenir au texte',
-    copy: 'Copier la proposition',
-    copied: 'La proposition est copiée.',
-    accepted: (shortcut: string) => `Le texte est remplacé. Pour revenir en arrière\u00a0: ${shortcut}.`,
-    refused: 'La proposition est refusée. Le texte n’a pas changé.',
-  },
 
   /** The synchronisation with GitHub. */
   github: {

@@ -45,7 +45,7 @@ const open = async ({ colorScheme, width = 1280, height = 800, front = cabin, pa
       const { id } = await backend.projects.open();
       await backend.git.link(id, 'maelle-ecrit/salines');
       await backend.git.sync(id, () => {});
-      await backend.settings.write({ ...(await backend.settings.read()).preferences, provider: 'claude' });
+      await backend.llm.choose('claude');
       localStorage.setItem(`sc-tabs:${id}`, JSON.stringify({ paths, front }));
       localStorage.setItem(`sc-expanded:${id}`, JSON.stringify(['Chapitres', 'Notes']));
       if (!project) await backend.projects.close(id);
@@ -110,7 +110,7 @@ const shots = {
       await page.keyboard.press('Control+Shift+K');
       await page.click('[data-action="clean"]');
       await page.click('[data-action="see"]');
-      await page.waitForSelector('sc-review-proposal');
+      await page.waitForSelector('review-proposal');
     },
   },
   'relecture-choix': {
@@ -118,7 +118,7 @@ const shots = {
     take: async page => {
       await page.keyboard.press('Control+Shift+K');
       await page.waitForSelector('[data-action="clean"]');
-      return clip(page, '.sc-review-actions__panel');
+      return clip(page, '.review-actions__panel');
     },
   },
   'musique': {

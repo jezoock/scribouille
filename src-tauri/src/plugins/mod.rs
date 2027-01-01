@@ -46,9 +46,8 @@ pub enum Need {
     Music,
 }
 
-/// The domains whose functions are still in the application, which needs them without any plugin. T34 (reviews) and T35 (GitHub) take
-/// theirs out of this list.
-const ALWAYS_AWAKE: &[Need] = &[Need::Llm, Need::Git];
+/// The domains whose functions are still in the application, which needs them without any plugin. T35 (GitHub) takes its own out of this list.
+const ALWAYS_AWAKE: &[Need] = &[Need::Git];
 
 impl Need {
     fn of_domain(domain: &str) -> Option<Self> {

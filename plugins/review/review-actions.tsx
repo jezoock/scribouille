@@ -1,10 +1,8 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
-import type { Action, Provider, ProviderId } from '../../backend/generated';
-import { fr } from '../../i18n/fr';
-import { Programs, currentProgram, knownPrograms } from '../programs';
-import type { Target } from '../sc-review/review';
-
-const texts = fr.review;
+import type { Action, Provider, ProviderId } from '../../src/backend/generated';
+import { fr as texts } from './fr';
+import { Programs, currentProgram, knownPrograms } from './programs';
+import type { Target } from './review';
 
 /**
  * The choice of what to do with the text: the selection or the document, the three actions, and the program that does it. The first
@@ -12,10 +10,10 @@ const texts = fr.review;
  * Escape, or going elsewhere, closes it.
  */
 @Component({
-  tag: 'sc-review-actions',
-  styleUrls: ['../choices.scss', 'sc-review-actions.scss'],
+  tag: 'review-actions',
+  styleUrls: ['choices.scss', 'review-actions.scss'],
 })
-export class ScReviewActions {
+export class ReviewActions {
   /** The choices are other ones: the first one gets the keyboard. */
   private toFocus = true;
 
@@ -39,15 +37,15 @@ export class ScReviewActions {
   @State() changing = false;
   @State() isMissing = false;
 
-  @Event() scReviewAsk!: EventEmitter<Action>;
-  @Event() scReviewProgram!: EventEmitter<ProviderId>;
+  @Event() reviewAsk!: EventEmitter<Action>;
+  @Event() reviewProgram!: EventEmitter<ProviderId>;
   /** What is typed as an instruction, to find it again. */
-  @Event() scReviewInstruction!: EventEmitter<string>;
+  @Event() reviewInstruction!: EventEmitter<string>;
   /** `back`: the keyboard goes back to the text. */
-  @Event() scReviewClose!: EventEmitter<{ back: boolean }>;
+  @Event() reviewClose!: EventEmitter<{ back: boolean }>;
 
   componentDidLoad() {
-    this.host.querySelector<HTMLElement>('.sc-review-actions__panel')?.focus({ preventScroll: true });
+    this.host.querySelector<HTMLElement>('.review-actions__panel')?.focus({ preventScroll: true });
     this.focusFirst();
   }
 
@@ -67,18 +65,18 @@ export class ScReviewActions {
   @Listen('pointerdown', { target: 'document', capture: true })
   onPointerElsewhere(event: PointerEvent) {
     const target = event.target as Node;
-    if (!this.host.contains(target) && !this.anchor?.contains(target)) this.scReviewClose.emit({ back: false });
+    if (!this.host.contains(target) && !this.anchor?.contains(target)) this.reviewClose.emit({ back: false });
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
-    this.scReviewClose.emit({ back: true });
+    this.reviewClose.emit({ back: true });
   };
 
   private readonly onFocusOut = ({ relatedTarget }: FocusEvent) => {
-    if (relatedTarget && !this.host.contains(relatedTarget as Node) && !this.anchor?.contains(relatedTarget as Node)) this.scReviewClose.emit({ back: false });
+    if (relatedTarget && !this.host.contains(relatedTarget as Node) && !this.anchor?.contains(relatedTarget as Node)) this.reviewClose.emit({ back: false });
   };
 
   private get current() {
@@ -88,20 +86,20 @@ export class ScReviewActions {
   private choose(id: ProviderId) {
     this.changing = false;
     this.toFocus = true;
-    this.scReviewProgram.emit(id);
+    this.reviewProgram.emit(id);
   }
 
   private readonly modify = (event?: Event) => {
     event?.preventDefault();
     const instruction = this.instruction.trim();
     this.isMissing = !instruction;
-    if (instruction) this.scReviewAsk.emit({ kind: 'modify', instruction });
+    if (instruction) this.reviewAsk.emit({ kind: 'modify', instruction });
     else this.host.querySelector('textarea')?.focus();
   };
 
   private renderAction(kind: 'clean' | 'improve', label: string, hint: string) {
     return (
-      <button type="button" class="sc-choice" data-first={kind === 'clean' || undefined} data-action={kind} onClick={() => this.scReviewAsk.emit({ kind })}>
+      <button type="button" class="review-choice" data-first={kind === 'clean' || undefined} data-action={kind} onClick={() => this.reviewAsk.emit({ kind })}>
         <strong>{label}</strong>
         <span>{hint}</span>
       </button>
@@ -110,22 +108,22 @@ export class ScReviewActions {
 
   private renderActions(current: ProviderId) {
     return [
-      <div key="actions" class="sc-choices">
+      <div key="actions" class="review-choices">
         {this.renderAction('clean', texts.clean, texts.cleanHint)}
         {this.renderAction('improve', texts.improve, texts.improveHint)}
       </div>,
-      <form key="modify" class="sc-review-actions__modify" onSubmit={this.modify}>
-        <label htmlFor="sc-review-instruction">{texts.instruction}</label>
+      <form key="modify" class="review-actions__modify" onSubmit={this.modify}>
+        <label htmlFor="review-actions-instruction">{texts.instruction}</label>
         <textarea
-          id="sc-review-instruction"
+          id="review-actions-instruction"
           rows={2}
           placeholder={texts.instructionHint}
           value={this.instruction}
           aria-invalid={this.isMissing ? 'true' : undefined}
-          aria-describedby={this.isMissing ? 'sc-review-missing' : undefined}
+          aria-describedby={this.isMissing ? 'review-actions-missing' : undefined}
           onInput={(event: Event) => {
             this.isMissing = false;
-            this.scReviewInstruction.emit((event.target as HTMLTextAreaElement).value);
+            this.reviewInstruction.emit((event.target as HTMLTextAreaElement).value);
           }}
           onKeyDown={(event: KeyboardEvent) => {
             // Enter also ends the writing of an accent or a character: this one is not for the form.
@@ -133,7 +131,7 @@ export class ScReviewActions {
           }}
         ></textarea>
         {this.isMissing && (
-          <p id="sc-review-missing" class="sc-review-actions__missing" role="alert">
+          <p id="review-actions-missing" class="review-actions__missing" role="alert">
             {texts.instructionMissing}
           </p>
         )}
@@ -141,7 +139,7 @@ export class ScReviewActions {
           {texts.modify}
         </ds-trigger>
       </form>,
-      <p key="program" class="sc-review-actions__note">
+      <p key="program" class="review-actions__note">
         {texts.with(current)} {texts.destinations[current]} {texts.nothingYet}{' '}
         <button
           type="button"
@@ -163,11 +161,11 @@ export class ScReviewActions {
     const known = knownPrograms(this.providers);
     const isGone = provider && !this.current;
     return [
-      <h2 key="title" id="sc-review-title">
+      <h2 key="title" id="review-actions-title">
         {texts.programTitle}
       </h2>,
       isGone && <p key="gone">{texts.programGone(texts.programs[provider])}</p>,
-      <p key="intro" class="sc-review-actions__note">
+      <p key="intro" class="review-actions__note">
         {known.some(({ available }) => available) ? texts.programIntro : `${texts.noProgram} ${texts.orSettings}`}
       </p>,
       <Programs providers={known} chosen={provider} onChoose={id => this.choose(id)} />,
@@ -176,8 +174,8 @@ export class ScReviewActions {
 
   private renderTarget({ words, selection }: Target) {
     return (
-      <h2 key="title" id="sc-review-title">
-        {(selection ? texts.selection : texts.document)(fr.wordCount(words))}
+      <h2 key="title" id="review-actions-title">
+        {(selection ? texts.selection : texts.document)(texts.wordCount(words))}
       </h2>
     );
   }
@@ -186,7 +184,7 @@ export class ScReviewActions {
     const { target, obstacle, failure, current } = this;
     if (obstacle || failure || !target)
       return (
-        <p key="obstacle" id="sc-review-title">
+        <p key="obstacle" id="review-actions-title">
           {obstacle ?? failure}
         </p>
       );
@@ -199,10 +197,10 @@ export class ScReviewActions {
     return (
       <Host>
         <div
-          class="sc-review-actions__panel"
-          id="sc-review-actions"
+          class="review-actions__panel"
+          id="review-actions"
           role="dialog"
-          aria-labelledby="sc-review-title"
+          aria-labelledby="review-actions-title"
           tabindex="-1"
           onKeyDown={this.onKeyDown}
           onFocusout={this.onFocusOut}

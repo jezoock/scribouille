@@ -1,6 +1,7 @@
 //! The LLM programs of the machine: `docs/llm.md` describes how they are found and run.
 
 mod answer;
+mod choice;
 mod events;
 mod failure;
 mod ollama;
@@ -25,8 +26,9 @@ use crate::error::{Error, Result};
 use crate::machine::{self, Machine};
 use crate::page;
 use crate::process::Stop;
-use crate::settings;
 use run::{Command, Options};
+
+pub use choice::{choice, choose, choose_command, Choice, CustomCommand};
 
 /// An LLM program. The page names it so, and never by a program or its arguments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -37,7 +39,7 @@ pub enum ProviderId {
     Codex,
     Antigravity,
     Ollama,
-    /// The command of the settings: see `settings_choose_command`.
+    /// The command of the user: see `llm_choose_command`.
     Custom,
 }
 
@@ -179,7 +181,7 @@ fn state<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, State>> {
 /// The command of a provider, when it is on this machine.
 fn find<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine) -> Option<Command> {
     let Some(name) = provider.program() else {
-        let command = settings::read(app).ok()?.custom_command?;
+        let command = choice(app).ok()?.custom_command?;
         let path = PathBuf::from(command.program);
         return machine::is_program(&path).then_some(Command {
             path,

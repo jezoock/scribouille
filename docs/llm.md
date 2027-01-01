@@ -1,6 +1,6 @@
 # The LLM programs
 
-How `src-tauri/src/llm/` finds and runs the programs. The rules seen from the page are in [contracts.md](contracts.md) (LLM-1 to LLM-6).
+How `src-tauri/src/llm/` finds and runs the programs. Without a plugin that asks for `llm`, as [the review](proposals.md) does, all of it sleeps. The rules seen from the page are in [contracts.md](contracts.md) (LLM-1 to LLM-8).
 
 | File          | What                                                                                     |
 | ------------- | ---------------------------------------------------------------------------------------- |
@@ -9,6 +9,7 @@ How `src-tauri/src/llm/` finds and runs the programs. The rules seen from the pa
 | `events.rs`   | What each program writes: a flow of JSON lines, or the answer itself                     |
 | `answer.rs`   | From the answer to the text of the document                                              |
 | `failure.rs`  | The line that says why a program failed, without the secrets                             |
+| `choice.rs`   | What the user chose, in `settings.json`: the program, and the custom command             |
 | `samples/`    | For the tests: a flow of events per program, and the small program that plays their role |
 
 The programs are found by `machine.rs`, and run by `process.rs`: their pipes, their time-out, their end and the end of those they started. Git uses both.

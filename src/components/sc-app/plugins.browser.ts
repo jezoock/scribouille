@@ -4,7 +4,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import type { PanelPoint, Plugin, PluginManifest } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
-import type { Activate, PluginApi, View } from '../../plugins/api';
+import type { Activate, EditorPanel, EditorPlace, PluginApi, SettingsDialog, View } from '../../plugins/api';
 
 // The window with plugins of the test: their modules are functions, and nothing of them is on a disk.
 
@@ -507,6 +507,268 @@ describe('the settings', () => {
     expect(steps).toEqual(['fill section', 'empty section']);
     await userEvent.click(find('[data-settings]'));
     await hasFocus('#sc-settings-tab-cards--cards');
+  });
+
+  it('stay while a section has native dialogs open', async () => {
+    let section!: SettingsDialog;
+    await mount([
+      [
+        manifest('cards', { settings: [{ id: 'cards', label: 'Cartes' }] }),
+        api => api.registerSettings('cards', { mount: (element, settings) => (section = settings) && button('section').mount(element) }),
+      ],
+    ]);
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-cards--cards'));
+    await appears('#test-section');
+    section.setBusy(true);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(find('.sc-settings__close'));
+    expect(visible('#test-section')).toBe(true);
+    section.setBusy(false);
+    await expect.poll(async () => (await userEvent.keyboard('{Escape}'), visible('sc-settings'))).toBe(false);
+  });
+
+  it.each(['fails', 'goes away'])('can be closed when the section that is busy %s', async reason => {
+    await mount([
+      [
+        manifest('cards', { settings: [{ id: 'cards', label: 'Cartes' }] }),
+        api =>
+          api.registerSettings('cards', {
+            mount: (_, settings) => {
+              settings.setBusy(true);
+              if (reason === 'fails') throw new Error('no');
+            },
+          }),
+      ],
+    ]);
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-cards--cards'));
+    if (reason === 'fails') await appears('#sc-settings-panel-cards--cards .sc-plugin-zone__failed');
+    else {
+      await userEvent.keyboard('{Escape}');
+      expect(visible('sc-settings')).toBe(true);
+      find('#sc-settings-panel-cards--cards sc-plugin-zone').remove();
+    }
+    await expect.poll(async () => (await userEvent.keyboard('{Escape}'), visible('sc-settings'))).toBe(false);
+  });
+});
+
+describe('a panel in the text', () => {
+  const key = '[data-panel="stats--words"]';
+  const second = 'Chapitres/02 - La traversée.md';
+
+  /** One that takes the place of the text, and gives it back. `change`: what it does in another way. */
+  const stats = (change: (place: EditorPlace) => Partial<EditorPanel> = () => ({}), given: (place: EditorPlace) => void = () => {}): [PluginManifest, Activate] => [
+    manifest('stats', { editorPanels: [{ id: 'words', label: 'Statistiques', icon: 'list', shortcut: 'Mod-Shift-u' }] }),
+    api => {
+      let panel: Partial<EditorPanel>;
+      api.registerEditorPanel('words', {
+        mount: (element, place) => {
+          given(place);
+          let isOpen = false;
+          panel = {
+            focus: () => find('#test-words').focus(),
+            toggle: async () => {
+              isOpen = !isOpen;
+              place.setOpen(isOpen);
+              place.cover(isOpen ? place.document : undefined);
+              await place.focusText();
+            },
+            ...change(place),
+          };
+          return button('words').mount(element);
+        },
+        toggle: () => panel.toggle!(),
+        focus: () => panel.focus!(),
+      });
+    },
+  ];
+
+  /** With two documents, the first one in front. */
+  const open = async (plugin: [PluginManifest, Activate], options = {}) => {
+    const backend = createSimulation();
+    const [{ id }] = await backend.projects.recent();
+    localStorage.setItem(`sc-tabs:${id}`, JSON.stringify({ paths: [first, second], front: first }));
+    const mounted = await mount([plugin], { backend, ...options });
+    await hasFocus(text);
+    return mounted;
+  };
+
+  it('takes the place of the text of its document with its button or its shortcut, and gives it back', async () => {
+    let place!: EditorPlace;
+    const { imports } = await open(stats(undefined, given => (place = given)));
+    expect([imports, find(key).getAttribute('aria-expanded'), document.querySelector('#test-words')]).toEqual([[], 'false', null]);
+    await userEvent.keyboard('Avant. ');
+    await userEvent.click(find(key));
+    await hasFocus('#test-words');
+    expect([visible(text), find(key).getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    // All the height that the text had.
+    expect(find('.sc-editor__panel').getBoundingClientRect().height).toBeGreaterThan(400);
+    expect(place.button.contains(find(key))).toBe(true);
+
+    // The text of another document is there, and its own goes on.
+    await userEvent.click(find(`[role="tab"][title="${second}"]`));
+    await hasFocus(text);
+    expect(find('[role="tab"][aria-selected="true"]').title).toBe(second);
+    await userEvent.click(find(`[role="tab"][title="${first}"]`));
+    await hasFocus('#test-words');
+
+    await shortcut('U');
+    await hasFocus(text);
+    expect(find(key).getAttribute('aria-expanded')).toBe('false');
+    await userEvent.keyboard('Après. ');
+    await expect.poll(written).toContain('Avant. Après. ');
+  });
+
+  it('reads the document, and replaces what it read in one step to undo', async () => {
+    let place!: EditorPlace;
+    await open(stats(undefined, given => (place = given)));
+    await shortcut('U');
+    await hasFocus('#test-words');
+    await shortcut('U');
+    await hasFocus(text);
+    const page = place.document!;
+    expect([page.path, page.name, place.documents.includes(page)]).toEqual([first, '01 - Le départ', true]);
+    const read = (await page.read())!;
+    expect(read).toMatchObject({ type: 'markdown', asIs: false, readonly: false, inCode: false, selected: { empty: true } });
+    await userEvent.keyboard('Un ');
+    expect(await page.replace('# Rien', { expected: read.text })).toBe(false);
+    expect(await page.replace('# Tout', { expected: (await page.read())!.text })).toBe(true);
+    await expect.poll(written).toBe('Tout');
+    await userEvent.keyboard('{Control>}z{/Control}');
+    await expect.poll(written).toContain('Un Le départ');
+
+    const words = find(`${text} h1`).firstChild!;
+    getSelection()!.setBaseAndExtent(words, 0, words, 2);
+    await expect.poll(async () => (await page.read())!.selected.value).toBe('Un');
+    const { selected } = (await page.read())!;
+    expect(await page.replace('Deux', { selection: selected })).toBe(true);
+    await expect.poll(written).toContain('Deux Le départ');
+    expect(await page.replace('Trois', { selection: selected })).toBe(false);
+    // What the editor would write, and what it cannot keep.
+    expect(await place.rewrite('* un\u0007\n* deux', read)).toEqual({ text: '- un\n- deux' });
+    expect(await place.rewrite('* un\n* deux', { type: 'markdown', asIs: true })).toEqual({ text: '* un\n* deux' });
+  });
+
+  it('knows the documents, and what changes them', async () => {
+    let place!: EditorPlace;
+    const heard = vi.fn();
+    const { backend, project } = await open(stats(undefined, given => void (place = given).onChange(heard)));
+    await shortcut('U');
+    await hasFocus('#test-words');
+    await shortcut('U');
+    await hasFocus(text);
+    const page = place.document!;
+    await userEvent.click(find(`[role="tab"][title="${second}"]`));
+    await expect.poll(() => place.document?.path).toBe(second);
+    await expect.poll(() => place.documents.map(({ path }) => path)).toEqual([first, second]);
+    await expect.poll(() => heard.mock.calls.length).toBeGreaterThan(0);
+
+    heard.mockClear();
+    backend.controls.writeFile(first, '# Ailleurs\n');
+    await expect.poll(() => heard.mock.calls.length).toBeGreaterThan(0);
+    await expect.poll(async () => (await page.read())?.text).toBe('# Ailleurs');
+    await backend.documents.move(project.id, first, 'Chapitres/03.md');
+    await find<HTMLScEditorElement>('sc-editor').entryMoved(first, 'Chapitres/03.md');
+    expect([page.path, page.name]).toEqual(['Chapitres/03.md', '03']);
+    await page.show();
+    await hasFocus(text);
+    expect(place.document).toBe(page);
+    await userEvent.keyboard('{Control>}w{/Control}');
+    await expect.poll(() => place.documents.length).toBe(1);
+    expect([await page.read(), await page.replace('Rien', { expected: '# Ailleurs' })]).toEqual([undefined, false]);
+  });
+
+  const broken = () => {
+    throw new Error('no');
+  };
+  it.each<[string, (place: EditorPlace) => Partial<EditorPanel>]>([
+    ['is filled', broken],
+    ['opens', place => ({ toggle: () => (place.cover(place.document), broken()) })],
+    ['opens, later', place => ({ toggle: async () => (place.setOpen(true), place.cover(place.document), await place.focusText(), broken()) })],
+    ['never ends to open', place => ({ toggle: () => (place.cover(place.document), new Promise(() => {})) })],
+    ['gets the keyboard', () => ({ focus: broken })],
+    ['hears of a change', place => ({ toggle: () => (place.cover(place.document), void place.onChange(broken), find<HTMLScEditorElement>('sc-editor').openDocument(first)) })],
+  ])('that fails when it %s leaves the text, where one can write, and can be tried again', async (_, change) => {
+    let fails = true;
+    let late!: EditorPlace;
+    await open(
+      stats(
+        place => (fails ? change(place) : {}),
+        place => (late ??= place),
+      ),
+      { patience: 300 },
+    );
+    await shortcut('U');
+    await expect.poll(notice).toContain(texts.pluginFailed('Plugin stats'));
+    await hasFocus(text);
+    expect([find(key).getAttribute('aria-expanded'), document.querySelector('#test-words')]).toEqual(['false', null]);
+    // What it still does changes nothing.
+    late.cover(late.document);
+    late.setOpen(true);
+    await userEvent.keyboard('Encore. ');
+    await expect.poll(written).toContain('Encore. ');
+    expect(find(key).getAttribute('aria-expanded')).toBe('false');
+
+    fails = false;
+    await shortcut('U');
+    await hasFocus('#test-words');
+    await shortcut('U');
+    await hasFocus(text);
+  });
+
+  it('that is slow to start does not take the keyboard from where the user went', async () => {
+    let start!: () => void;
+    const [declared, activate] = stats();
+    await open([declared, api => new Promise<void>(resolve => (start = () => resolve(activate(api) as void)))]);
+    await shortcut('U');
+    await expect.poll(() => !!start).toBe(true);
+    await userEvent.keyboard('Pendant. ');
+    await expect.poll(written).toContain('Pendant. ');
+    find('.ds-tree__item').focus();
+    start();
+    await expect.poll(() => document.querySelector('#test-words')).not.toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect([document.activeElement === find('.ds-tree__item'), visible(text)]).toEqual([true, true]);
+  });
+
+  it('waits for a text that is read here, and its shortcut for the text to be seen', async () => {
+    const toggle = vi.fn();
+    const backend = createSimulation();
+    const [{ id }] = await backend.projects.recent();
+    const scene = 'Scénario/La gare.fountain';
+    localStorage.setItem(`sc-tabs:${id}`, JSON.stringify({ paths: [first, scene], front: scene }));
+    await mount([stats(() => ({ toggle })), cards()], { backend, ready: '.sc-editor__missing' });
+    expect(find<HTMLButtonElement>(key).disabled).toBe(true);
+    expect(find(key).getAttribute('aria-description')).toBe(texts.panelNeedsText);
+    await userEvent.click(find(`[role="tab"][title="${first}"]`));
+    await hasFocus(text);
+    expect([find<HTMLButtonElement>(key).disabled, find(key).getAttribute('aria-description')]).toEqual([false, null]);
+    await shortcut('U');
+    await expect.poll(() => toggle.mock.calls.length).toBe(1);
+
+    await shortcut('L');
+    await appears(view);
+    await shortcut('U');
+    await shortcut('L');
+    await hasFocus(text);
+    await userEvent.keyboard('{Control>},{/Control}');
+    await appears('sc-settings');
+    await shortcut('U');
+    await userEvent.click(find('#sc-settings-tab-shortcuts'));
+    await expect.poll(() => find('#sc-settings-panel-shortcuts').textContent).toContain('Statistiques');
+    await userEvent.keyboard('{Escape}');
+    await hasFocus(text);
+    expect(toggle.mock.calls.length).toBe(1);
+  });
+
+  it('leaves nothing beside the tabs without its plugin', async () => {
+    await mount([cards()]);
+    await hasFocus(text);
+    expect([...find('.sc-editor__tabs').children].map(({ className }) => className)).toEqual(['sc-editor__list', 'sc-editor__words']);
+    await shortcut('U');
+    await userEvent.keyboard('Encore. ');
+    await expect.poll(written).toContain('Encore. ');
   });
 });
 

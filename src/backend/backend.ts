@@ -7,6 +7,7 @@ import type {
   Entry,
   EntryPath,
   GitStatus,
+  LlmChoice,
   OtherVersion,
   Plugin,
   Preferences,
@@ -15,6 +16,7 @@ import type {
   ProjectId,
   ProjectTags,
   Provider,
+  ProviderId,
   Repository,
   Revision,
   RunEvent,
@@ -74,6 +76,9 @@ export interface Llm {
   providers(): Promise<Provider[]>;
   run(request: RunRequest, onEvent: (event: RunEvent) => void): Promise<RunId>;
   cancel(run: RunId): Promise<void>;
+  choice(): Promise<LlmChoice>;
+  choose(provider: ProviderId): Promise<void>;
+  chooseCommand(arguments_: string[]): Promise<CustomCommand | null>;
 }
 
 export interface Git {
@@ -88,7 +93,6 @@ export interface Git {
 export interface AppSettings {
   read(): Promise<Settings>;
   write(preferences: Preferences): Promise<void>;
-  chooseCommand(arguments_: string[]): Promise<CustomCommand | null>;
 }
 
 /** The page loads again after a change: a module that it has loaded stays there. */

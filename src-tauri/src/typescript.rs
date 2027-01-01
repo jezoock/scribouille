@@ -79,12 +79,12 @@ mod tests {
     use crate::error::Error;
     use crate::git::{Conflict, ConflictKind, GitLimit, GitStatus, OtherVersion, SyncProgress, SyncStep};
     use crate::ipc::{self, results, CLOSE_REQUESTED, COMMANDS, PROJECT_CHANGED};
-    use crate::llm::{Provider, ProviderId, RunEvent, RunId};
+    use crate::llm::{Choice, CustomCommand, Provider, ProviderId, RunEvent, RunId};
     use crate::path::EntryPath;
     use crate::plugins::manifest::Manifest;
     use crate::plugins::{AvailablePlugin, Need, Plugin, PluginState, Refusal};
     use crate::projects::{Project, ProjectChange, ProjectId};
-    use crate::settings::{CustomCommand, Preferences, Settings, TextFont, TextSize, Theme};
+    use crate::settings::{Preferences, Settings, TextFont, TextSize, Theme};
     use crate::tags::{ProjectTags, Tag, TagColor, TagId};
     use serde_json::json as value;
 
@@ -234,6 +234,18 @@ mod tests {
             ]],
             llm_run: [RunId("1".into())],
             llm_cancel: [()],
+            llm_choice: [
+                Choice::default(),
+                Choice {
+                    provider: Some(ProviderId::Custom),
+                    custom_command: Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec!["--quiet".into()] }),
+                }
+            ],
+            llm_choose: [()],
+            llm_choose_command: [
+                Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec![] }),
+                None
+            ],
             git_status: [
                 GitStatus::Unavailable { outdated: None },
                 GitStatus::Unavailable { outdated: Some("2.34.1".into()) },
@@ -251,16 +263,11 @@ mod tests {
             settings_read: [
                 Settings::default(),
                 Settings {
-                    preferences: Preferences { theme: Theme::Dark, text_size: TextSize::Large, text_font: TextFont::SansSerif, provider: Some(ProviderId::Custom) },
-                    custom_command: Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec!["--quiet".into()] }),
+                    preferences: Preferences { theme: Theme::Dark, text_size: TextSize::Large, text_font: TextFont::SansSerif },
                     last_project: Some(project.id.clone()),
                 }
             ],
             settings_write: [()],
-            settings_choose_command: [
-                Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec![] }),
-                None
-            ],
             plugin_list: [vec![
                 Plugin { id: "columns".into(), version: "1.0.0".into(), name: Some("Colonnes".into()), state: PluginState::Ready { manifest: manifest.clone() } },
                 Plugin { id: "music".into(), version: "1.0.0".into(), name: Some("Musique".into()), state: PluginState::Off { manifest } },

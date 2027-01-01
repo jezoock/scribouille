@@ -1,21 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { toBackendError } from '../../backend/errors';
-import type { EntryPath, Project, ProviderId } from '../../backend/generated';
-import { createSimulation, type Simulation } from '../../backend/simulation/simulation';
-import { DocumentStore } from '../../documents/document-store';
-import { fr } from '../../i18n/fr';
-import { defaultPreferences } from '../../preferences';
+import { toBackendError } from '../../src/backend/errors';
+import type { EntryPath, ProviderId } from '../../src/backend/generated';
+import { createSimulation, type Simulation } from '../../src/backend/simulation/simulation';
+import { fr as app } from '../../src/i18n/fr';
+import { officialLoader, officialPlugins } from '../../test/plugins/official';
+import { fr as texts } from './fr';
 
-const texts = fr.review;
 // The pause before a save is over: a second, and some time to write.
 const saved = { timeout: 4000 };
 
 let backend: Simulation;
-let project: Project;
-let store: DocumentStore | undefined;
 let editor: HTMLScEditorElement;
-let errors: unknown[];
 
 const query = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector);
 const find = <T extends Element = HTMLElement>(selector: string): T => {
@@ -41,15 +37,15 @@ const toEnd = () => type('{Control>}{End}{/Control}');
 const hasFocus = (element: () => Element | null) => expect.poll(() => document.activeElement === element()).toBe(true);
 const appears = (selector: string) => expect.poll(() => query(selector)?.checkVisibility() ?? false).toBe(true);
 const isGone = (selector: string) => expect.poll(() => query(selector)).toBeNull();
-const status = () => find('sc-review [role="status"]').textContent;
-const line = () => query('.sc-review__line p')?.textContent;
-const panel = () => query('.sc-review-actions__panel');
+const status = () => find('review-panel [role="status"]').textContent;
+const line = () => query('.review-panel__line p')?.textContent;
+const panel = () => query('.review-actions__panel');
 const click = (selector: string) => userEvent.click(find(selector));
 const answer = (name: string) => click(`[data-answer="${name}"]`);
 
 /** The differences as they are read: `-removed-`, `+added+`. */
 const shown = () =>
-  all('.sc-review-proposal__line')
+  all('.review-proposal__line')
     .map(element => {
       const copy = element.cloneNode(true) as HTMLElement;
       copy.querySelectorAll('.ds-visually-hidden').forEach(hidden => hidden.remove());
@@ -60,21 +56,15 @@ const shown = () =>
     .filter(value => value.trim());
 
 const start = async (files: Record<string, string>, provider: ProviderId | null = 'claude') => {
-  await backend.settings.write({ ...defaultPreferences, provider });
+  if (provider) await backend.llm.choose(provider);
+  backend.controls.setPlugins(await officialPlugins('review'));
   backend.controls.chooseFolder('Roman', files);
-  project = (await backend.projects.open())!;
-  editor = document.createElement('sc-editor');
-  store?.close();
-  store = new DocumentStore(backend, project.id);
-  Object.assign(editor, { backend, project, store });
-  errors = [];
-  editor.addEventListener('scError', event => errors.push((event as CustomEvent).detail));
-  const main = document.createElement('main');
-  main.style.blockSize = '100vh';
-  main.append(editor);
-  document.body.replaceChildren(main);
-  await customElements.whenDefined('sc-editor');
-  await expect.poll(() => query('.sc-editor__empty')).not.toBeNull();
+  await backend.projects.open();
+  // The window opens the last project again.
+  const app = Object.assign(document.createElement('sc-app'), { backend, pluginLoader: officialLoader });
+  document.body.replaceChildren(app);
+  await expect.poll(() => query('.sc-editor__empty')?.checkVisibility() ?? false).toBe(true);
+  editor = find<HTMLScEditorElement>('sc-editor');
 };
 
 const open = async (path: EntryPath) => {
@@ -115,7 +105,7 @@ const review = async (script?: string) => {
   await ask();
   await appears('[data-action="see"]');
   await click('[data-action="see"]');
-  await appears('sc-review-proposal');
+  await appears('review-proposal');
 };
 
 beforeEach(() => {
@@ -130,7 +120,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  expect(errors).toEqual([]);
+  expect(query('.sc-app__notice p')?.textContent ?? '').toBe('');
   // Stops what runs.
   document.body.replaceChildren();
 });
@@ -154,12 +144,12 @@ describe('the choice of an action', () => {
     await click('[data-program="ollama"]');
     await hasFocus(() => query('[data-action="clean"]'));
     expect(panel()!.textContent).toContain(texts.destinations.ollama);
-    await expect.poll(async () => (await backend.settings.read()).preferences.provider).toBe('ollama');
+    await expect.poll(async () => (await backend.llm.choice()).provider).toBe('ollama');
     // Changed at the same place.
     await click('[data-action="change"]');
     await hasFocus(() => query('[data-program="ollama"]'));
     await click('[data-program="claude"]');
-    await expect.poll(async () => (await backend.settings.read()).preferences.provider).toBe('claude');
+    await expect.poll(async () => (await backend.llm.choice()).provider).toBe('claude');
   });
 
   it('says that no program is installed', async () => {
@@ -169,9 +159,9 @@ describe('the choice of an action', () => {
     await shortcut();
     await expect.poll(() => panel()?.textContent).toContain(`${texts.noProgram} ${texts.orSettings}`);
     expect(all('[data-program]').map(element => element.dataset.program)).toEqual(['claude', 'codex', 'antigravity', 'ollama']);
-    expect(all('.sc-review-actions__panel button')).toEqual([]);
+    expect(all('.review-actions__panel button')).toEqual([]);
     await type('{Escape}');
-    await isGone('.sc-review-actions__panel');
+    await isGone('.review-actions__panel');
     await hasFocus(content);
   });
 
@@ -187,22 +177,22 @@ describe('the choice of an action', () => {
     await open('Un.md');
     await shortcut();
     await hasFocus(() => query('[data-action="clean"]'));
-    expect(find('#sc-review-title').textContent).toBe(texts.document(fr.wordCount(8)));
+    expect(find('#review-actions-title').textContent).toBe(texts.document(texts.wordCount(8)));
     await shortcut();
-    await isGone('.sc-review-actions__panel');
+    await isGone('.review-actions__panel');
     await hasFocus(content);
     await select('train part');
-    await click('.sc-editor__review button');
+    await click('[data-panel="review--text"]');
     await hasFocus(() => query('[data-action="clean"]'));
-    expect(find('#sc-review-title').textContent).toBe(texts.selection(fr.wordCount(2)));
-    expect(find('.sc-editor__review button').getAttribute('aria-expanded')).toBe('true');
-    expect(Array.from(CSS.highlights.get('sc-review-selection')!, String)).toEqual(['train part']);
+    expect(find('#review-actions-title').textContent).toBe(texts.selection(texts.wordCount(2)));
+    expect(find('[data-panel="review--text"]').getAttribute('aria-expanded')).toBe('true');
+    expect(Array.from(CSS.highlights.get('review-selection')!, String)).toEqual(['train part']);
     find('textarea').focus();
-    expect(Array.from(CSS.highlights.get('sc-review-selection')!, String)).toEqual(['train part']);
+    expect(Array.from(CSS.highlights.get('review-selection')!, String)).toEqual(['train part']);
     await type('{Escape}');
     await hasFocus(content);
     expect(getSelection()!.toString()).toBe('train part');
-    expect(CSS.highlights.has('sc-review-selection')).toBe(false);
+    expect(CSS.highlights.has('review-selection')).toBe(false);
     expect(onDisk('Un.md')).toBe(one);
   });
 
@@ -214,21 +204,21 @@ describe('the choice of an action', () => {
     await type('{Tab}');
     await hasFocus(() => query('[data-action="improve"]'));
     await type('{Tab}');
-    await hasFocus(() => query('#sc-review-instruction'));
+    await hasFocus(() => query('#review-actions-instruction'));
     // Nothing to ask yet.
     await type('{Enter}');
-    await appears('#sc-review-missing');
+    await appears('#review-actions-missing');
     await type('au présent');
-    await isGone('#sc-review-missing');
+    await isGone('#review-actions-missing');
     await userEvent.click(content());
-    await isGone('.sc-review-actions__panel');
+    await isGone('.review-actions__panel');
     // The instruction is still there.
     await shortcut();
-    await appears('#sc-review-instruction');
-    expect(find<HTMLTextAreaElement>('#sc-review-instruction').value).toBe('au présent');
-    await userEvent.click(find('#sc-review-instruction'));
+    await appears('#review-actions-instruction');
+    expect(find<HTMLTextAreaElement>('#review-actions-instruction').value).toBe('au présent');
+    await userEvent.click(find('#review-actions-instruction'));
     await type('{Enter}');
-    await isGone('.sc-review-actions__panel');
+    await isGone('.review-actions__panel');
     await expect.poll(line).toBe(texts.ready(texts.title('modify', false), 2));
   });
 
@@ -267,7 +257,7 @@ describe('a run', () => {
     await hasFocus(content);
     await type('!');
     await click('[data-action="stop"]');
-    await isGone('.sc-review__line');
+    await isGone('.review-panel__line');
     expect(status()).toBe(texts.stopped);
     await hasFocus(content);
     await expect.poll(() => onDisk('Un.md'), saved).toBe(one.replace('part.', 'part. Vite.!'));
@@ -297,7 +287,7 @@ describe('a run', () => {
     await ask();
     await appears('[data-action="again"]');
     await click('[data-action="close"]');
-    await isGone('.sc-review__line');
+    await isGone('.review-panel__line');
     await expect.poll(status).toBe('');
   });
 
@@ -308,7 +298,7 @@ describe('a run', () => {
     await expect.poll(line).toBe(texts.same(texts.title('clean', false)));
     expect(query('[data-action="see"]')).toBeNull();
     await click('[data-action="close"]');
-    await isGone('.sc-review__line');
+    await isGone('.review-panel__line');
     await hasFocus(content);
   });
 
@@ -329,11 +319,11 @@ describe('a run', () => {
     await hasFocus(content);
     expect(text()).toBe('Deux\nIl neige. Fort.');
     await click('[data-action="see"]');
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     expect(find('[role="tab"][aria-selected="true"]').textContent).toContain('Premier');
     // In front of another tab, the text is there.
     await open('Deux.md');
-    expect(query('sc-review-proposal')).toBeNull();
+    expect(query('review-proposal')).toBeNull();
     await expect.poll(line).toContain('Premier');
     backend.controls.scriptNextRun({ endless: true });
   });
@@ -352,7 +342,7 @@ describe('a run', () => {
     await ask();
     await expect.poll(line, { timeout: 3000 }).toContain(texts.received('').trim());
     await type('{Control>}w{/Control}');
-    await isGone('.sc-review__line');
+    await isGone('.review-panel__line');
     await expect.poll(() => cancelled).toEqual(['run-1']);
     await hasFocus(content);
     // And by the one of the project.
@@ -361,6 +351,43 @@ describe('a run', () => {
     await expect.poll(line, { timeout: 3000 }).toContain(texts.received('').trim());
     editor.remove();
     await expect.poll(() => cancelled).toEqual(['run-1', 'run-2']);
+  });
+});
+
+describe('the window', () => {
+  it('shows nothing of it in another project, whose own request can start', async () => {
+    await start({ 'Un.md': one });
+    await open('Un.md');
+    backend.controls.scriptNextRun({ endless: true });
+    await ask();
+    await appears('[data-action="stop"]');
+    backend.controls.chooseFolder('Autre', { 'Deux.md': "# Deux\n\nL'aube.\n" });
+    await type('{Control>}{Shift>}O{/Shift}{/Control}');
+    await click('#sc-projects-open');
+    await expect.poll(() => query('h1')?.textContent).toBe('Autre');
+    await appears('.sc-editor__empty');
+    expect(query('review-panel')).toBeNull();
+    await appears('.ds-tree__item[data-key="Deux.md"]');
+    await click('.ds-tree__item[data-key="Deux.md"]');
+    await hasFocus(() => query(`${front} .km-editor__content`));
+    await ask();
+    await expect.poll(line).toBe(texts.ready(texts.title('clean', false), 1));
+  });
+
+  it('gives its keyboard to the settings, then to the text', async () => {
+    await start({ 'Un.md': one });
+    await open('Un.md');
+    await shortcut();
+    await hasFocus(() => query('[data-action="clean"]'));
+    await type('{Control>},{/Control}');
+    await appears('sc-settings dialog');
+    await isGone('review-actions');
+    // Under the settings, the shortcut does nothing.
+    await shortcut();
+    await type('{Escape}');
+    await isGone('sc-settings');
+    await hasFocus(content);
+    expect(query('review-actions')).toBeNull();
   });
 });
 
@@ -380,13 +407,13 @@ describe('a proposal', () => {
     // The front matter is never sent.
     expect(sent.trim()).toBe(one.trim());
     await shortcut();
-    await appears('sc-review-proposal');
-    await hasFocus(() => query('.sc-review-proposal__scroller'));
+    await appears('review-proposal');
+    await hasFocus(() => query('.review-proposal__scroller'));
     expect(content().checkVisibility()).toBe(false);
     expect(shown()).toEqual(['# Un', "Il pleut sur l-'-+’+horloge-...-+…+", 'Le train part.']);
     expect(onDisk('Un.md')).toContain(one);
     await answer('accept');
-    await isGone('sc-review-proposal');
+    await isGone('review-proposal');
     await hasFocus(content);
     expect(status()).toBe(texts.accepted('Ctrl+Z'));
     expect(text()).toBe('Un\nIl pleut sur l’horloge…\nLe train part.');
@@ -401,15 +428,15 @@ describe('a proposal', () => {
     await open('Un.md');
     await review();
     await type('{Escape}');
-    await isGone('sc-review-proposal');
+    await isGone('review-proposal');
     await hasFocus(content);
     await appears('[data-action="see"]');
     await shortcut();
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('refuse');
-    await isGone('sc-review-proposal');
+    await isGone('review-proposal');
     await hasFocus(content);
-    expect(query('.sc-review__line')).toBeNull();
+    expect(query('.review-panel__line')).toBeNull();
     expect(status()).toBe(texts.refused);
     expect([text(), onDisk('Un.md')]).toEqual(["Un\nIl pleut sur l'horloge...\nLe train part.", one]);
   });
@@ -427,8 +454,8 @@ describe('a proposal', () => {
     release();
     await appears('[data-action="see"]');
     await click('[data-action="see"]');
-    await appears('sc-review-proposal');
-    expect(find('.sc-review-proposal__notes').textContent).toBe(texts.kept(1));
+    await appears('review-proposal');
+    expect(find('.review-proposal__notes').textContent).toBe(texts.kept(1));
     expect(shown()).toEqual(['# Un', "L-'-+’+aube-...-+…+", "L'orage..."]);
     await answer('accept');
     await hasFocus(content);
@@ -443,7 +470,7 @@ describe('a proposal', () => {
     await review();
     backend.controls.writeFile('Un.md', one.replace('part', 'arrive'));
     await expect.poll(() => shown().at(-1), saved).toBe('Le train arrive.');
-    expect(find('.sc-review-proposal__notes').textContent).toBe(texts.updated);
+    expect(find('.review-proposal__notes').textContent).toBe(texts.updated);
     // At the last moment.
     void kmEditor().setValue(kmEditor().value.replace('arrive', 'recule'), { emit: true });
     find('[data-answer="accept"]').click();
@@ -457,7 +484,7 @@ describe('a proposal', () => {
   it('of the document follows what is typed in another place of the page', async () => {
     await start({ 'Un.md': one });
     await open('Un.md');
-    const card = await store!.use('Un.md');
+    const card = await editor.store.use('Un.md');
     await review();
     card.edit(one.replace('part', 'arrive'));
     await expect.poll(() => shown().at(-1)).toBe('Le train arrive.');
@@ -465,7 +492,7 @@ describe('a proposal', () => {
     card.edit(one.replace('part', 'recule'));
     find('[data-answer="accept"]').click();
     await expect.poll(() => shown().at(-1)).toBe('Le train recule.');
-    expect(find('.sc-review-proposal__notes').textContent).toBe(texts.updated);
+    expect(find('.review-proposal__notes').textContent).toBe(texts.updated);
     expect(card.text).toBe(one.replace('part', 'recule'));
     await answer('accept');
     await hasFocus(content);
@@ -486,7 +513,7 @@ describe('a proposal', () => {
     release();
     await appears('[data-action="see"]');
     await click('[data-action="see"]');
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
     await hasFocus(content);
     expect(text()).toBe('Un premier\nIl pleut sur le toit.\nLe train part.');
@@ -504,7 +531,7 @@ describe('a proposal', () => {
     await ask();
     await appears('[data-action="see"]');
     await click('[data-action="see"]');
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
     await hasFocus(content);
     expect(text()).toBe("Un\nIl pleut sur l'horloge...\nLe convoi part.");
@@ -522,9 +549,9 @@ describe('a proposal', () => {
     release();
     await appears('[data-action="see"]');
     await click('[data-action="see"]');
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
-    await expect.poll(() => query('.sc-review-proposal__notes')?.textContent).toBe(texts.stale);
+    await expect.poll(() => query('.review-proposal__notes')?.textContent).toBe(texts.stale);
     expect(status()).toBe(texts.stale);
     expect(query('[data-answer="accept"]')).toBeNull();
     let copied = '';
@@ -533,7 +560,7 @@ describe('a proposal', () => {
     window.addEventListener('copy', onCopy);
     await answer('copy');
     window.removeEventListener('copy', onCopy);
-    await expect.poll(() => query('.sc-review-proposal__notes')?.textContent).toBe(texts.copied);
+    await expect.poll(() => query('.review-proposal__notes')?.textContent).toBe(texts.copied);
     expect(copied).toBe('');
     await answer('back');
     await hasFocus(content);
@@ -543,11 +570,11 @@ describe('a proposal', () => {
     await expect.poll(text).toBe("Un\nIl pleut sur l'escalier...\nLe train part. le toit.");
     // A new request starts from the choice.
     await shortcut();
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
-    await expect.poll(() => query('.sc-review-proposal__notes')?.textContent).toBe(texts.stale);
+    await expect.poll(() => query('.review-proposal__notes')?.textContent).toBe(texts.stale);
     await answer('again');
-    await appears('.sc-review-actions__panel');
+    await appears('.review-actions__panel');
   });
 
   it('is written as it was shown, whatever the LLM answers', async () => {
@@ -563,7 +590,7 @@ describe('a proposal', () => {
     for (const [index, value] of answers.entries()) {
       await open(`${index}.md`);
       await review(value);
-      const { after } = find<HTMLScReviewProposalElement>('sc-review-proposal').outcome;
+      const { after } = find<HTMLReviewProposalElement>('review-proposal').outcome;
       await answer('accept');
       await hasFocus(content);
       expect(kmEditor().value.trim()).toBe(after.trim());
@@ -580,17 +607,17 @@ describe('a proposal', () => {
     await type(' Vite.');
     backend.controls.writeFile('Un.md', two);
     const message = () => find(`${front} .sc-document__messages`).textContent;
-    await expect.poll(message).toContain(fr.inConflict('Un.md'));
+    await expect.poll(message).toContain(app.inConflict('Un.md'));
     await review();
     await answer('accept');
     await hasFocus(content);
     expect(text()).toBe('Un\nIl pleut sur l’horloge…\nLe train part. Vite.');
-    expect(message()).toContain(fr.inConflict('Un.md'));
+    expect(message()).toContain(app.inConflict('Un.md'));
     // The version of the other application is only replaced when the user says so.
     expect(onDisk('Un.md')).toBe(two);
     await open('Deux.md');
     backend.controls.removeEntry('Deux.md');
-    await expect.poll(message).toContain(fr.isGone('Deux.md'));
+    await expect.poll(message).toContain(app.isGone('Deux.md'));
     await review();
     await answer('accept');
     await hasFocus(content);
@@ -602,8 +629,8 @@ describe('a proposal', () => {
     await start({ 'Un.md': `# Un\n\n${'Il pleut sur la gare. '.repeat(10).trim()}\n` });
     await open('Un.md');
     await review('# Un\n\nIl pleut.\n\n<div>\n  <p>Fin</p>\n</div>\n');
-    expect(find('.sc-review-proposal__notes').textContent).toContain('bien plus courte');
-    expect(find('.sc-review-proposal__notes').textContent).toContain('<p>Fin</p>');
+    expect(find('.review-proposal__notes').textContent).toContain('bien plus courte');
+    expect(find('.review-proposal__notes').textContent).toContain('<p>Fin</p>');
   });
 });
 
@@ -631,9 +658,9 @@ describe('the other views and types', () => {
     kmEditor().mode = 'source';
     await expect.poll(() => content().closest('.km-editor--source')).not.toBeNull();
     await shortcut();
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
-    await expect.poll(() => query('.sc-review-proposal__notes')?.textContent).toBe(texts.stale);
+    await expect.poll(() => query('.review-proposal__notes')?.textContent).toBe(texts.stale);
     expect(onDisk('Un.md')).toBe(one);
   });
 
@@ -646,7 +673,7 @@ describe('the other views and types', () => {
     kmEditor().mode = 'source';
     await expect.poll(() => content().closest('.km-editor--source')).not.toBeNull();
     await shortcut();
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
     await expect.poll(() => onDisk('Un.md'), saved).toBe(one.replace("'", '’').replace('...', '…'));
   });
@@ -680,14 +707,14 @@ describe('the other views and types', () => {
   it('is there in the focus mode: the shortcut, the line, the differences', async () => {
     await start({ 'Un.md': one });
     await open('Un.md');
-    editor.focusMode = true;
-    await expect.poll(() => query('.sc-editor__review button')?.checkVisibility()).toBeFalsy();
+    await type('{Control>}{Shift>}F{/Shift}{/Control}');
+    await expect.poll(() => query('[data-panel="review--text"]')?.checkVisibility()).toBeFalsy();
     await ask();
     await appears('[data-action="see"]');
     const { bottom } = find('.sc-document__scroller').getBoundingClientRect();
-    expect(bottom).toBeLessThanOrEqual(find('.sc-review__line').getBoundingClientRect().top + 1);
+    expect(bottom).toBeLessThanOrEqual(find('.review-panel__line').getBoundingClientRect().top + 1);
     await shortcut();
-    await appears('sc-review-proposal');
+    await appears('review-proposal');
     await answer('accept');
     await hasFocus(content);
     expect(text()).toContain('l’horloge…');

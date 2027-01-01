@@ -92,6 +92,8 @@ A document can have children, as a card of Gingko Writer does, with ordinary fil
 - **LLM-4** One run at a time (`llmBusy`).
 - **LLM-5** A run that started never rejects: it ends with `failed` and a typed error.
 - **LLM-6** A run that cannot start rejects (`llmUnavailable`), and sends no event.
+- **LLM-7** `llm_choice` gives the program of the reviews and the custom command, that `settings.json` keeps with the rest. `llm_choose` changes the program only. The commands of the settings neither read nor change them, and the file keeps them when this domain sleeps.
+- **LLM-8** The custom command changes only through `llm_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews, in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](security.md#the-custom-command).
 
 ### Git
 
@@ -108,8 +110,7 @@ The user sees two computers and one button. [git.md](git.md) says how it is done
 
 ### Settings
 
-- **SET-1** `settings_write` changes the `preferences` only: the theme, the size and the font of the text, and the program of the reviews. A size or a font that is not in the file is the default one.
-- **SET-2** The custom command changes only through `settings_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews (`preferences.provider`), in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](security.md#the-custom-command).
+- **SET-1** `settings_write` changes the `preferences` only: the theme, the size and the font of the text. A size or a font that is not in the file is the default one.
 
 ### Plugins
 
@@ -123,7 +124,7 @@ The page gets the files of the plugins from their address, not from a command: s
 - **PLG-6** `plugin_remove` removes a plugin, and touches no document.
 - **PLG-7** The three commands that change something give the new list, and count at once for every command. The page then loads again, since it cannot forget a module: so they are refused while an LLM (`llmBusy`) or git (`gitBusy`) works, and the page saves everything first.
 
-A command of a domain that sleeps (`llm`, `git`, and `music` for the commands of mPlay3r) is refused (`asleep`) before it does anything, unless a plugin that is ready asks for this domain in its `needs`. Today the application uses `llm` and `git` by itself, so only `music` sleeps: `ALWAYS_AWAKE` in `plugins/mod.rs` says which.
+A command of a domain that sleeps (`llm`, `git`, and `music` for the commands of mPlay3r) is refused (`asleep`) before it does anything, unless a plugin that is ready asks for this domain in its `needs`. Today the application uses `git` by itself: `ALWAYS_AWAKE` in `plugins/mod.rs` says which.
 
 ### Window
 

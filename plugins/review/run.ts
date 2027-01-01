@@ -1,6 +1,6 @@
 // The life of one run of an LLM, without the page.
-import type { Llm } from '../../backend/backend';
-import type { RunEvent, RunId, RunRequest } from '../../backend/generated';
+import type { Llm } from '../../src/backend/backend';
+import type { RunEvent, RunId, RunRequest } from '../../src/backend/generated';
 
 /** The end of the last run, whatever its project: there is one at a time (LLM-4), and one that is stopped takes a moment to end. */
 let lastEnd: Promise<void> = Promise.resolve();

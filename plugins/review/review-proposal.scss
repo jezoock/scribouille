@@ -1,12 +1,12 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
-sc-review-proposal {
+review-proposal {
   display: flex;
   flex: 1;
   min-block-size: 0;
 }
 
-.sc-review-proposal {
+.review-proposal {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -34,7 +34,7 @@ sc-review-proposal {
   }
 }
 
-.sc-review-proposal__scroller {
+.review-proposal__scroller {
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
@@ -50,8 +50,8 @@ sc-review-proposal {
 }
 
 // The measure and the font of the text.
-.sc-review-proposal__page,
-.sc-review-proposal__answers > div {
+.review-proposal__page,
+.review-proposal__answers > div {
   box-sizing: content-box;
   max-inline-size: 58ch;
   margin-inline: auto;
@@ -64,7 +64,7 @@ sc-review-proposal {
   }
 }
 
-.sc-review-proposal__page {
+.review-proposal__page {
   padding-block: ds.ds-spacing(4) ds.ds-spacing(6);
 
   header {
@@ -88,7 +88,7 @@ sc-review-proposal {
   }
 }
 
-.sc-review-proposal__legend {
+.review-proposal__legend {
   margin: 0;
   font-size: ds.ds-token(font-size, 100);
 
@@ -98,7 +98,7 @@ sc-review-proposal {
   }
 }
 
-.sc-review-proposal__notes {
+.review-proposal__notes {
   margin-block-end: ds.ds-spacing(4);
   padding: ds.ds-spacing(2) ds.ds-spacing(3);
   border-inline-start: 3px solid var(--sc-color-warning);
@@ -116,11 +116,11 @@ sc-review-proposal {
   }
 }
 
-.sc-review-proposal__text {
+.review-proposal__text {
   line-height: 1.7;
 }
 
-.sc-review-proposal__line {
+.review-proposal__line {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 
@@ -131,13 +131,13 @@ sc-review-proposal {
 }
 
 // A bar in the margin says where something changes.
-.sc-review-proposal__change {
+.review-proposal__change {
   margin-inline-start: calc(-1 * #{ds.ds-spacing(3)});
   padding-inline-start: calc(#{ds.ds-spacing(3)} - 2px);
   border-inline-start: 2px solid var(--sc-color-accent);
 }
 
-.sc-review-proposal__folded {
+.review-proposal__folded {
   margin-block: ds.ds-spacing(3);
   color: var(--sc-color-ink-muted);
   font-family: var(--ds-font-family-default);
@@ -145,7 +145,7 @@ sc-review-proposal {
   text-align: center;
 }
 
-.sc-review-proposal__answers {
+.review-proposal__answers {
   flex: none;
   border-block-start: 1px solid var(--sc-color-line);
 

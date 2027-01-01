@@ -28,7 +28,7 @@ export const simulateLlm = (state: State): Llm => {
   let current: { id: string; end: (event: RunEvent) => void } | undefined;
   let count = 0;
 
-  const isAvailable = (id: ProviderId) => (id === 'custom' ? state.customCommand !== null : installed[id]);
+  const isAvailable = (id: ProviderId) => (id === 'custom' ? state.choice.customCommand !== null : installed[id]);
 
   return {
     async providers() {
@@ -70,6 +70,23 @@ export const simulateLlm = (state: State): Llm => {
     async cancel(id) {
       await state.start();
       if (current?.id === id) current.end({ kind: 'cancelled' });
+    },
+    async choice() {
+      await state.start();
+      return { ...state.choice };
+    },
+    async choose(provider) {
+      await state.start();
+      state.choice = { ...state.choice, provider };
+    },
+    async chooseCommand(args) {
+      await state.start();
+      // What the native question could not show entirely.
+      if (args.length > 16 || args.join('').length > 600) fail({ code: 'invalidArgument', name: 'arguments' });
+      if (!state.acceptsDialog()) return null;
+      const customCommand = { program: '/usr/local/bin/mon-llm', arguments: [...args] };
+      state.choice = { provider: 'custom', customCommand };
+      return customCommand;
     },
   };
 };

@@ -2,7 +2,7 @@
 
 How a plugin extends the application: what is true now, then what is still a draft, with the task that builds it. The reasons and the measures come from the trial (T26), whose prototype is at commit [`743921f`](https://github.com/jezoock/scribouille/commit/743921f8c37f0bf0ed70a71175937732421868b2).
 
-**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts. A panel in the text is kept, and nothing shows it yet (T34). The first [official ones](#the-official-ones), the screenplay and the music, are in `plugins/`. There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
+**Now**: the settings install, update, turn off and remove the signed plugins of the catalogue. The application starts those that are installed, and shows what they add: types of document, views, panels, a line of the bar, sections of the settings, shortcuts, panels in the text. The first [official ones](#the-official-ones), the screenplay, the music and the review, are in `plugins/`. There is no catalogue and no key yet: a release starts no plugin, and its catalogue is empty.
 
 | What                                                 | Where                                                                      |
 | ---------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -17,6 +17,7 @@ How a plugin extends the application: what is true now, then what is still a dra
 | The shortcuts, and those that are refused            | `src/plugins/shortcuts.ts`                                                 |
 | A start without plugins, after one that never ended  | `src/plugins/start.ts`                                                     |
 | A place of the window that a plugin fills            | `sc-plugin-zone`, in `src/components/`; `sc-app` has the places            |
+| A panel in the text, and what it gets                | `src/components/sc-editor/text-panel.ts`                                   |
 | The types of document, those of the plugins included | `DocumentType` in `src-tauri/src/documents.rs`, `src/document-types.ts`    |
 | The build, the signature, the publication            | `scripts/plugin.mjs`, `scripts/catalogue.mjs`                              |
 | An example, that the tests use                       | `test/plugins/sample/`                                                     |
@@ -108,7 +109,7 @@ export const activate: Activate = api => {
 - **It has 10 seconds to start**, and as much to save. After that it has failed: neither a document nor the user waits for it. What it does later is undone at once.
 - **It stops in the opposite order**: the function that `activate` gave, which still has everything, then its listeners, then its styles. Its module stays in memory and its elements stay defined, without a use: a page cannot forget them. So an update or a removal needs the page to load again.
 - **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and `api.report` gives what takes the message back once it is no longer true. **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up. **`api.openSettings(id)`** opens the settings on a section of the plugin.
-- The errors, `errorText` and the native questions stay those of the application. A plugin brings its own texts, in French.
+- The errors and the native questions stay those of the application: **`api.errorText(reason)`** gives the text of an error, for a message where the user is. A plugin brings its own texts, in French, and never `src/i18n/fr.ts`.
 
 ### A text type
 
@@ -133,7 +134,7 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 | Bar      | `bar`: id, label                                        | In the bar, one beside the other. After the first display, also without a project. Filled again each time the bar comes back |
 | Settings | `settings`: id, label                                   | A tab after those of the application. From the first time it is shown until the settings close                               |
 | Shortcut | `shortcuts`: id, label, `keys`                          | In the whole window, also without a project, never while a dialog is open                                                    |
-| In text  | `editorPanels`: id, label, icon, `shortcut`             | Not shown yet (T34)                                                                                                          |
+| In text  | `editorPanels`: id, label, icon, `shortcut`             | A button beside the tabs, and [in the text](#a-panel-in-the-text). From the first press until its project closes             |
 
 - **A plugin starts when one of its places is first shown**, or one of its shortcuts pressed. One that has a line of the bar starts right after the first display, never before, and its panels are filled then, hidden: what plays does not wait for its panel to be seen.
 - **Nothing is moved.** A view or a panel that is not seen is hidden, and goes on.
@@ -141,8 +142,30 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 - **A view must not write behind the editor**: it uses the live documents, and never gets `document_write`. When a document cannot be saved, the text comes back in the place of the view, with the message that says why.
 - **A panel** shares its side with the others, one at a time, under tabs that the arrows go through; alone, it has no tab. With `under`, it is always seen, under the others, as GitHub is. The right side is only there with a plugin that has a panel for it. The `shortcuts` of a panel (id, label, `keys`) are only listed: the panel listens to its own keys.
 - **`focus()`** is called when the keyboard has to go there. Until then, the element of the application has it, so it is never lost.
+- **A section of the settings** whose native dialogs are open calls `settings.setBusy(true)`, which `mount(element, settings)` gives: the settings stay there until `setBusy(false)`, or until this section fails or goes away.
 - **A place that cannot be filled** says so, and a view gives its place back to the text. The next time that the user asks for it, the plugin tries again.
 - **A shortcut is refused** when the application, the editor, the system, a panel of a plugin or a plugin before it has these keys (`shortcuts.ts`). The tab "Raccourcis" of the settings lists those of the plugins, and says what has the keys of one that is refused. Prefer `Mod-Shift` and a letter: with `Alt`, a Mac and a French keyboard type a character.
+
+### A panel in the text
+
+`registerEditorPanel(id, panel)`: something that the user opens from the text, and that reads or changes it. Its button is beside the tabs, with the label of the manifest, and is disabled, with the reason, when no text is in front.
+
+```ts
+api.registerEditorPanel('words', {
+  mount: (element, place) => { … }, // what fills the element is in the column of the text, under it
+  toggle: () => { … }, // the button or the shortcut: open, go to what there is, or close
+  focus: () => { … }, // only for one that covers the text
+});
+```
+
+- **`place.document`** is the one in front, **`place.documents`** those that have a tab and are read, and `place.onChange` tells that one of them changed, was moved, or is no longer there. An `OpenDocument` is the same object as long as its tab is there: keep it, and compare it.
+- **`document.read()`** gives the text as the editor has it, without the front matter, with its selection. **`document.replace(text, read)`** changes the selection or the whole text in one undo step, and gives `false`, without a change, when this text is no longer the one that was read.
+- **`place.rewrite(text, form)`** gives what the editor would write for a text of this type, and the first line that it cannot keep: compare such texts, and only real changes are left. With `asIs` (a plain text, the source view), a text is written as it is.
+- **`place.cover(document)`** gives the place of the text of this document to the panel, each time it is in front; `place.cover()` gives it back. The element is then a column of the height of the text: what is in it says how it fills it (`flex: 1`). Otherwise, the element has no box of its own: put a line under the text, or something over it with `position: absolute`, which starts from the column of the tabs and of the text.
+- **The keyboard is never lost**: the element has it when the text goes, until the plugin takes it. `place.focusText()` puts it back in the text, or in the panel that covers it.
+- **`toggle` has 10 seconds.** What is longer (a program that works) goes on by itself, and the panel shows it.
+- **Whatever it does wrong, the text comes back.** When `mount`, `toggle`, `focus` or a listener fails, or does not end, the element is emptied, the text has its place and the keyboard, and the user is told. The next press fills the element again. An error in an event of its own elements is not seen by the application: the button still closes the panel, and a tab that is closed then opened shows the text.
+- **It does not take the keyboard from elsewhere**: when its plugin was slow to start and the user went on with something else, the press does nothing.
 
 ### A start that never ends
 
@@ -157,7 +180,7 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 - **The `ds-*` and `km-*` of the application are used by their tag.** A plugin never imports their components, which would be one more copy, never used: 551 kB for the editor.
 - The tag of its own elements starts with its id: `columns-card`.
 - An element in Stencil has no `componentOnReady` in a plugin: to put the keyboard in one that was just made, give it a method that waits for its `componentDidLoad`, as `sample-card` does.
-- **The custom properties `--sc-*`** work in its CSS and follow the mode. They are a contract: renaming one breaks plugins.
+- **The custom properties `--sc-*`** work in its CSS and follow the mode. They are a contract: renaming one breaks plugins. So are the few classes that the official ones use: `sc-settings__section` and `sc-settings__note` in the settings, `sc-document__choice` for a button that looks like a link, `sc-editor.--focus` for the focus mode.
 
 ## Installing, updating, removing
 
@@ -171,14 +194,16 @@ They are its own business: written by hand, or in Stencil, as those they come fr
 | **Turn on, off** | `installed.json` only                                                                                                                                                                                                                                                       |
 | **Remove**       | `installed.json`, then the folder. What the plugin kept with `api.storage` stays. No document is touched                                                                                                                                                                    |
 
-- **The page loads again after each change**, since it cannot forget a module: `sc-app` saves every text first (nothing changes when it cannot), and the settings open again on what was done (`sc-settings-plugins/change.ts`). This ends the music and a proposal that waits. A change is refused while a review or a synchronisation works.
+- **The page loads again after each change**, since it cannot forget a module: `sc-app` saves every text first (nothing changes when it cannot), and the settings open again on what was done (`sc-settings-plugins/change.ts`). This ends what the plugins do: the music, a proposal that waits. A change is refused while an LLM or a synchronisation works.
 - **When something fails, nothing has changed.** Only the write of `installed.json` counts, and it is atomic. A second application that starts meanwhile removes what is being installed: the installation fails, and can be done again.
 - **The download** (`download.rs`): [where it connects](security.md#where-it-connects). `ureq` and the TLS of the system, less than `rustls` in the binary. No archive, so no code to unpack.
 - A plugin that this version of the application cannot have is in the catalogue, with the reason.
 
 ## Native code that sleeps
 
-`ipc.rs` refuses the commands of a domain (`llm::`, `git::`) with the error `asleep`, while no plugin that is ready asks for it in `needs`. `ALWAYS_AWAKE` in `plugins/mod.rs` has the domains that the application still uses by itself, today both. T34 takes `llm` out of it, and T35 `git`.
+`ipc.rs` refuses the commands of a domain (`llm::`, `git::`) with the error `asleep`, while no plugin that is ready asks for it in `needs`. `ALWAYS_AWAKE` in `plugins/mod.rs` has the domains that the application still uses by itself: `git`, until T35.
+
+The choice of the program of the reviews and of the custom command is in the domain `llm` too, so a page without a plugin that reviews cannot even ask for a command. They stay in `settings.json`, as the first version wrote them, and nothing of the settings changes them: a plugin that comes back finds them.
 
 A domain that is awake is awake for the whole page. This leaves less to attack in an application without plugins. It does not protect it from a plugin.
 
@@ -211,6 +236,7 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `screenplay` | The type of the `.fountain`: `index.ts`, the lines that protect a document (`lines.ts`), its page (`style.scss`), its shortcuts in the manifest |
 | `music`      | The player mPlay3r: see [below](#the-music)                                                                                                     |
+| `review`     | The review of a text by a program of the user: see [proposals.md](proposals.md)                                                                 |
 
 `version` is `0.1.0` and `app` is `0.1.0` in their manifests, since an application refuses a plugin made for a later one. The release 0.2.0 (T39) puts `version` at `1.0.0` and `app` at `0.2.0`, once the application is at `0.2.0`: `0.1.0` has no plugins.
 
@@ -318,12 +344,11 @@ interface PluginApi {
 
 - **`documents`** (T36): the live documents that the tabs and a view share are there, with the type `LiveDocument` ([editor.md](editor.md#the-live-documents)). A plugin does not get them yet.
 - **`entries`** (T36).
-- **`registerEditorPanel`** (T34) also gives the document to `mount(element, document)`. The review reads the text or the selection, puts a proposal in the place of the text, and replaces it in one undo step.
 - **`needs`** gets `llmApi` (T38: sends a text to a service, with the key in Rust).
 
-### Taking the others out (T34 and T35)
+### Taking the last one out (T35)
 
-- **The review** (T34): a real zone in Stencil, without `src/i18n/fr.ts` of the application.
+- The first version had the screenplay, the music, the review and GitHub in the application. Only GitHub is left.
 - In the trial, the page without the first four was 1469 kB on the disk in place of 1861 kB, and the binary for Linux 6.01 MB in place of 6.12 MB, before the loader and the download. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
 
 ### For other authors, later

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RunRequest } from '../../backend/generated';
-import { createSimulation } from '../../backend/simulation/simulation';
+import type { RunRequest } from '../../src/backend/generated';
+import { createSimulation } from '../../src/backend/simulation/simulation';
 import { Run } from './run';
 
 const request: RunRequest = { provider: 'claude', action: { kind: 'clean' }, text: "Il pleut...  C'est tout ce soir, dit-elle.", type: 'markdown' };

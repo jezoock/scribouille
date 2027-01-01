@@ -75,10 +75,8 @@ describe('the shortcuts of the tabs', () => {
   const press = (key: string, ...modifiers: ('ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey')[]) =>
     ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...Object.fromEntries(modifiers.map(name => [name, true])) }) as unknown as KeyboardEvent;
 
-  it('have the one of the review, with Shift', () => {
-    expect([editorCommandOf(press('K', 'ctrlKey', 'shiftKey'), false), editorCommandOf(press('k', 'metaKey', 'shiftKey'), true)]).toEqual(['review', 'review']);
-    // The link of `<km-editor>`.
-    expect([editorCommandOf(press('k', 'ctrlKey'), false), editorCommandOf(press('K', 'altKey', 'shiftKey'), false)]).toEqual([undefined, undefined]);
+  it('leave the others to what is in the page', () => {
+    expect([editorCommandOf(press('k', 'ctrlKey'), false), editorCommandOf(press('K', 'ctrlKey', 'shiftKey'), false)]).toEqual([undefined, undefined]);
   });
 
   it('are Ctrl, or Command on a Mac, with a letter', () => {

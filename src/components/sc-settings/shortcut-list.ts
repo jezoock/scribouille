@@ -55,5 +55,4 @@ export const shortcutGroups: Group[] = [
   { title: texts.titles.window, shortcuts: listed(texts.window, windowChords) },
   { title: texts.titles.text, note: texts.textNote, shortcuts: [...listed(texts.tabs, editorKeys), ...listed(texts.text, textKeys)] },
   { title: texts.titles.document, shortcuts: listed(texts.document, documentKeys) },
-  { title: texts.titles.ai, shortcuts: listed(texts.ai, editorKeys) },
 ];

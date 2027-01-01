@@ -25,6 +25,7 @@ declare global {
   interface Window {
     /** What the page refused or did not catch, since the test listens. */
     problems: string[];
+    __TAURI_INTERNALS__: { invoke(command: string, given?: object): Promise<unknown> };
     /** What the user and the page did with the keyboard, the last ones: this says why a text did not get it. */
     steps: string[];
     /** When the keyboard went to another element. */
