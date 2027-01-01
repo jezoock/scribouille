@@ -65,10 +65,9 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 | `sc-documents`   | Left panel: the tree of the documents, its `sc-menu`   | As long as its project: a new one for each |
 | `sc-editor`      | Middle: the documents in tabs ([editor.md](editor.md)) | As long as its project: a new one for each |
 | `sc-review`      | In the text: an LLM ([proposals.md](proposals.md))     | With `sc-editor`                           |
-| `sc-github`      | Left panel, under the tree: GitHub ([git.md](git.md))  | As long as its project: a new one for each |
 | `sc-splitter`    | Separator of a panel: WAI-ARIA window splitter         | With the panels                            |
 | `sc-settings`    | The settings, in a dialog ([Settings](#settings))      | While it is open                           |
-| `sc-settings-*`  | One of its tabs: appearance, AI, data, plugins         | From the first time its tab is shown       |
+| `sc-settings-*`  | One of its tabs: appearance, AI, plugins               | From the first time its tab is shown       |
 | `sc-plugin-zone` | What a plugin puts in a place of the window            | See [plugins.md](plugins.md#what-it-shows) |
 | `sc-question`    | A question of a plugin, in a dialog                    | Until the answer                           |
 
@@ -89,28 +88,26 @@ The icons of the application that dot-stash has not (panels, focus, theme) are S
 
 The types of the details are in `src/zones.ts`.
 
-| From           | To         | How                                                                                           |
-| -------------- | ---------- | --------------------------------------------------------------------------------------------- |
-| `sc-app`       | every zone | `backend`; `project` for `sc-documents` and `sc-editor`                                       |
-| `sc-app`       | documents  | `focusTree()` after a change of project without a document                                    |
-| `sc-app`       | the text   | `hasDocument()` after a change of project: whether the tabs of the last time have one         |
-| `sc-projects`  | `sc-app`   | property `choose(choice)`, waited for; event `scProjectsClose`                                |
-| `sc-documents` | the text   | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                              |
-| `sc-documents` | the text   | property `save()`: called, and waited for, before a move or a trash                           |
-| `sc-documents` | the text   | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash |
-| the text       | documents  | event `scCurrentDocument` (path or null) → property `current`                                 |
-| the text       | documents  | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                  |
-| `sc-app`       | the text   | `save()` before the project closes or gives its place: false keeps the project                |
-| `sc-app`       | the text   | property `store`: the live documents of the project                                           |
-| `sc-app`       | the text   | `focusText()` when the keyboard has to go back to the text                                    |
-| `sc-app`       | the text   | property `focusMode`: hide the tabs and the toolbar                                           |
-| `sc-github`    | the text   | property `save()`: called before a synchronisation and before a choice between two versions   |
-| `sc-github`    | documents  | event `scEntryCreated { path }` (a version kept beside) → `sc-documents.readAgain()`          |
-| `sc-github`    | `sc-app`   | event `scAnnounce` (a sentence) → the status region, which a folded panel does not hide       |
-| `sc-github`    | `sc-app`   | event `scChoicesWaiting` (a number) → a mark on the button that shows the panel               |
-| `sc-documents` | the strip  | event `scProjectWritten` after each change it makes (a tag included) → `sc-github.refresh()`  |
-| the text       | the strip  | event `scEntryCreated { path }` → `sc-github.refresh()`                                       |
-| the text       | `sc-app`   | event `scDocumentKept` (a path): a document that only a view had needs its tab                |
+| From           | To          | How                                                                                           |
+| -------------- | ----------- | --------------------------------------------------------------------------------------------- |
+| `sc-app`       | every zone  | `backend`; `project` for `sc-documents` and `sc-editor`                                       |
+| `sc-app`       | documents   | `focusTree()` after a change of project without a document                                    |
+| `sc-app`       | the text    | `hasDocument()` after a change of project: whether the tabs of the last time have one         |
+| `sc-projects`  | `sc-app`    | property `choose(choice)`, waited for; event `scProjectsClose`                                |
+| `sc-documents` | the text    | event `scOpenDocument { path }` → `sc-editor.openDocument(path)`                              |
+| `sc-documents` | the text    | property `save()`: called, and waited for, before a move or a trash                           |
+| `sc-documents` | the text    | event `scEntryMoved { from, to }` → `sc-editor.entryMoved(from, to)`, `to` null for the trash |
+| the text       | documents   | event `scCurrentDocument` (path or null) → property `current`                                 |
+| the text       | documents   | event `scEntryCreated { path }` → `sc-documents.readAgain()`                                  |
+| `sc-app`       | the text    | `save()` before the project closes or gives its place: false keeps the project                |
+| `sc-app`       | the text    | property `store`: the live documents of the project                                           |
+| `sc-app`       | the text    | `focusText()` when the keyboard has to go back to the text                                    |
+| `sc-app`       | the text    | property `focusMode`: hide the tabs and the toolbar                                           |
+| `sc-documents` | the plugins | event `scProjectWritten` after each change it makes (a tag included) → `api.entries.onChange` |
+| the text       | the plugins | event `scEntryCreated { path }` → `api.entries.onChange`                                      |
+| a plugin       | documents   | `api.entries.create` → `sc-documents.readAgain()`                                             |
+| a plugin       | `sc-app`    | `api.documents.saveAll()`: the same `save` as before the project closes                       |
+| the text       | `sc-app`    | event `scDocumentKept` (a path): a document that only a view had needs its tab                |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.
 
@@ -121,24 +118,23 @@ A task fills in the folder of its zone, and adds its texts to `src/i18n/fr.ts` a
 - **T10** is done: `sc-documents` is the tree (`ds-tree`, one node selected at a time) with its menu, the question before the trash and the choice of a folder. It reads `backend.documents.tree` again after each of its changes and on `project-changed`, never shows what the disk does not have, and keeps the open folders of each project in `localStorage` (`sc-expanded:<id>`). The sibling order is the one of T31. The tree is made by the pure function `toNodes` (`sc-documents/nodes.ts`, keys are the paths); the `sc-*` badges are only read aloud. `sc-menu` follows the WAI-ARIA menu pattern and knows nothing of documents.
 - **T12** is done: the tags. Read with the tree (without them when they cannot be read), they are badges of a `tag-<color>` type, drawn as marks of the roles `--sc-color-tag-<color>`, with their names on the row that has the keyboard. A menu of a node puts them; the button of the header filters, once the project has a tag (any of the tags, `filterEntries` in `sc-documents/tags.ts`) and sorts (kept in `sc-sort:<id>`). While a filter is on, what the user makes or changes stays shown, and the folders opened are not those kept. For the next tasks: a `MenuItem` can be a checkbox that leaves the menu open (`checkbox`) and have a colored `mark`; `Dialog` can do without an `action`.
 - **T31** is done: a document and the folder of its name are one node (PAR-1), whose key is the path of the document. The click and Enter open its text; the chevron and the arrows fold it. What is open is kept as paths of folders, so that a folder that gets or loses its text stays open. A pair that moves emits `scEntryMoved` once for each of its two paths. The menu of the header has three orders: free (by default, the one that `tree_read` gives), by name, by tag. With the free order and no filter, a move also gives the place (`beside` of `entry_move`): dropped or pasted between two nodes, or with Alt+↑ and Alt+↓, and a new document comes after the one selected. In a folder that is closed, and with another order or a filter, only the folder changes. The page never sees a rank.
-- **T14** is done: `sc-github` is the strip under the tree, with the dialogs `sc-github-link` and `sc-github-choice`; `sc-github-clone` is on the welcome screen. It reads `git.status` when its project opens, after `project-changed` (grouped), after a pause in the typing when nothing was to send, and after its own operations. For **T17**: `differences(before, after)` (`src/differences.ts`) is a pure function that gives what two texts share and where they differ, by lines then by words; `sc-github-choice` shows how to draw it.
+- **T14** is done, and is now the plugin [GitHub](plugins.md#github). `differences(before, after)` (`src/differences.ts`), which its choice between two versions uses, is a pure function that gives what two texts share and where they differ, by lines then by words.
 - **T11** is done: see [editor.md](editor.md), also for what T17 can use. `openDocument` shows a document in its tab; when `save` is false, the document that could not be saved is in front, with a message that says why.
 - **T17** is done: see [proposals.md](proposals.md). `sc-app` and the other zones know nothing of it. `controls.scriptNextRun` of the simulation scripts a run (`answer`, `until`, `error`, `endless`).
 - **T18** is done: see [Settings](#settings).
 
 ### Settings
 
-`sc-settings` is one dialog with five tabs (WAI-ARIA tabs), then those of the plugins: the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
+`sc-settings` is one dialog with four tabs (WAI-ARIA tabs), then those of the plugins: the frame, and one component for each section. Nothing is validated: each choice is applied, then saved. A section is made when its tab is first shown, then only hidden: what is typed there stays.
 
 - **`sc-app` opens it, keeps the tab seen last, and applies the preferences** (`applyPreferences`, `src/preferences.ts`): the class of the theme, and `data-text-size` and `data-text-font` on the root element, from which `scss/_writing.scss` gives `--sc-font-size-writing` and `--sc-font-family-writing`. It gives the focus back where it was: the text finds its selection again by itself (`focusText`).
 - **Appearance** (`sc-settings-appearance`): the fonts are those of the system. A type of document may keep its own, as the screenplay of its plugin, which has the one of the trade; its source takes the font of the settings.
 - **AI** (`sc-settings-ai`): the program that reviews the texts, and the custom command.
-- **Data** (`sc-settings-data`): the repository of the open project, linked with the same form as the strip under the tree (`sc-github-link`, here without its offer to synchronise). Then `sc-app` tells the strip (`linked()` of `sc-github`). `git.status` is read each time the tab is shown.
 - **Plugins** (`sc-settings-plugins`): those that are installed, and the catalogue once the user asks for it. A change ends with the page that loads again: see [Installing](plugins.md#installing-updating-removing).
 - **Shortcuts** (`shortcuts.tsx`, `shortcut-list.ts`): those of the application come from where they are used. Those of `<km-editor>` are written there: a test compares them with the library, and a browser test presses them. A new version of the library may ask for a change there. Those of the plugins, of their types of document and of their panels, come from their manifests.
 - **The writes wait for each other** (`SavedPreferences`). Each one reads the settings, changes one field and writes them, so two quick choices are both kept. When one fails, the choice comes back to what is saved, and its section says why.
 - **No event for the others**: the panel of the review reads the settings and the programs again each time it opens, and so does the dialog.
-- **Shared with others**: the list of the programs with the panel of the review (`programs.tsx`, `choices.scss`), the frame with the dialogs of GitHub (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.
+- **Shared with others**: the list of the programs with the panel of the review (`programs.tsx`, `choices.scss`), the frame with the dialogs of the plugins (`dialog.tsx`, `dialog.scss`). `sc-documents` keeps its own smaller frame.
 - **The arguments** of the custom command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [security.md](security.md#the-custom-command).
 
 ### Closing the window
@@ -189,8 +185,8 @@ npm run test:e2e
 | `fake-claude.mjs` | Claude Code for the application: an answer, no account, or a run that does not end                  |
 | `*.e2e.ts`        | The scenarios                                                                                       |
 
-- **Nothing of who runs it changes**: each scenario has its own home folder, variables, `PATH` and screen, and no network. What the page keeps (`localStorage`) is there from a start to the next one of the same scenario, as for the user, and never in another scenario. GitHub is a bare repository on the disk, that the git of the scenario reaches with `insteadOf` and a script in the place of `ssh`.
-- **On Windows**, no variable moves the folder of the settings: the tests erase it, and the one of the data, which has the web view (`EBWebView`), so they refuse to start unless `CI` is set. The scenarios with a native dialog or git are left out (`onLinuxOnly`). WebView2 refuses to be driven in a program that runs as an administrator, as those of the CI do: gsudo takes these rights away. Its driver must have the version of WebView2, not the one of Edge. On macOS, the web view has no WebDriver.
+- **Nothing of who runs it changes**: each scenario has its own home folder, variables, `PATH` and screen, and no network. What the page keeps (`localStorage`) is there from a start to the next one of the same scenario, as for the user, and never in another scenario. GitHub is a bare repository on the disk, that the git of the scenario reaches with `insteadOf` and a script in the place of `ssh`, which the shell of Git for Windows runs there.
+- **On Windows**, no variable moves the folder of the settings: the tests erase it, and the one of the data, which has the web view (`EBWebView`), so they refuse to start unless `CI` is set. The scenarios with a native dialog are left out (`onLinuxOnly`): a project that is already linked needs none. WebView2 refuses to be driven in a program that runs as an administrator, as those of the CI do: gsudo takes these rights away. Its driver must have the version of WebView2, not the one of Edge. On macOS, the web view has no WebDriver.
 - **At the end of each scenario**, the page must have blocked nothing (content security policy) and left no error. The test listens once the window is displayed: what happens before is not seen.
 - **A scenario that fails** leaves `test-results/<its name>/`: the page, the whole screen, what the application wrote. The CI keeps it with the run. There is no second try.
 

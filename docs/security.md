@@ -15,7 +15,7 @@ Who may attack a writer through the application, what protects, and what does no
 | A plugin, or a program that writes in their folder  | Only what a key of the application signed runs, and each file is checked again when the page gets it. A release has no key yet                                                                                       | `plugins/`, [plugins.md](plugins.md#trust)                                     |
 | Another account of the computer                     | The folder of the settings and the working folder of a run are only for the user (macOS and Linux; Windows does it for the folders of the user)                                                                      | `settings.rs`, `llm/run.rs`                                                    |
 
-The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts, the program of a review, and [the catalogue of the plugins](#where-it-connects) are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
+The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts with the plugin GitHub (without it, `git` is never run), the program of a review, and [the catalogue of the plugins](#where-it-connects) are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
 
 ## The page
 
@@ -98,7 +98,7 @@ A file is then played by its address, which gives nothing but the files opened s
 - **The network from a script of the page**: the policy has no word for WebRTC nor for the names that a browser looks up in advance, and `media-src` lets a script call a server of this computer. Neither gives an answer to read, but the first two could carry a few words out. Chromium, and so the application on Windows, also opens a connection for a frame that the policy refuses. It sends nothing through it, but the name of a server can carry words too.
 - **The programs of the reviews** do what their version does. The options are checked for the versions of [llm.md](llm.md), and a later one could ignore them. What the service does with a text is between the user and it.
 - **Git LFS**, when the user has installed it, follows the address of the `.lfsconfig` of a repository: a synchronisation can then ask files to a server that is not GitHub. It sends no text.
-- **A repository on GitHub already in the `.git` of a received folder** is not confirmed in a native question, since GitHub is the only host: its name is in the strip of the panel, and nothing is sent before the user asks. Read it before the first synchronisation.
+- **A repository on GitHub already in the `.git` of a received folder** is not confirmed in a native question, since GitHub is the only host: its name is in the strip of the plugin GitHub, and nothing is sent before the user asks. Read it before the first synchronisation.
 - **The settings are not encrypted**: the page says not to put a password in the arguments of the custom command.
 - **The music**: mPlay3r decodes the files with the web view of the system, whose updates are those of the system.
 
