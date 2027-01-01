@@ -1,7 +1,7 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
 // Under its button, at the edge of the zone: the text stays in sight beside it.
-.sc-review-actions__panel {
+.review-actions__panel {
   position: absolute;
   inset-block-start: 2.75rem;
   inset-inline-end: ds.ds-spacing(3);
@@ -29,7 +29,7 @@
   }
 }
 
-.sc-review-actions__modify {
+.review-actions__modify {
   display: grid;
   gap: ds.ds-spacing(2);
   justify-items: end;
@@ -38,7 +38,7 @@
   border-block: 1px solid var(--sc-color-line);
 
   label,
-  .sc-review-actions__missing {
+  .review-actions__missing {
     justify-self: start;
   }
 
@@ -67,16 +67,16 @@
   }
 }
 
-.sc-review-actions__missing {
+.review-actions__missing {
   color: var(--sc-color-error);
   font-size: ds.ds-token(font-size, 100);
 }
 
-.sc-review-actions__panel .sc-review-actions__note {
+.review-actions__panel .review-actions__note {
   color: var(--sc-color-ink-muted);
   font-size: ds.ds-token(font-size, 100);
 }
 
-.sc-review-actions__note + .sc-choices {
+.review-actions__note + .review-choices {
   margin-block-start: ds.ds-spacing(3);
 }

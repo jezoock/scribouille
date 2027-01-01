@@ -1,26 +1,21 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import type { Action } from '../../backend/generated';
-import { differences, type Piece } from '../../differences';
-import { loadRewrite } from '../sc-editor/protection';
-import { linesOf, outcomeOf, targetOf, type Content } from './review';
+import { describe, expect, it } from 'vitest';
+import type { Action } from '../../src/backend/generated';
+import { differences, type Piece } from '../../src/differences';
+import { rewriteText } from '../../src/components/sc-editor/protection';
+import type { ReadText } from '../../src/plugins/api';
+import { linesOf, outcomeOf, targetOf } from './review';
 
 const clean: Action = { kind: 'clean' };
-const content = (changes: Partial<Content> = {}): Content => ({
-  body: '# Le départ\n\nIl pleut sur la gare.',
+const content = (changes: Partial<ReadText> = {}): ReadText => ({
+  text: '# Le départ\n\nIl pleut sur la gare.',
   type: 'markdown',
-  mode: 'rich',
+  asIs: false,
   readonly: false,
   selected: { value: '', empty: true, id: 'a' },
   inCode: false,
   ...changes,
 });
-const selecting = (value: string, changes: Partial<Content> = {}) => content({ selected: { value, empty: false, id: 'b' }, ...changes });
-
-let rewrite: Awaited<ReturnType<typeof loadRewrite>>;
-
-beforeAll(async () => {
-  rewrite = await loadRewrite();
-});
+const selecting = (value: string, changes: Partial<ReadText> = {}) => content({ selected: { value, empty: false, id: 'b' }, ...changes });
 
 describe('what a request is about', () => {
   it('is the whole document without a selection', () => {
@@ -34,7 +29,7 @@ describe('what a request is about', () => {
   });
 
   it('is the whole document when the selection is made of spaces, or is everything', () => {
-    for (const value of ['  ', '\n', content().body]) expect(targetOf(selecting(value))).toMatchObject({ text: content().body, selection: undefined });
+    for (const value of ['  ', '\n', content().text]) expect(targetOf(selecting(value))).toMatchObject({ text: content().text, selection: undefined });
   });
 
   it('is plain text in a block of code', () => {
@@ -44,13 +39,13 @@ describe('what a request is about', () => {
 });
 
 describe('what a proposal becomes', () => {
-  const outcome = (body: string, proposal: string, now: Partial<Content> = {}, action: Action = clean) => {
-    const start = content({ body, type: now.type ?? 'markdown' });
-    return outcomeOf(targetOf(start), action, proposal, { ...start, ...now }, rewrite);
+  const outcome = (body: string, proposal: string, now: Partial<ReadText> = {}, action: Action = clean) => {
+    const start = content({ text: body, type: now.type ?? 'markdown', asIs: now.type === 'plain' });
+    return outcomeOf(targetOf(start), action, proposal, { ...start, ...now }, rewriteText);
   };
 
-  it('is the text as it is and as it will be, and how many passages change', () => {
-    expect(outcome('Un...\n\nDeux.\n\nTrois...', 'Un…\n\nDeux.\n\nTrois…')).toMatchObject({
+  it('is the text as it is and as it will be, and how many passages change', async () => {
+    expect(await outcome('Un...\n\nDeux.\n\nTrois...', 'Un…\n\nDeux.\n\nTrois…')).toMatchObject({
       before: 'Un...\n\nDeux.\n\nTrois...',
       after: 'Un…\n\nDeux.\n\nTrois…',
       changes: 2,
@@ -58,51 +53,51 @@ describe('what a proposal becomes', () => {
       lost: undefined,
       shortened: false,
     });
-    expect(outcome('Un.', 'Un.').changes).toBe(0);
+    expect((await outcome('Un.', 'Un.')).changes).toBe(0);
   });
 
-  it('is written as the editor does in the rich view: other marks of a list are not changes', () => {
-    expect(outcome('- un\n- deux', '* un\n* deux')).toMatchObject({ after: '- un\n- deux', changes: 0, lost: undefined });
-    expect(outcome('* un\n* deux', '* un\n* trois')).toMatchObject({ before: '- un\n- deux', after: '- un\n- trois', changes: 1 });
-    expect(outcome('* un\n* deux', '* un\n* trois', { mode: 'source' })).toMatchObject({ before: '* un\n* deux', after: '* un\n* trois', changes: 1 });
-    expect(outcome('* un', '- un', { type: 'plain' })).toMatchObject({ after: '- un', changes: 1 });
+  it('is written as the editor does in the rich view: other marks of a list are not changes', async () => {
+    expect(await outcome('- un\n- deux', '* un\n* deux')).toMatchObject({ after: '- un\n- deux', changes: 0, lost: undefined });
+    expect(await outcome('* un\n* deux', '* un\n* trois')).toMatchObject({ before: '- un\n- deux', after: '- un\n- trois', changes: 1 });
+    expect(await outcome('* un\n* deux', '* un\n* trois', { asIs: true })).toMatchObject({ before: '* un\n* deux', after: '* un\n* trois', changes: 1 });
+    expect(await outcome('* un', '- un', { type: 'plain' })).toMatchObject({ after: '- un', changes: 1 });
   });
 
-  it('says what the rich view cannot hold', () => {
-    expect(outcome('Un.', 'Un.\n\n<div>\n  <p>Deux</p>\n</div>')).toMatchObject({ after: 'Un.\n\n<div>\n<p>Deux</p>\n</div>', lost: '<p>Deux</p>' });
-    expect(outcome('Un.', 'Un.\n\n<div>\n  <p>Deux</p>\n</div>', { mode: 'source' }).lost).toBeUndefined();
-    expect(outcome('Un.', 'Un.\n\n<div>Deux</div>\n').lost).toBeUndefined();
+  it('says what the rich view cannot hold', async () => {
+    expect(await outcome('Un.', 'Un.\n\n<div>\n  <p>Deux</p>\n</div>')).toMatchObject({ after: 'Un.\n\n<div>\n<p>Deux</p>\n</div>', lost: '<p>Deux</p>' });
+    expect((await outcome('Un.', 'Un.\n\n<div>\n  <p>Deux</p>\n</div>', { asIs: true })).lost).toBeUndefined();
+    expect((await outcome('Un.', 'Un.\n\n<div>Deux</div>\n')).lost).toBeUndefined();
     // No view keeps these characters, and nobody sees them.
-    expect(outcome('Un.', 'Un\u0007.\r\n\r\nDeux.')).toMatchObject({ after: 'Un.\n\nDeux.', lost: undefined });
+    expect(await outcome('Un.', 'Un\u0007.\r\n\r\nDeux.')).toMatchObject({ after: 'Un.\n\nDeux.', lost: undefined });
   });
 
-  it('is added to what was typed meanwhile, whose passages stay', () => {
-    expect(outcome('Un...\n\nDeux...', 'Un…\n\nDeux…', { body: 'Un... Encore\n\nDeux...\n\nTrois.' })).toMatchObject({
+  it('is added to what was typed meanwhile, whose passages stay', async () => {
+    expect(await outcome('Un...\n\nDeux...', 'Un…\n\nDeux…', { text: 'Un... Encore\n\nDeux...\n\nTrois.' })).toMatchObject({
       before: 'Un... Encore\n\nDeux...\n\nTrois.',
       after: 'Un... Encore\n\nDeux…\n\nTrois.',
       changes: 1,
       kept: 1,
     });
     // The first edit wrote the whole text in the form of the editor: this is not a change of the user.
-    expect(outcome('* un...\n* deux...', '* un…\n* deux…', { body: '- un...\n- deux !' })).toMatchObject({ after: '- un…\n- deux !', kept: 1 });
-    expect(outcome('Un...', 'Un…', { body: 'Un ! ' })).toMatchObject({ changes: 0, kept: 1 });
+    expect(await outcome('* un...\n* deux...', '* un…\n* deux…', { text: '- un...\n- deux !' })).toMatchObject({ after: '- un…\n- deux !', kept: 1 });
+    expect(await outcome('Un...', 'Un…', { text: 'Un ! ' })).toMatchObject({ changes: 0, kept: 1 });
   });
 
-  it('of a selection only looks at the selection', () => {
+  it('of a selection only looks at the selection', async () => {
     const start = selecting('Il pleut...');
-    const now = { ...start, body: 'Tout autre chose.' };
-    expect(outcomeOf(targetOf(start), clean, 'Il pleut…', now, rewrite)).toMatchObject({ before: 'Il pleut...', after: 'Il pleut…', changes: 1, kept: 0 });
+    const now = { ...start, text: 'Tout autre chose.' };
+    expect(await outcomeOf(targetOf(start), clean, 'Il pleut…', now, rewriteText)).toMatchObject({ before: 'Il pleut...', after: 'Il pleut…', changes: 1, kept: 0 });
     const code = selecting('a  *b', { inCode: true });
-    expect(outcomeOf(targetOf(code), clean, 'a *  c', code, rewrite)).toMatchObject({ before: 'a  *b', after: 'a *  c', lost: undefined });
+    expect(await outcomeOf(targetOf(code), clean, 'a *  c', code, rewriteText)).toMatchObject({ before: 'a  *b', after: 'a *  c', lost: undefined });
   });
 
-  it('is told as short when it lost a third of its words, unless this was asked for', () => {
+  it('is told as short when it lost a third of its words, unless this was asked for', async () => {
     const long = Array.from({ length: 30 }, (_, index) => `mot${index}`).join(' ');
     const words = (count: number) => long.split(' ').slice(0, count).join(' ');
-    expect(outcome(long, words(19)).shortened).toBe(true);
-    expect(outcome(long, words(20)).shortened).toBe(false);
-    expect(outcome(long, words(5), {}, { kind: 'modify', instruction: 'Résume.' }).shortened).toBe(false);
-    expect(outcome('Un tout petit texte.', 'Un texte.').shortened).toBe(false);
+    expect((await outcome(long, words(19))).shortened).toBe(true);
+    expect((await outcome(long, words(20))).shortened).toBe(false);
+    expect((await outcome(long, words(5), {}, { kind: 'modify', instruction: 'Résume.' })).shortened).toBe(false);
+    expect((await outcome('Un tout petit texte.', 'Un texte.')).shortened).toBe(false);
   });
 });
 

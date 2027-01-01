@@ -125,6 +125,16 @@ behind: number,
  */
 conflicts: Array<Conflict>, };
 
+export type LlmChoice = { 
+/**
+ * The LLM to use. Null until the user chooses one.
+ */
+provider: ProviderId | null, 
+/**
+ * Changed by `llm_choose_command` only.
+ */
+customCommand: CustomCommand | null, };
+
 /**
  * What the page needs to show the two versions of a document in conflict, besides the text of the user, which it reads as any
  * document.
@@ -222,17 +232,13 @@ export type PluginRefusal = { "code": "missing" } | { "code": "signature" } | { 
 export type PluginState = { "kind": "ready", manifest: PluginManifest, } | { "kind": "off", manifest: PluginManifest, } | { "kind": "refused", reason: PluginRefusal, };
 
 /**
- * The settings the page may change by itself.
+ * The settings the page may change by itself. The choices of the reviews are in the domain `llm`.
  */
 export type Preferences = { theme: Theme, 
 /**
  * Not in the files of the first versions, as the font.
  */
-textSize: TextSize, textFont: TextFont, 
-/**
- * The LLM to use. Null until the user chooses one.
- */
-provider: ProviderId | null, };
+textSize: TextSize, textFont: TextFont, };
 
 /**
  * A folder of the user. One project is open at a time: opening another one closes it.
@@ -324,10 +330,6 @@ type: DocumentType, };
  * The settings, as the page reads them.
  */
 export type Settings = { preferences: Preferences, 
-/**
- * Changed by `settings_choose_command` only.
- */
-customCommand: CustomCommand | null, 
 /**
  * The project that was open last, to open it again. Null when the user closed it.
  */
@@ -472,6 +474,13 @@ export interface Commands {
   llm_run: { arguments: { request: RunRequest; }; events: RunEvent; result: RunId };
   /** Stops a run, which ends with `cancelled`. Nothing happens when it has already ended. */
   llm_cancel: { arguments: { run: RunId; }; events: never; result: null };
+  /** The LLM to use, and the custom command. */
+  llm_choice: { arguments: { }; events: never; result: LlmChoice };
+  /** Changes the LLM to use. */
+  llm_choose: { arguments: { provider: ProviderId; }; events: never; result: null };
+  /** Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
+   * command and the LLM to use. Null when the user gives up, or when another call is asking. */
+  llm_choose_command: { arguments: { arguments: Array<string>; }; events: never; result: CustomCommand | null };
   /** The state of the repository of the project, without a network request. */
   git_status: { arguments: { project: ProjectId; }; events: never; result: GitStatus };
   /** Links the project to a repository of GitHub, after a native confirmation. False when the user refuses. */
@@ -488,9 +497,6 @@ export interface Commands {
   settings_read: { arguments: { }; events: never; result: Settings };
   /** Replaces the settings the page may change. */
   settings_write: { arguments: { preferences: Preferences; }; events: never; result: null };
-  /** Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
-   * command and the LLM to use. Null when the user gives up, or when another call is asking. */
-  settings_choose_command: { arguments: { arguments: Array<string>; }; events: never; result: CustomCommand | null };
   /** The plugins that are installed, by id, those that are off or refused included. */
   plugin_list: { arguments: { }; events: never; result: Array<Plugin> };
   /** Asks GitHub for the plugins that can be installed. None when nothing is published yet, or when the application has no key to

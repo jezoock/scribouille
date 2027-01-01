@@ -232,8 +232,8 @@ describe('two pages of one document', () => {
     await type(' Encore.');
     there.editor().dispatchEvent(new CustomEvent('kmInput', { bubbles: true, detail: { value: '# Un\n\nIl pleut.X' } }));
     expect(here.live.text).toBe('# Un\n\nIl pleut. Encore.\n');
-    // What an LLM gets, and where its answer goes, is the text of now.
-    expect((await there.element.readContent()).body).toBe('# Un\n\nIl pleut. Encore.');
+    // What a plugin reads, and where it writes, is the text of now.
+    expect((await there.element.readContent()).text).toBe('# Un\n\nIl pleut. Encore.');
     await type(' Fin.');
     expect(await there.element.replaceContent('Rien', { expected: '# Un\n\nIl pleut. Encore.' })).toBe(false);
     expect(await there.element.replaceContent('# Deux', { expected: '# Un\n\nIl pleut. Encore. Fin.' })).toBe(true);

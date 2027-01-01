@@ -15,7 +15,7 @@ use tauri::App;
 use tempfile::TempDir;
 
 use super::*;
-use crate::plugins;
+use crate::{plugins, settings};
 
 const TEXT: &str =
     "Il etait une fois \"un roi\".\n\n--help $(touch x) `id` %PATH% $review @/etc/hosts 'a' \\ /a/b.png\n\
@@ -524,7 +524,7 @@ fn llm_1_the_custom_command_is_available_while_its_program_is_there() {
 
     let program = desk.install("mine", "read\nprint text");
     settings::update(app, |file| {
-        file.custom_command = Some(settings::CustomCommand {
+        file.custom_command = Some(CustomCommand {
             program: program.to_str().expect("UTF-8").into(),
             arguments: vec!["--quiet".into()],
         });

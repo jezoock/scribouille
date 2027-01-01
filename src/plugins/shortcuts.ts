@@ -13,8 +13,8 @@ export interface PluginShortcut {
   label: string;
   keys: string;
   plugin: RunningPlugin;
-  /** Goes to a view, and back. */
-  isView: boolean;
+  /** Goes to a view or to a panel in the text, and back. Without it, the plugin says what it does. */
+  goesTo?: 'views' | 'editorPanels';
   /** What has these keys already: it does not run. */
   takenBy?: string;
 }
@@ -42,11 +42,11 @@ export const findShortcuts = (plugins: RunningPlugin[], mac = isMac()): PluginSh
   for (const { label, keys } of plugins.flatMap(({ manifest }) => [...manifest.textTypes, ...manifest.panels].flatMap(({ shortcuts }) => shortcuts)))
     if (!taken.has(normal(keys, mac))) taken.set(normal(keys, mac), label);
   return plugins.flatMap(plugin => {
-    const { id: name, views, shortcuts } = plugin.manifest;
-    const declared = [
-      ...views.flatMap(({ id, label, shortcut }) => (shortcut ? [{ id, label, keys: shortcut, isView: true }] : [])),
-      ...shortcuts.map(shortcut => ({ ...shortcut, isView: false })),
-    ];
+    const { id: name, shortcuts } = plugin.manifest;
+    const places = (['views', 'editorPanels'] as const).flatMap(goesTo =>
+      plugin.manifest[goesTo].flatMap(({ id, label, shortcut }) => (shortcut ? [{ id, label, keys: shortcut, goesTo }] : [])),
+    );
+    const declared: Pick<PluginShortcut, 'id' | 'label' | 'keys' | 'goesTo'>[] = [...places, ...shortcuts];
     return declared.map(shortcut => {
       const keys = normal(shortcut.keys, mac);
       const takenBy = taken.get(keys);

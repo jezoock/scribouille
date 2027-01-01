@@ -212,19 +212,12 @@ describe('sc-projects', () => {
     await expect.poll(() => query('sc-document:not([hidden]) .sc-document__messages')?.textContent).toContain(first.split('/')[1]);
   });
 
-  it('shows nothing of a project in another: filter, tags, synchronisation, review', async () => {
+  it('shows nothing of a project in another: filter, tags, synchronisation', async () => {
     await backend.git.link(sample as Parameters<Simulation['git']['link']>[0], 'moi/roman');
-    await backend.settings.write({ ...(await backend.settings.read()).preferences, provider: 'claude' });
     await userEvent.click(find('[data-action="view"]'));
     await userEvent.click(find('.sc-menu__item[role="menuitemcheckbox"]'));
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => visible('.sc-documents__filter')).toBe(true);
-    find(content).focus();
-    backend.controls.scriptNextRun({ endless: true });
-    await shortcut('K');
-    await expect.poll(() => visible('[data-action="clean"]')).toBe(true);
-    await userEvent.click(find('[data-action="clean"]'));
-    await expect.poll(() => visible('sc-review .sc-review__line')).toBe(true);
 
     await goTo('ete', 'Été à Nice');
     await hasFocus(node('Plage.md'));
@@ -232,14 +225,6 @@ describe('sc-projects', () => {
     // This project has no tag to filter by.
     expect(query('[data-action="view"]')?.getAttribute('aria-label')).not.toBe(texts.viewMenu);
     expect(query('.sc-github__sync')).toBeNull();
-    expect(query('sc-review .sc-review__line')).toBeNull();
-    // The run of the project that was left is stopped: the next one can start.
-    await userEvent.keyboard('{Enter}');
-    await hasFocus(content);
-    await shortcut('K');
-    await expect.poll(() => visible('[data-action="clean"]')).toBe(true);
-    await userEvent.click(find('[data-action="clean"]'));
-    await expect.poll(() => visible('sc-review .sc-review__buttons')).toBe(true);
     expect(visible('.sc-app__notice')).toBe(false);
   });
 });

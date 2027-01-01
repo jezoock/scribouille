@@ -54,6 +54,13 @@ commands! {
     llm::run as llm_run(request: RunRequest; events: RunEvent) -> RunId;
     /// Stops a run, which ends with `cancelled`. Nothing happens when it has already ended.
     llm::cancel as llm_cancel(run: RunId) -> ();
+    /// The LLM to use, and the custom command.
+    llm::choice as llm_choice() -> Choice;
+    /// Changes the LLM to use.
+    llm::choose as llm_choose(provider: ProviderId) -> ();
+    /// Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
+    /// command and the LLM to use. Null when the user gives up, or when another call is asking.
+    llm::choose_command as llm_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
 
     /// The state of the repository of the project, without a network request.
     git::status as git_status(project: ProjectId) -> GitStatus;
@@ -72,9 +79,6 @@ commands! {
     settings::read as settings_read() -> Settings;
     /// Replaces the settings the page may change.
     settings::write as settings_write(preferences: Preferences) -> ();
-    /// Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
-    /// command and the LLM to use. Null when the user gives up, or when another call is asking.
-    settings::choose_command as settings_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
 
     /// The plugins that are installed, by id, those that are off or refused included.
     plugins::list as plugin_list() -> Vec<Plugin>;

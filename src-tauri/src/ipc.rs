@@ -12,11 +12,11 @@ use tauri::{AppHandle, Emitter, Runtime};
 use crate::documents::{Beside, DocumentContent, Entry, Revision};
 use crate::error::{Error, Result};
 use crate::git::{ConflictSide, GitStatus, OtherVersion, Repository, SyncProgress};
-use crate::llm::{Provider, RunEvent, RunId, RunRequest};
+use crate::llm::{Choice, CustomCommand, Provider, ProviderId, RunEvent, RunId, RunRequest};
 use crate::path::EntryPath;
 use crate::plugins::{AvailablePlugin, Plugin};
 use crate::projects::{Project, ProjectChange, ProjectId};
-use crate::settings::{CustomCommand, Preferences, Settings};
+use crate::settings::{Preferences, Settings};
 use crate::tags::{ProjectTags, Tag, TagColor, TagId};
 use crate::{closing, documents, git, llm, plugins, projects, settings, tags};
 
@@ -265,8 +265,18 @@ mod tests {
     #[test]
     fn a_command_whose_domain_sleeps_is_refused_with_a_typed_error() {
         let page = page("main", handler());
-        for (command, need) in [("llm_providers", "llm"), ("llm_cancel", "llm"), ("git_status", "git")] {
-            let answer = page.invoke(command, json!({ "run": "1", "project": "p1" }));
+        for (command, need) in [
+            ("llm_providers", "llm"),
+            ("llm_cancel", "llm"),
+            ("llm_choice", "llm"),
+            ("llm_choose", "llm"),
+            ("llm_choose_command", "llm"),
+            ("git_status", "git"),
+        ] {
+            let answer = page.invoke(
+                command,
+                json!({ "run": "1", "project": "p1", "provider": "claude", "arguments": [] }),
+            );
             assert_eq!(answer, Err(json!({ "code": "asleep", "need": need })), "{command}");
         }
         let answer = page.invoke("tag_list", json!({ "project": "p1" }));

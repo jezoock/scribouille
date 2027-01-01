@@ -1,7 +1,7 @@
 import type { Preferences, TextFont, TextSize, Theme } from './backend/generated';
 
 /** Those of a new computer. */
-export const defaultPreferences: Preferences = { theme: 'system', textSize: 'normal', textFont: 'serif', provider: null };
+export const defaultPreferences: Preferences = { theme: 'system', textSize: 'normal', textFont: 'serif' };
 
 export const themes: Theme[] = ['system', 'light', 'dark'];
 export const textSizes: TextSize[] = ['small', 'normal', 'large', 'extraLarge'];

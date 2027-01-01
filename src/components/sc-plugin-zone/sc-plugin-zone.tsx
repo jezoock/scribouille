@@ -1,11 +1,13 @@
 import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
 import { fr as texts } from '../../i18n/fr';
 import type { Point } from '../../plugins/host';
+import type { EditorPlace } from '../../plugins/api';
 import type { Filled } from '../../plugins/plugin';
 
 /**
- * A place of the window that a plugin fills: a view, a panel, a line of the bar, a section of the settings. It starts the plugin, waits for
- * it without holding the window back, and says when it does not work. It is never moved: what the plugin puts there would start again.
+ * A place of the window that a plugin fills: a view, a panel, a line of the bar, a section of the settings, a panel in the text. It starts
+ * the plugin, waits for it without holding the window back, and says when it does not work. It is never moved: what the plugin puts there
+ * would start again.
  */
 @Component({
   tag: 'sc-plugin-zone',
@@ -14,12 +16,16 @@ import type { Filled } from '../../plugins/plugin';
 export class ScPluginZone {
   private content?: HTMLElement;
   private filled?: Filled;
+  private filling?: Promise<void>;
   private isGone = false;
+  private busy = false;
 
   @Element() host!: HTMLElement;
 
   /** It never changes. */
   @Prop() point!: Point;
+  /** What a panel in the text gets. */
+  @Prop() place?: EditorPlace;
 
   @State() failed = false;
 
@@ -29,18 +35,33 @@ export class ScPluginZone {
   @Event({ bubbles: false }) scSettingsBusy!: EventEmitter<boolean>;
 
   componentDidLoad() {
-    void this.fill();
+    this.filling = this.fill();
   }
 
   disconnectedCallback() {
     this.isGone = true;
+    this.setBusy(false);
     this.filled?.empty();
   }
 
-  /** The element around it has the keyboard: gives it to what the plugin made, now or once it is there. */
+  /** This element, or the one around it, has the keyboard: gives it to what the plugin made, now or once it is there. */
   @Method()
   async focusContent() {
-    if (document.activeElement === this.host.parentElement) this.filled?.focus();
+    const { activeElement } = document;
+    if (!this.filled || (activeElement !== this.host && activeElement !== this.host.parentElement)) return;
+    if (!(await this.filled.focus()) && this.place) this.fail();
+  }
+
+  /** Once the plugin filled it, or could not. */
+  @Method()
+  async whenFilled() {
+    await this.filling;
+  }
+
+  /** For a panel in the text: what its button does. */
+  @Method()
+  async toggle() {
+    if (this.filled && !(await this.filled.toggle())) this.fail();
   }
 
   /** False: something could not be saved, and the user knows it. */
@@ -54,13 +75,25 @@ export class ScPluginZone {
     try {
       const registration = await plugin.use(kind, id);
       if (this.isGone) return;
-      this.filled = plugin.fill(registration, this.content!, { setBusy: busy => this.scSettingsBusy.emit(busy) });
+      const given = this.place ?? { setBusy: (busy: boolean) => !this.isGone && !this.failed && this.setBusy(busy) };
+      this.filled = plugin.fill<unknown>(registration, this.content!, given);
     } catch {
-      this.failed = true;
-      this.scZoneFailed.emit();
-      return;
+      return this.fail();
     }
     await this.focusContent();
+  }
+
+  private setBusy(busy: boolean) {
+    if (busy === this.busy) return;
+    this.busy = busy;
+    this.scSettingsBusy.emit(busy);
+  }
+
+  private fail() {
+    // What does not work does not keep the settings open.
+    this.setBusy(false);
+    this.failed = true;
+    this.scZoneFailed.emit();
   }
 
   render() {
@@ -69,7 +102,7 @@ export class ScPluginZone {
       <Host>
         <div key="content" class="sc-plugin-zone__content" hidden={failed} ref={element => (this.content = element)}></div>
         {/* The message of the window goes away, and a line of the bar has no room for one. */}
-        {failed && point.kind !== 'bar' && (
+        {failed && !['bar', 'editorPanels'].includes(point.kind) && (
           <p key="failed" class="sc-plugin-zone__failed">
             {texts.pluginFailed(point.plugin.manifest.name)}
           </p>

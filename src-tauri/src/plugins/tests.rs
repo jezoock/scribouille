@@ -594,6 +594,6 @@ fn a_domain_sleeps_until_a_plugin_that_is_on_asks_for_it() {
     // What the application still uses by itself.
     assert_eq!(
         awake(plugins(&nothing, &disk.key, ALWAYS_AWAKE)),
-        [true, true, false, true]
+        [false, true, false, true]
     );
 }

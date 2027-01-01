@@ -6,9 +6,9 @@ import type { DocumentType, EntryPath } from '../../backend/generated';
 import type { LiveDocument } from '../../documents/live-document';
 import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
+import type { ReadText } from '../../plugins/api';
 import { isHidden, untilSeen, watchKeyboard } from '../keyboard';
 import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
-import type { Content } from '../sc-review/review';
 import { caretOf, follow, placeCaret } from './caret';
 
 interface Choice {
@@ -43,7 +43,7 @@ export class ScDocument {
   /** The text was on the screen when the page was last rendered. */
   private wasShown = false;
   private stopListening?: () => void;
-  /** The text is on the screen: its tab is in front, no proposal covers it, and nothing around it is hidden. */
+  /** The text is on the screen: its tab is in front, no panel covers it, and nothing around it is hidden. */
   private isSeen = false;
   /** The user typed in another place, and the text here is still the old one. */
   private isStale = false;
@@ -54,7 +54,7 @@ export class ScDocument {
   @Prop() document!: LiveDocument;
   /** Whether it is the one in front. */
   @Prop() front = false;
-  /** A proposal is in the place of the text: only the messages are shown. */
+  /** A panel of a plugin is in the place of the text: only the messages are shown. */
   @Prop() covered = false;
 
   @State() mode: 'rich' | 'source' = 'rich';
@@ -122,7 +122,7 @@ export class ScDocument {
     this.catchUp();
     await this.replacing;
     const { editor } = this;
-    // The text comes back in the place of a proposal: it is there once the page is rendered.
+    // The text comes back in the place of a panel: it is there once the page is rendered.
     if (this.isShown && this.scroller?.hidden) await new Promise<void>(resolve => this.pending.push(resolve));
     // It is loaded when first used. A test in the simulated DOM has no `componentOnReady`.
     await editor.componentOnReady?.();
@@ -136,9 +136,9 @@ export class ScDocument {
     this.caret = undefined;
   }
 
-  /** What the page has now, to give it to an LLM or to replace it. */
+  /** What the page has now, to read it or to replace it. */
   @Method()
-  async readContent(): Promise<Content> {
+  async readContent(): Promise<ReadText> {
     this.catchUp();
     await this.replacing;
     const editor = this.editor!;
@@ -147,7 +147,7 @@ export class ScDocument {
     const code = (anchorNode?.nodeType === Node.ELEMENT_NODE ? (anchorNode as Element) : anchorNode?.parentElement)?.closest('pre');
     const inCode = this.mode === 'rich' && !!code && !!this.content?.contains(code) && code.contains(focusNode ?? null);
     const selected = await editor.getSelectedValue();
-    return { body: editor.value, type: this.type, mode: this.mode, readonly: this.isReadonly, selected, inCode };
+    return { text: editor.value, type: this.type, asIs: this.mode === 'source' || this.type === 'plain', readonly: this.isReadonly, selected, inCode };
   }
 
   /**
@@ -266,7 +266,7 @@ export class ScDocument {
     }
     // The button of the choice is no longer there.
     if (this.front && (!document.activeElement || document.activeElement === document.body || this.host.contains(document.activeElement))) {
-      // A proposal has the keyboard in the place of the text.
+      // A panel has the keyboard in the place of the text.
       await (this.covered ? this.host.closest('sc-editor') : this)?.focusText();
     }
   }

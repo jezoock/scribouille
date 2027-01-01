@@ -15,7 +15,7 @@ describe('the list of the shortcuts', () => {
     expect(documentKeys).toEqual(ofLibrary(markdown));
   });
 
-  it('says no key twice for the window, the text and the review', () => {
+  it('says no key twice for the window and the text', () => {
     const keys = shortcutGroups.flatMap(({ shortcuts }) => shortcuts.flatMap(shortcut => shortcut.keys));
     expect(new Set(keys).size).toBe(keys.length);
   });

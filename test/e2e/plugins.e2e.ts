@@ -14,7 +14,6 @@ import { until } from './webdriver';
 declare global {
   interface Window {
     sampleVersion?: string;
-    __TAURI_INTERNALS__: { invoke(command: string): Promise<unknown> };
   }
 }
 

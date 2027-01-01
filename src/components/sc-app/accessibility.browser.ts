@@ -78,20 +78,6 @@ const linked = async () => {
   await appears('.sc-github__sync');
 };
 
-const review = async () => {
-  await click(text);
-  await userEvent.keyboard('{Control>}{Shift>}K{/Shift}{/Control}');
-  await appears('sc-review-actions');
-};
-
-const run = async (script: Parameters<Simulation['controls']['scriptNextRun']>[0]) => {
-  await mount();
-  await backend.settings.write({ ...(await backend.settings.read()).preferences, provider: 'claude' });
-  backend.controls.scriptNextRun(script);
-  await review();
-  await click('[data-action="clean"]');
-};
-
 const states: Record<string, () => Promise<unknown>> = {
   'the welcome screen': async () => {
     await mount();
@@ -197,7 +183,6 @@ const states: Record<string, () => Promise<unknown>> = {
     await appears('.sc-app__notice');
   },
   'the settings, appearance': () => settings('appearance'),
-  'the settings, AI': () => settings('ai'),
   'the settings, data': () => settings('data'),
   'the settings, plugins': async () => {
     await mount();
@@ -240,30 +225,6 @@ const states: Record<string, () => Promise<unknown>> = {
     await click('.sc-github__sync');
     await click('.sc-github__choice');
     await appears('sc-github-choice [data-choice]');
-  },
-  'the choice of a program': async () => {
-    await mount();
-    await review();
-  },
-  'the choice of a review': async () => {
-    await mount();
-    await backend.settings.write({ ...(await backend.settings.read()).preferences, provider: 'claude' });
-    await review();
-    await click('[data-action="modify"]');
-    await appears('.sc-review-actions__missing');
-  },
-  'a review that runs': async () => {
-    await run({ endless: true });
-    await appears('sc-review .sc-review__buttons');
-  },
-  'a review that failed': async () => {
-    await run({ error: { code: 'llmTimedOut', provider: 'claude' } });
-    await appears('sc-review [data-action="again"]');
-  },
-  'a proposal': async () => {
-    await run({ answer: '# Le départ\n\nLe train partait à **sept heures**.\n\nUn ajout.\n' });
-    await click('[data-action="see"]');
-    await appears('.sc-review-proposal__change');
   },
   'the focus mode': async () => {
     await mount();

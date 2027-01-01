@@ -1,4 +1,5 @@
 import { describe, expect } from 'vitest';
+import { installOfficial } from '../plugins/tools';
 import { scenario, type Application, type Computer } from './computer';
 
 /** The look of the text of a document, as it is drawn. */
@@ -18,6 +19,7 @@ const prepare = async (computer: Computer) => {
 describe('the settings', () => {
   scenario('of the first version are read, then changed, and found again after a restart', async computer => {
     await prepare(computer);
+    await installOfficial(computer.pluginsFolder, 'review');
     await (await computer.installClaude()).will('answer');
     const app = await computer.start();
     await app.click('.sc-welcome__project');
@@ -29,9 +31,9 @@ describe('the settings', () => {
     await app.click('sc-settings-appearance [data-value="dark"]');
     await app.click('sc-settings-appearance [data-value="extraLarge"]');
     await app.click('sc-settings-appearance [data-value="typewriter"]');
-    await app.click('#sc-settings-tab-ai');
-    await app.click('sc-settings-ai [data-program="claude"]');
-    await app.sees('sc-settings-ai [data-program="claude"][aria-current="true"]');
+    await app.click('#sc-settings-tab-review--program');
+    await app.click('review-settings [data-program="claude"]');
+    await app.sees('review-settings [data-program="claude"][aria-current="true"]');
     const chosen = { theme: 'dark', textSize: 'extraLarge', textFont: 'typewriter', provider: 'claude' };
     await expect.poll(async () => (await computer.settings()).preferences).toEqual(chosen);
     await app.press('Escape');
@@ -47,8 +49,8 @@ describe('the settings', () => {
     await again.open('Notes');
     expect(await look(again)).toEqual(now);
     await again.press('Control+,');
-    await again.click('#sc-settings-tab-ai');
-    await again.sees('sc-settings-ai [data-program="claude"][aria-current="true"]');
+    await again.click('#sc-settings-tab-review--program');
+    await again.sees('review-settings [data-program="claude"][aria-current="true"]');
     await again.close();
     expect((await computer.settings()).preferences).toEqual(chosen);
   });

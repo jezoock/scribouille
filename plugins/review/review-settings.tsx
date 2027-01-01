@@ -1,11 +1,9 @@
-import { Component, Element, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
-import type { Backend } from '../../backend/backend';
-import { errorText, toBackendError } from '../../backend/errors';
-import type { CustomCommand, Provider, ProviderId } from '../../backend/generated';
-import { fr } from '../../i18n/fr';
-import { Programs, currentProgram, knownPrograms } from '../programs';
-import { Failure } from '../sc-settings/failure';
-import type { SavedPreferences } from '../sc-settings/saved-preferences';
+import { Component, Element, Host, Prop, State, h } from '@stencil/core';
+import type { CustomCommand, Provider, ProviderId } from '../../src/backend/generated';
+import { Failure } from '../../src/components/sc-settings/failure';
+import type { PluginApi, SettingsDialog } from '../../src/plugins/api';
+import { errorOf, fr, programError } from './fr';
+import { Programs, currentProgram, knownPrograms } from './programs';
 
 const texts = fr.settings;
 
@@ -13,22 +11,24 @@ type Section = 'program' | 'command';
 
 /** The settings of the review: the program that does it, and the custom command. */
 @Component({
-  tag: 'sc-settings-ai',
-  styleUrls: ['../choices.scss', 'sc-settings-ai.scss'],
+  tag: 'review-settings',
+  styleUrls: ['choices.scss', 'review-settings.scss'],
 })
-export class ScSettingsAi {
+export class ReviewSettings {
   /** One at a time: the last answer is the last one asked for. */
-  private reading: Promise<void> = Promise.resolve();
+  private last: Promise<unknown> = Promise.resolve();
+  /** The choices that are not saved yet: what is on the disk is not what is shown. */
+  private changes = 0;
   /** What gets the keyboard once it is there. */
   private toFocus?: string;
 
   @Element() host!: HTMLElement;
 
-  @Prop() backend!: Backend;
-  @Prop() saved!: SavedPreferences;
-  /** The one the user chose. */
-  @Prop() provider: ProviderId | null = null;
+  @Prop() api!: PluginApi;
+  @Prop() dialog!: SettingsDialog;
 
+  /** The one the user chose. */
+  @State() provider: ProviderId | null = null;
   @State() command: CustomCommand | null = null;
   /** The programs, once they are known. */
   @State() providers?: Provider[];
@@ -38,9 +38,6 @@ export class ScSettingsAi {
   /** The native dialogs are open. */
   @State() busy = false;
   @State() announcement = '';
-
-  /** The native dialogs are open, or no longer are: the settings stay there meanwhile. */
-  @Event({ bubbles: false }) scSettingsBusy!: EventEmitter<boolean>;
 
   componentWillLoad() {
     // Not waited for: the section is there at once.
@@ -56,35 +53,53 @@ export class ScSettingsAi {
 
   private setBusy(busy: boolean) {
     this.busy = busy;
-    this.scSettingsBusy.emit(busy);
+    // The settings stay there meanwhile.
+    this.dialog.setBusy(busy);
   }
 
-  private read() {
-    this.reading = this.reading.then(async () => {
-      try {
-        const [providers, { customCommand }] = await Promise.all([this.backend.llm.providers(), this.saved.read()]);
-        this.providers = providers;
-        this.command = customCommand;
-      } catch (reason) {
-        this.fail('program', texts.programFailed, reason);
-      }
-    });
-    return this.reading;
+  private get llm() {
+    return this.api.native.llm!;
+  }
+
+  private queue<Result>(task: () => Promise<Result>) {
+    const result = this.last.then(task);
+    this.last = result.catch(() => undefined);
+    return result;
+  }
+
+  private async read() {
+    try {
+      const [providers, { provider, customCommand }] = await this.queue(() => Promise.all([this.llm.providers(), this.llm.choice()]));
+      if (!this.changes) this.provider = provider;
+      this.providers = providers;
+      this.command = customCommand;
+    } catch (reason) {
+      this.fail('program', texts.programFailed, reason);
+    }
+  }
+
+  private errorText(reason: unknown) {
+    return programError(reason) ?? this.api.errorText(reason);
   }
 
   private fail(section: Section, context: string, reason: unknown) {
-    this.failures = { ...this.failures, [section]: `${context} ${errorText(reason)}` };
+    this.failures = { ...this.failures, [section]: `${context} ${this.errorText(reason)}` };
   }
 
   private async choose(provider: ProviderId) {
     this.announcement = '';
     this.failures = { ...this.failures, program: undefined };
+    const before = this.provider;
+    this.provider = provider;
+    this.changes++;
     try {
-      await this.saved.change({ provider });
-      if (this.saved.shown.provider === provider) this.announcement = texts.programChosen(provider);
+      await this.queue(() => this.llm.choose(provider));
+      if (this.provider === provider) this.announcement = texts.programChosen(provider);
     } catch (reason) {
-      this.fail('program', fr.review.programNotSaved, reason);
+      if (this.provider === provider) this.provider = before;
+      this.fail('program', fr.programNotSaved, reason);
     }
+    this.changes--;
   }
 
   private readonly edit = () => {
@@ -98,11 +113,12 @@ export class ScSettingsAi {
     this.failures = { ...this.failures, command: undefined };
     this.announcement = '';
     try {
-      await this.saved.settled();
       // An empty line is not something the user sees: it is not an argument.
-      const command = await this.backend.settings.chooseCommand(this.draft!.split('\n').filter(line => line.trim()));
+      const args = this.draft!.split('\n').filter(line => line.trim());
+      const command = await this.queue(() => this.llm.chooseCommand(args));
       if (command) {
         this.command = command;
+        this.provider = 'custom';
         this.draft = undefined;
         this.toFocus = '[data-action="command"]';
         this.announcement = texts.programChosen('custom');
@@ -110,20 +126,20 @@ export class ScSettingsAi {
         void this.read();
       }
     } catch (reason) {
-      const isTooLong = toBackendError(reason).details.code === 'invalidArgument';
-      this.failures = { ...this.failures, command: isTooLong ? texts.tooLong : `${errorText(reason)} ${texts.commandNotSaved}` };
+      const isTooLong = errorOf(reason)?.code === 'invalidArgument';
+      this.failures = { ...this.failures, command: isTooLong ? texts.tooLong : `${this.errorText(reason)} ${texts.commandNotSaved}` };
     }
     this.setBusy(false);
   };
 
   private renderPrograms() {
     const { providers, provider } = this;
-    if (!providers) return !this.failures.program && <p class="sc-settings__note">{fr.review.looking}</p>;
+    if (!providers) return !this.failures.program && <p class="sc-settings__note">{fr.looking}</p>;
     const isKnown = knownPrograms(providers).some(({ available }) => available);
     const isGone = provider && !currentProgram(providers, provider);
     return [
-      isGone && <p key="gone">{fr.review.programGone(fr.review.programs[provider])}</p>,
-      !isKnown && <p key="none">{fr.review.noProgram}</p>,
+      isGone && <p key="gone">{fr.programGone(fr.programs[provider])}</p>,
+      !isKnown && <p key="none">{fr.noProgram}</p>,
       <Programs providers={providers} chosen={provider} onChoose={id => this.choose(id)} />,
     ];
   }
@@ -133,7 +149,7 @@ export class ScSettingsAi {
     const isGone = command && providers?.some(({ id, available }) => id === 'custom' && !available);
     return [
       command ? (
-        <dl key="command" class="sc-settings__command">
+        <dl key="command" class="review-settings__command">
           <dt>{texts.program}</dt>
           <dd>
             <code>{command.program}</code>
@@ -159,19 +175,19 @@ export class ScSettingsAi {
           {command ? texts.replaceCommand : texts.addCommand}
         </ds-trigger>
       ) : (
-        <div key="form" class="sc-settings__form">
+        <div key="form" class="review-settings__form">
           <p>{texts.commandGives}</p>
-          <label htmlFor="sc-settings-arguments">{texts.argumentsField}</label>
+          <label htmlFor="review-settings-arguments">{texts.argumentsField}</label>
           <textarea
-            id="sc-settings-arguments"
+            id="review-settings-arguments"
             rows={3}
             spellcheck={false}
             autocapitalize="off"
-            aria-describedby="sc-settings-arguments-hint"
+            aria-describedby="review-settings-arguments-hint"
             value={draft}
             onInput={(event: Event) => (this.draft = (event.target as HTMLTextAreaElement).value)}
           ></textarea>
-          <p id="sc-settings-arguments-hint" class="sc-settings__note">
+          <p id="review-settings-arguments-hint" class="sc-settings__note">
             {texts.argumentsHint} {texts.noPassword}
           </p>
           <ds-trigger type="button" mods="stl-2" data-action="program" onClick={this.chooseCommand}>
@@ -186,7 +202,7 @@ export class ScSettingsAi {
     return (
       <Host>
         <section class="sc-settings__section">
-          <h3>{fr.review.programTitle}</h3>
+          <h3>{fr.programTitle}</h3>
           {this.renderPrograms()}
           <Failure name="program" text={this.failures.program} />
         </section>

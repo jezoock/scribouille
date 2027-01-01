@@ -2,22 +2,25 @@ import { Component, Element, Event, EventEmitter, Host, Listen, Method, Prop, St
 import type { Backend } from '../../backend/backend';
 import type { Entry, EntryPath, Project } from '../../backend/generated';
 import type { DocumentStore, Place } from '../../documents/document-store';
-import type { LiveDocument } from '../../documents/live-document';
 import { fr as texts } from '../../i18n/fr';
-import { missingPluginOf, nameOf } from '../../names';
+import { missingPluginOf, nameOf, shortNameOf } from '../../names';
+import type { OpenDocument } from '../../plugins/api';
+import type { PluginHost, Point } from '../../plugins/host';
 import { countWords } from '../../words';
 import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { IconButton } from '../icon-button';
 import { untilSeen, watchKeyboard } from '../keyboard';
-import { isMac } from '../keys';
-import type { ReviewState } from '../sc-review/sc-review';
+import { ariaKeys, isMac, keyLabel } from '../keys';
 import { split } from './protection';
-import { ariaClose, ariaReview, closeLabel, editorCommandOf, reviewLabel } from './shortcuts';
+import { ariaClose, closeLabel, editorCommandOf } from './shortcuts';
 import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
+import { TextPanel, type EditorOfPanels } from './text-panel';
 
 interface Tab {
   id: number;
   document: Place;
+  /** The same, as the plugins have it. */
+  forPlugins: OpenDocument;
   /** The document was read: it has its page. Never without the plugin that it needs: the tab then says which one. */
   isOpen: boolean;
 }
@@ -39,13 +42,14 @@ const pathsOf = (entries: Entry[]): EntryPath[] => entries.flatMap(entry => [...
   tag: 'sc-editor',
   styleUrl: 'sc-editor.scss',
 })
-export class ScEditor {
+export class ScEditor implements EditorOfPanels {
   private readonly mac = isMac();
   /** The tab that will be in front, once its document is read. */
   private wanted?: Tab;
   private current?: EntryPath;
-  private review?: HTMLScReviewElement;
-  private reviewButton?: HTMLElement;
+  private points: Point<'editorPanels'>[] = [];
+  /** The buttons of the panels, by the keys of their points. */
+  private readonly buttons = new Map<string, HTMLElement>();
   private restoring?: Promise<void>;
   private isGone = false;
   private countTimer?: ReturnType<typeof setTimeout>;
@@ -58,6 +62,8 @@ export class ScEditor {
   @Prop() project!: Project;
   /** The live documents of the project. */
   @Prop() store!: DocumentStore;
+  /** None when no plugin is ready. It never changes. */
+  @Prop() plugins?: PluginHost;
   /** Only the text is shown: no tab, no toolbar. */
   @Prop() focusMode = false;
 
@@ -67,8 +73,8 @@ export class ScEditor {
   @State() ready = false;
   @State() words?: number;
   @State() announcement = '';
-  /** What the review of a text by an LLM shows. */
-  @State() reviewing: ReviewState = { choosing: false };
+  /** Those that were opened once: they stay until they fail, or the project closes. */
+  @State() panels: TextPanel[] = [];
 
   /** The document that is shown changed: null when none is. */
   @Event() scCurrentDocument!: EventEmitter<EntryPath | null>;
@@ -81,6 +87,7 @@ export class ScEditor {
   @Event() scError!: EventEmitter<ErrorDetail>;
 
   componentWillLoad() {
+    this.points = this.plugins?.points('editorPanels') ?? [];
     this.restoring = this.restore();
   }
 
@@ -91,6 +98,7 @@ export class ScEditor {
   disconnectedCallback() {
     this.isGone = true;
     clearTimeout(this.countTimer);
+    this.panels.forEach(panel => panel.end());
     this.tabs.forEach(({ document }) => document.release());
   }
 
@@ -151,8 +159,11 @@ export class ScEditor {
     await page?.componentOnReady?.();
     await untilSeen(() => page ?? this.host.querySelector('.sc-editor__empty, .sc-editor__missing'));
     if (hasMoved()) return;
-    if (page && this.reviewing.covered === this.front!.document) {
-      await this.review?.focusProposal?.();
+    const covering = this.panels.find(panel => this.isCovering(panel))?.zone;
+    if (page && covering) {
+      // This element first: the plugin may have nothing to give the keyboard to yet.
+      covering.focus();
+      await covering.focusContent();
     } else if (page) {
       await page.focusText?.();
     } else {
@@ -160,7 +171,56 @@ export class ScEditor {
     }
   }
 
-  private readonly focusTextNow = () => this.focusText();
+  /** The button of a panel, or its shortcut. The first time, its plugin may have to start. */
+  @Method()
+  async togglePanel(key: string) {
+    const { front } = this;
+    const panel = this.panels.find(({ point }) => point.key === key) ?? this.addPanel(key);
+    if (!front || !panel || panel.isBusy) return;
+    panel.isBusy = true;
+    const hasMoved = watchKeyboard(this.host);
+    await this.rendered();
+    await panel.zone?.componentOnReady?.();
+    await panel.zone?.whenFilled();
+    // What was asked for is not in the way of what the user does now.
+    if (!hasMoved() && this.front === front) await panel.zone?.toggle();
+    panel.isBusy = false;
+  }
+
+  private addPanel(key: string) {
+    const [point, button] = [this.points.find(point => point.key === key), this.buttons.get(key)];
+    if (!point || !button) return undefined;
+    const panel = new TextPanel(point, this, button);
+    this.panels = [...this.panels, panel];
+    return panel;
+  }
+
+  get document() {
+    return this.front?.isOpen ? this.front.forPlugins : undefined;
+  }
+
+  get documents() {
+    return this.tabs.filter(({ isOpen }) => isOpen).map(({ forPlugins }) => forPlugins);
+  }
+
+  async panelChanged() {
+    const hadKeyboard = this.host.contains(document.activeElement);
+    await this.rendered();
+    // What had it is gone, or under something else.
+    const active = document.activeElement;
+    if (hadKeyboard && (!active || active === document.body || !active.getClientRects().length)) await this.focusText();
+  }
+
+  /** Its plugin told why. The text is back, and the next time starts it again. */
+  panelFailed(panel: TextPanel) {
+    panel.end();
+    this.panels = this.panels.filter(other => other !== panel);
+    void this.panelChanged();
+  }
+
+  private isCovering({ covered }: TextPanel) {
+    return !!covered && covered === this.document;
+  }
 
   /** The mark that goes away from the tab says it to those who see it. */
   private async saveFront({ document }: Tab) {
@@ -177,8 +237,7 @@ export class ScEditor {
     if (event.repeat || !this.front) return;
     // A view is in its place.
     if (this.host.closest('[hidden]')) return void (command === 'save' && this.store.save());
-    if (command === 'review') void this.review?.toggle();
-    else if (command === 'save') void this.saveFront(this.front);
+    if (command === 'save') void this.saveFront(this.front);
     else if (command === 'close') void this.close(this.front);
     else {
       const { length } = this.tabs;
@@ -197,18 +256,29 @@ export class ScEditor {
     return this.host.querySelector<HTMLScDocumentElement>(`#sc-document-${tab.id}`);
   }
 
-  private readonly pageOfDocument = (document: LiveDocument) => {
-    const tab = this.tabs.find(other => other.document === document);
-    return tab ? this.pageOf(tab) : null;
-  };
-
-  private readonly showDocument = async (document: LiveDocument) => {
-    const tab = this.tabs.find(other => other.document === document);
-    if (tab) await this.show(tab);
-  };
+  private forPlugins(id: number, document: Place): OpenDocument {
+    const tab = () => this.tabs.find(other => other.id === id);
+    const page = () => this.host.querySelector<HTMLScDocumentElement>(`#sc-document-${id}`);
+    return {
+      get path() {
+        return document.path;
+      },
+      get name() {
+        return shortNameOf(nameOf(document.path));
+      },
+      show: async () => {
+        const shown = tab();
+        if (shown) await this.show(shown);
+      },
+      read: async () => page()?.readContent(),
+      replace: async (text, read) => (await page()?.replaceContent(text, read)) ?? false,
+    };
+  }
 
   private add(path: EntryPath, index = this.tabs.length): Tab {
-    const tab: Tab = { id: ++lastId, document: this.store.hold(path), isOpen: false };
+    const id = ++lastId;
+    const document = this.store.hold(path);
+    const tab: Tab = { id, document, forPlugins: this.forPlugins(id, document), isOpen: false };
     tab.document.listen(event => {
       if (event === 'closed') this.forget(tab);
       else if (event !== 'typed') {
@@ -303,6 +373,8 @@ export class ScEditor {
   /** The tabs, or one of their documents, changed: tells it, and keeps it for the next start. */
   private changed() {
     this.tabs = [...this.tabs];
+    // Once the pages of the documents have it too.
+    this.pending.push(() => this.panels.forEach(panel => panel.changed()));
     const path = this.front?.document.path;
     if (this.ready || path) saveTabs(this.project.id, { paths: this.tabs.map(({ document }) => document.path), front: path });
     if (path !== this.current) {
@@ -392,6 +464,54 @@ export class ScEditor {
     );
   }
 
+  private renderPanelButton(point: Point<'editorPanels'>) {
+    const { key, icon, label } = point;
+    const keys = this.plugins!.keysOf(point);
+    const isOpen = this.panels.some(panel => panel.point.key === key && panel.isOpen);
+    const disabled = !this.document;
+    return (
+      <span key={key} class="sc-editor__button" ref={element => element && this.buttons.set(key, element)}>
+        <IconButton
+          icon={icon}
+          label={label}
+          tooltip={disabled ? `${label}. ${texts.panelNeedsText}` : keys ? `${label} (${keyLabel(keys, this.mac)})` : label}
+          position="bottom-right"
+          data-panel={key}
+          disabled={disabled}
+          aria-description={disabled ? texts.panelNeedsText : undefined}
+          aria-expanded={String(isOpen)}
+          aria-controls={isOpen ? `sc-editor-panel-${key}` : undefined}
+          aria-keyshortcuts={keys && ariaKeys(keys, this.mac)}
+          // The keyboard and the selection stay in the text.
+          onMouseDown={(event: MouseEvent) => event.preventDefault()}
+          onClick={() => {
+            // What it opens is at the place of its tooltip, which would also take the first Escape.
+            this.buttons.get(key)?.querySelector('ds-tooltip')?.dispatchEvent(new CustomEvent('request_tooltipHide_event'));
+            void this.togglePanel(key);
+          }}
+        />
+      </span>
+    );
+  }
+
+  private renderPanel(panel: TextPanel) {
+    const { point, place } = panel;
+    const isCovering = this.isCovering(panel);
+    return (
+      <sc-plugin-zone
+        key={`panel-${point.key}`}
+        id={`sc-editor-panel-${point.key}`}
+        ref={element => (panel.zone = element)}
+        class={{ 'sc-editor__panel': true, '--covering': isCovering }}
+        // So that the keyboard is never lost with the text.
+        tabindex={isCovering ? '-1' : undefined}
+        point={point}
+        place={place}
+        onScZoneFailed={() => this.panelFailed(panel)}
+      ></sc-plugin-zone>
+    );
+  }
+
   /** In the place of a document whose plugin is not there. The tab stays for the day when it is. */
   private renderMissing({ id, document: { path } }: Tab) {
     const plugin = missingPluginOf(path);
@@ -419,26 +539,7 @@ export class ScEditor {
             {tabs.map((tab, index) => this.renderTab(tab, names[index]))}
           </div>
           {this.words !== undefined && <span class="sc-editor__words">{texts.wordCount(this.words)}</span>}
-          <span class="sc-editor__review" ref={element => (this.reviewButton = element)}>
-            <IconButton
-              icon="review"
-              label={texts.review.open}
-              tooltip={`${texts.review.open} (${reviewLabel(this.mac)})`}
-              position="bottom-right"
-              disabled={!front?.isOpen}
-              aria-haspopup="dialog"
-              aria-expanded={String(this.reviewing.choosing)}
-              aria-keyshortcuts={ariaReview(this.mac)}
-              // The keyboard and the selection stay in the text.
-              onMouseDown={(event: MouseEvent) => event.preventDefault()}
-              aria-controls={this.reviewing.choosing ? 'sc-review-actions' : undefined}
-              onClick={() => {
-                // What it opens is at the place of its tooltip, which would also take the first Escape.
-                this.reviewButton?.querySelector('ds-tooltip')?.dispatchEvent(new CustomEvent('request_tooltipHide_event'));
-                void this.review?.toggle();
-              }}
-            />
-          </span>
+          {this.points.map(point => this.renderPanelButton(point))}
         </div>
         <div key="elsewhere" role="status" class="sc-editor__elsewhere">
           {elsewhere && (
@@ -460,25 +561,13 @@ export class ScEditor {
               aria-labelledby={`sc-tab-${tab.id}`}
               document={tab.document}
               front={tab === front}
-              covered={tab.document === this.reviewing.covered}
+              covered={this.panels.some(({ covered }) => covered === tab.forPlugins)}
               onScDocumentCopy={(event: CustomEvent<EntryPath>) => this.copied(tab, event.detail)}
               onScDocumentRecreate={() => this.scEntryCreated.emit({ path: tab.document.path })}
             ></sc-document>
           ))}
         {front && !front.isOpen && this.renderMissing(front)}
-        <sc-review
-          key="review"
-          ref={element => (this.review = element)}
-          backend={this.backend}
-          document={front?.isOpen ? front.document : undefined}
-          documents={tabs.filter(({ isOpen }) => isOpen).map(({ document }) => document)}
-          pageOf={this.pageOfDocument}
-          showDocument={this.showDocument}
-          focusText={this.focusTextNow}
-          mac={this.mac}
-          anchor={this.reviewButton}
-          onScReviewState={(event: CustomEvent<ReviewState>) => (this.reviewing = event.detail)}
-        ></sc-review>
+        {this.panels.map(panel => this.renderPanel(panel))}
         {this.ready && !tabs.length && (
           <div key="empty" class="sc-editor__empty" tabindex="-1">
             <p class="sc-editor__nothing">{texts.noDocument}</p>
