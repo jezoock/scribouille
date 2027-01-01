@@ -99,7 +99,7 @@ describe('a screenplay', () => {
 
     // Tab goes from element to element: Escape first, to leave the text.
     await type('{Escape}{Tab}');
-    await expect.poll(() => document.activeElement?.tagName).toBe('SC-SPLITTER');
+    await expect.poll(() => document.activeElement?.tagName).toBe('BODY');
   });
 
   it('is changed by the review', async () => {

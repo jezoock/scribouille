@@ -1,0 +1,34 @@
+{
+  "id": "music",
+  "version": "0.1.0",
+  "api": 1,
+  "app": "0.1.0",
+  "name": "Musique",
+  "description": "Écouter de la musique en écrivant",
+  "needs": ["music"],
+  "panels": [
+    {
+      "id": "player",
+      "label": "Musique",
+      "icon": "music",
+      "side": "right",
+      "shortcuts": [
+        { "id": "toggle", "label": "Lire ou mettre en pause", "keys": "Space" },
+        { "id": "toggle-c", "label": "Lire ou mettre en pause", "keys": "c" },
+        { "id": "play", "label": "Lire", "keys": "x" },
+        { "id": "stop", "label": "Arrêter", "keys": "v" },
+        { "id": "previous", "label": "Morceau précédent", "keys": "z" },
+        { "id": "next", "label": "Morceau suivant", "keys": "b" },
+        { "id": "shuffle", "label": "Lecture aléatoire", "keys": "s" },
+        { "id": "repeat", "label": "Répéter", "keys": "r" },
+        { "id": "mute", "label": "Couper le son", "keys": "m" },
+        { "id": "back", "label": "Reculer ou avancer de 5 secondes", "keys": "ArrowLeft" },
+        { "id": "forward", "label": "Reculer ou avancer de 5 secondes", "keys": "ArrowRight" },
+        { "id": "down", "label": "Baisser ou monter le volume", "keys": "ArrowDown" },
+        { "id": "up", "label": "Baisser ou monter le volume", "keys": "ArrowUp" }
+      ]
+    }
+  ],
+  "bar": [{ "id": "line", "label": "Musique" }],
+  "settings": [{ "id": "sound", "label": "Son" }]
+}

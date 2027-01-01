@@ -14,7 +14,13 @@ await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
 
 /** What Rust gives of a manifest: a list that is not there is empty. */
-const nothing = { needs: [], views: [], panels: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
+const nothing = { needs: [], views: [], bar: [], settings: [], shortcuts: [], editorPanels: [] };
+const complete = manifest => ({
+  ...nothing,
+  ...manifest,
+  textTypes: (manifest.textTypes ?? []).map(type => ({ shortcuts: [], ...type })),
+  panels: (manifest.panels ?? []).map(panel => ({ under: false, shortcuts: [], ...panel })),
+});
 
 const names = (await readdir(plugins)).filter(name => existsSync(join(plugins, name, 'plugin.json'))).sort();
 const list = await Promise.all(
@@ -22,8 +28,7 @@ const list = await Promise.all(
     await run(process.execPath, [join(import.meta.dirname, 'plugin.mjs'), join(plugins, folder)]);
     const { id, version, name } = JSON.parse(await readFile(join(plugins, folder, 'plugin.json'), 'utf8'));
     const manifest = JSON.parse(await readFile(join(dist, id, version, 'plugin.json'), 'utf8'));
-    const textTypes = (manifest.textTypes ?? []).map(type => ({ shortcuts: [], ...type }));
-    return { id, version, name, state: { kind: 'ready', manifest: { ...nothing, ...manifest, textTypes } } };
+    return { id, version, name, state: { kind: 'ready', manifest: complete(manifest) } };
   }),
 );
 await writeFile(join(dist, 'list.json'), JSON.stringify(list));

@@ -8,7 +8,6 @@ import { defaultPreferences } from '../../preferences';
 import '../sc-settings-ai/sc-settings-ai';
 import '../sc-settings-appearance/sc-settings-appearance';
 import '../sc-settings-data/sc-settings-data';
-import '../sc-settings-sound/sc-settings-sound';
 import './sc-settings';
 
 const texts = fr.settings;
@@ -59,11 +58,11 @@ describe('sc-settings', () => {
   it('has a tab for each section, whose panel is made once and kept', async () => {
     const { root, find, click } = await mount();
     const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
-    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'IA', 'Son', 'Données', 'Plugins', 'Raccourcis']);
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Apparence', 'IA', 'Données', 'Plugins', 'Raccourcis']);
     const state = () =>
       tabs.map(tab => [tab.getAttribute('aria-selected'), tab.getAttribute('tabindex'), root.querySelector(`#${tab.getAttribute('aria-controls')}`)!.hasAttribute('hidden')]);
     const off = ['false', '-1', true];
-    expect(state()).toEqual([off, ['true', '0', false], off, off, off, off]);
+    expect(state()).toEqual([off, ['true', '0', false], off, off, off]);
     expect(root.querySelector('sc-settings-data')).toBeNull();
     const told = vi.fn();
     root.addEventListener('scSettingsTab', event => told((event as CustomEvent).detail));
@@ -71,7 +70,7 @@ describe('sc-settings', () => {
     await click('#sc-settings-tab-data');
     await click('#sc-settings-tab-data');
     expect(told.mock.calls).toEqual([['data']]);
-    expect(state()).toEqual([off, off, off, ['true', '0', false], off, off]);
+    expect(state()).toEqual([off, off, ['true', '0', false], off, off]);
     expect(find('sc-settings-ai')).toBe(command);
     expect(find('#sc-settings-panel-data').getAttribute('aria-labelledby')).toBe('sc-settings-tab-data');
   });

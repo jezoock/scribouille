@@ -86,6 +86,11 @@ export interface PluginApi {
   confirm(question: Question): Promise<boolean>;
   /** Reads a sentence out, for a user who does not see the screen. */
   announce(text: string): void;
-  /** Tells the user that something failed. `context`: a sentence before the error. */
-  report(error: unknown, context?: string): void;
+  /**
+   * Tells the user that something failed, in a message of the window that does not take the keyboard. `context`: a sentence before the error,
+   * or all there is to say when the error is `undefined`. Gives what takes the message back, once it is no longer true.
+   */
+  report(error: unknown, context?: string): Stop;
+  /** Opens the settings on a section of the plugin. */
+  openSettings(id: string): void;
 }

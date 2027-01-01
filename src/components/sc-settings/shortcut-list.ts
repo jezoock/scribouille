@@ -1,6 +1,6 @@
-// The keyboard shortcuts that the settings list, by feature. Those of the application are read where they are used. `<km-editor>` and
-// mPlay3r do not give theirs: they are written here, and tests compare them with the libraries (shortcut-list.spec.ts) and press them
-// (sc-settings.browser.ts).
+// The keyboard shortcuts that the settings list, by feature. Those of the application are read where they are used. `<km-editor>` does not
+// give its own: they are written here, and tests compare them with the library (shortcut-list.spec.ts) and press them
+// (sc-settings.browser.ts). Those of the plugins are in their manifests.
 import { fr } from '../../i18n/fr';
 import { windowKeys } from '../sc-app/shortcuts';
 import { editorKeys } from '../sc-editor/shortcuts';
@@ -32,20 +32,6 @@ export const documentKeys: Record<keyof typeof texts.document, string[]> = {
   'hard-break': ['Shift-Enter'],
 };
 
-/** By what the player does. */
-export const playerKeys: Record<keyof typeof texts.player, string[]> = {
-  toggle: ['Space', 'c'],
-  play: ['x'],
-  stop: ['v'],
-  previous: ['z'],
-  next: ['b'],
-  shuffle: ['s'],
-  repeat: ['r'],
-  mute: ['m'],
-  seek: ['ArrowLeft', 'ArrowRight'],
-  volume: ['ArrowDown', 'ArrowUp'],
-};
-
 export interface Group {
   title: string;
   /** What to know before using them. */
@@ -62,13 +48,12 @@ const windowChords = {
   settings: [windowKeys.settings],
   focusMode: [windowKeys.focusMode],
   documents: [windowKeys.documents],
-  music: [windowKeys.music],
+  rightPanel: [windowKeys.rightPanel],
 };
 
 export const shortcutGroups: Group[] = [
   { title: texts.titles.window, shortcuts: listed(texts.window, windowChords) },
   { title: texts.titles.text, note: texts.textNote, shortcuts: [...listed(texts.tabs, editorKeys), ...listed(texts.text, textKeys)] },
   { title: texts.titles.document, shortcuts: listed(texts.document, documentKeys) },
-  { title: texts.titles.music, note: texts.musicNote, shortcuts: listed(texts.player, playerKeys) },
   { title: texts.titles.ai, shortcuts: listed(texts.ai, editorKeys) },
 ];

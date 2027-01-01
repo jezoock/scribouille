@@ -148,7 +148,6 @@ describe('the plugins', () => {
     expect(await app.run(() => window.sample!.steps)).toContain('save');
 
     await app.press('Control+Shift+M');
-    await app.click('.sc-app__side.--right [role="tab"]', 'Notes');
     await app.sees('.sample-p', 'Penser au train de nuit.');
     await app.press('Control+Shift+G');
     await app.until('the shortcut of the plugin', () => window.sample!.steps.includes('hello'));

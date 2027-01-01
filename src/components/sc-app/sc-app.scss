@@ -29,22 +29,11 @@ sc-app {
     max-inline-size: 50%;
   }
 
-  // Never narrower than its buttons, those of the player included.
+  // Never narrower than its buttons, those of a line included.
   &.--end {
     flex: 1;
     justify-content: flex-end;
   }
-}
-
-// As wide for every track: its buttons stay under the pointer. The size of 0 keeps the name of the track out of the minimum
-// of the group.
-.sc-app__music {
-  flex: 1;
-  inline-size: 0;
-
-  // Its three buttons, and the space around the name, which would be drawn over the next button.
-  min-inline-size: 6.75rem;
-  max-inline-size: 18rem;
 }
 
 // The smallest window at 200 % of zoom: every button keeps its place.
@@ -68,7 +57,7 @@ sc-app {
   text-overflow: ellipsis;
 }
 
-// What the plugins add to the bar: the choice of a view, and a line beside the one of the player.
+// What the plugins add to the bar: the choice of a view, and their lines.
 .sc-app__views {
   display: flex;
   flex: none;
@@ -84,16 +73,19 @@ sc-app {
   }
 }
 
+// As wide whatever it says: its buttons stay under the pointer. The size of 0 keeps a long text out of the minimum of the group.
 .sc-app__line {
   flex: 1;
   inline-size: 0;
+
+  // Three buttons, and the space around a text.
   min-inline-size: 6.75rem;
   max-inline-size: 18rem;
 }
 
 // They no longer fit beside the name of the project: the rest of the bar goes under it.
 @media (width < 40rem) {
-  .sc-app__bar:has(.sc-app__line) {
+  .sc-app__bar:is(:has(.sc-app__line ~ .sc-app__line), :has(.sc-app__views):has(.sc-app__line)) {
     flex-wrap: wrap;
 
     .sc-app__group.--start,
@@ -174,6 +166,10 @@ sc-app {
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .sc-app__workspace {
@@ -220,7 +216,7 @@ sc-app {
     display: flex;
     flex-direction: column;
 
-    > :is(sc-documents, sc-music, sc-plugin-zone) {
+    > :is(sc-documents, sc-plugin-zone) {
       flex: 1;
       min-block-size: 0;
       overflow-y: auto;
@@ -337,4 +333,8 @@ sc-app.--narrow {
   inset: 0;
   z-index: 1;
   background: var(--sc-color-shadow);
+
+  &[hidden] {
+    display: none;
+  }
 }

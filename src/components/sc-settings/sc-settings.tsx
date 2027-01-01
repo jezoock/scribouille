@@ -110,8 +110,6 @@ export class ScSettings {
             onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)}
           />
         );
-      case 'sound':
-        return <sc-settings-sound />;
       case 'data':
         return <sc-settings-data backend={this.backend} project={this.project} shown={this.tab === tab} onScLinked={() => this.scProjectLinked.emit()} />;
       case 'plugins':

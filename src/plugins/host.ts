@@ -34,7 +34,7 @@ export const pageLoader: PluginLoader = {
     }),
 };
 
-export type HostOptions = Pick<Surroundings, 'confirm' | 'announce' | 'report'> & { backend: Pick<Backend, 'llm' | 'git'> } & Partial<PluginLoader>;
+export type HostOptions = Pick<Surroundings, 'confirm' | 'announce' | 'report' | 'openSettings'> & { backend: Pick<Backend, 'llm' | 'git'> } & Partial<PluginLoader>;
 
 export class PluginHost {
   /** All that are installed, those that are off or refused included. */

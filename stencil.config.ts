@@ -45,9 +45,6 @@ export const config: Config = {
     appendChildSlotFix: true,
     cloneNodeFix: true,
   },
-  // The player is in a chunk of its own, which the page loads once it is displayed (`sc-app`). Without this, Stencil puts every
-  // component of the application in one.
-  bundles: [{ components: ['sc-music', 'mplay3r-app', 'mp-equalizer', 'mp-header', 'mp-playlist', 'mp-settings', 'mp-store', 'mp-transport'] }],
   plugins: [sass()],
   devServer: {
     port: 3333,

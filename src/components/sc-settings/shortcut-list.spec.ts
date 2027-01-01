@@ -16,8 +16,7 @@ describe('the list of the shortcuts', () => {
   });
 
   it('says no key twice for the window, the text and the review', () => {
-    const [window, text, document, , ai] = shortcutGroups;
-    const keys = [window, text, document, ai].flatMap(({ shortcuts }) => shortcuts.flatMap(shortcut => shortcut.keys));
+    const keys = shortcutGroups.flatMap(({ shortcuts }) => shortcuts.flatMap(shortcut => shortcut.keys));
     expect(new Set(keys).size).toBe(keys.length);
   });
 });

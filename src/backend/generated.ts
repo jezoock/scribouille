@@ -148,7 +148,11 @@ export type PanelPoint = { id: string, label: string, icon: string, side: PanelS
 /**
  * Under what this side has already, and not in a panel of its own.
  */
-under: boolean, };
+under: boolean, 
+/**
+ * Those that it has while the keyboard is in it: the settings list them, and nothing else is done with them.
+ */
+shortcuts: Array<ShortcutPoint>, };
 
 export type PanelSide = "left" | "right";
 
@@ -203,9 +207,10 @@ settings: Array<PluginPoint>, shortcuts: Array<ShortcutPoint>, editorPanels: Arr
 files: { [key in string]: string }, };
 
 /**
- * Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`.
+ * Native code that sleeps until a plugin that is on asks for it: the domain of the same name of `commands.rs`, or the plugin of Tauri that
+ * `lib.rs` puts to sleep under this name.
  */
-export type PluginNeed = "llm" | "git";
+export type PluginNeed = "llm" | "git" | "music";
 
 export type PluginPoint = { id: string, label: string, };
 

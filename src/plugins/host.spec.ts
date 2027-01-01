@@ -43,11 +43,13 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
   const announce = vi.fn();
   const confirm = vi.fn(async () => true);
   const report = vi.fn();
+  const openSettings = vi.fn();
   const host = new PluginHost({
     backend,
     confirm,
     announce,
     report,
+    openSettings,
     patience: options.patience,
     importModule: async address => {
       steps.push(`import ${address}`);
@@ -60,7 +62,7 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
     },
   });
   await host.load(plugins, options);
-  return { host, backend, steps, confirm, announce, report };
+  return { host, backend, steps, confirm, announce, report, openSettings };
 };
 
 const view = { mount: () => {} };
@@ -201,7 +203,7 @@ describe('the host of the plugins', () => {
     const { shortcuts } = texts.settings;
     expect(host.shortcuts.map(({ key, takenBy }) => [key, takenBy])).toEqual([
       ['one--a', undefined],
-      ['one--s0', shortcuts.window.music],
+      ['one--s0', shortcuts.window.rightPanel],
       ['one--s1', shortcuts.plugins.others.copy],
       ['one--s2', shortcuts.document['heading-1']],
       ['two--s0', 'Vue a'],
@@ -255,7 +257,7 @@ describe('the host of the plugins', () => {
       (id: string): Activate =>
       api =>
         void (apis[id] = api);
-    const { host, backend, announce, confirm, report } = await start([ready(manifest('review', { needs: ['llm'] })), ready(manifest('columns'))], {
+    const { host, backend, announce, confirm, report, openSettings } = await start([ready(manifest('review', { needs: ['llm'] })), ready(manifest('columns'))], {
       review: keep('review'),
       columns: keep('columns'),
     });
@@ -292,6 +294,8 @@ describe('the host of the plugins', () => {
     expect(announce).toHaveBeenCalledExactlyOnceWith('Deux colonnes');
     columns.report('disk', 'Non enregistré.');
     expect(report).toHaveBeenLastCalledWith({ reason: 'disk', context: 'Non enregistré.' });
+    columns.openSettings('main');
+    expect(openSettings).toHaveBeenCalledExactlyOnceWith('columns--main');
   });
 
   describe('with a text type', () => {

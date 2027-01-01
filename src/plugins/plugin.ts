@@ -4,6 +4,7 @@ import type { PluginManifest, Project } from '../backend/generated';
 import { fr as texts } from '../i18n/fr';
 import type { ErrorDetail } from '../zones';
 import type { Activate, Focusable, Mounted, PluginApi, Question, Stop, View } from './api';
+import { pointKey } from './shortcuts';
 import { declareTextType, type TextTypeDefinition } from './text-types';
 
 /** What each point of extension holds, by the name it has in the manifest. */
@@ -44,7 +45,10 @@ export interface Surroundings {
   onProject(listener: (project: Project | null) => void): Stop;
   confirm(question: Question): Promise<boolean>;
   announce(text: string): void;
-  report(detail: ErrorDetail): void;
+  /** Gives what takes the message back. */
+  report(detail: ErrorDetail): Stop;
+  /** `tab`: the key of a section. */
+  openSettings(tab: string): void;
   importModule(address: string): Promise<{ activate?: Activate }>;
   /** Adds a stylesheet, once it is loaded. */
   addStyle(address: string): Promise<Stop>;
@@ -240,6 +244,7 @@ export class RunningPlugin {
       confirm: question => around.confirm(question),
       announce: text => around.announce(text),
       report: (reason, context = texts.pluginFailed(manifest.name)) => around.report({ reason, context }),
+      openSettings: id => around.openSettings(pointKey(manifest.id, id)),
     };
   }
 }

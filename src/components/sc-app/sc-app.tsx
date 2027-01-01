@@ -5,7 +5,7 @@ import type { EntryPath, Preferences, Project, ProjectId } from '../../backend/g
 import { loadBackend } from '../../backend/load';
 import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
-import type { Question } from '../../plugins/api';
+import type { Question, Stop } from '../../plugins/api';
 import type { PluginHost, PluginLoader, Point } from '../../plugins/host';
 import { beginStart, endStart, startsWithin } from '../../plugins/start';
 import { applyPreferences, defaultPreferences } from '../../preferences';
@@ -25,12 +25,12 @@ const escapeOwners = 'input, textarea, select, [contenteditable]:not([contentedi
 
 const panelTexts = {
   left: { name: texts.documents, width: texts.documentsWidth, show: texts.showDocuments, hide: texts.hideDocuments, command: 'documents', id: 'sc-app-documents' },
-  right: { name: texts.music, width: texts.musicWidth, show: texts.showMusic, hide: texts.hideMusic, command: 'music', id: 'sc-app-music' },
+  right: { name: texts.rightPanel, width: texts.rightPanelWidth, show: texts.showRightPanel, hide: texts.hideRightPanel, command: 'rightPanel', id: 'sc-app-right' },
 } as const;
 
 let lastQuestion = 0;
 
-/** A panel of a side: the one of the application, or one of a plugin. */
+/** A panel of a side: the one of the application, at the left, or one of a plugin. */
 interface SidePanel {
   key: string;
   label: string;
@@ -53,11 +53,14 @@ const fromOpenProject =
     if ((event.target as Node).isConnected !== false) action(event.detail);
   };
 
+/** Without a reason, the sentence says it all. */
+const noticeOf = ({ reason, context }: ErrorDetail) => [context, reason !== undefined && errorText(reason)].filter(Boolean).join(' ');
+
 /** A click on a button that leaves the keyboard where it was, in the text. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 /**
- * The window of the application: the welcome screen, or the documents, the text and the music side by side. It owns the project,
+ * The window of the application: the welcome screen, or the documents, the text and what the plugins add side by side. It owns the project,
  * the look, the panels and the focus mode, and passes what a zone says to another one.
  */
 @Component({
@@ -93,8 +96,8 @@ export class ScApp {
   private lines: Point<'bar'>[] = [];
   /** Under what the side has already. */
   private under: Record<Side, Point<'panels'>[]> = { left: [], right: [] };
-  /** One is seen at a time. */
-  private sidePanels: Record<Side, SidePanel[]> = { left: [{ key: 'documents', label: texts.documents }], right: [{ key: 'music', label: texts.music }] };
+  /** One is seen at a time. The right side is only there with a plugin that fills it. */
+  private sidePanels: Record<Side, SidePanel[]> = { left: [{ key: 'documents', label: texts.documents }], right: [] };
   /** The zones of the plugins that are in the page: once there, a panel stays, and a view does until its project closes. */
   private readonly filled = new Set<string>();
   /** A view is saved, before the user leaves it. */
@@ -137,12 +140,12 @@ export class ScApp {
   @State() settingsTab: SettingsTab | string = 'appearance';
   @State() current?: EntryPath;
   @State() notice?: string;
-  /** What the player says while its panel, where its own messages are, is out of sight. */
-  @State() musicNotice?: string;
+  /** What a plugin says. */
+  @State() pluginNotice?: { text: string };
   @State() announcement = '';
   /** The documents that wait for a choice after a synchronisation. */
   @State() waiting = 0;
-  /** The window was displayed once: the player can start. */
+  /** The window was displayed once: the plugins can start. */
   @State() displayed = false;
 
   async componentWillLoad() {
@@ -186,7 +189,8 @@ export class ScApp {
       backend: this.backend!,
       confirm: question => this.ask(question),
       announce: text => (this.announcement = text),
-      report: detail => this.report(detail),
+      report: detail => this.reportOfPlugin(detail),
+      openSettings: tab => this.openSettings(tab),
     });
     const isSafe = beginStart();
     await plugins.load(installed, { asleep: !isSafe });
@@ -223,7 +227,7 @@ export class ScApp {
 
   componentDidLoad() {
     if (this.project) this.focusPageIfFree();
-    // The player reads its state and looks for its files, which may be on a slow disk: neither the window nor the text waits for it.
+    // Neither the window nor the text waits for a plugin, which may read a slow disk.
     setTimeout(() => (this.displayed = true));
     // A page that a plugin stopped does not come to it.
     if (this.plugins) this.startTimer = setTimeout(endStart, startsWithin);
@@ -231,7 +235,6 @@ export class ScApp {
 
   componentWillRender() {
     this.rendering.push(...this.pending.splice(0));
-    if (this.project && this.isOpen('right')) this.musicNotice = undefined;
   }
 
   componentDidRender() {
@@ -246,12 +249,19 @@ export class ScApp {
     return !this.focusMode && (this.narrow ? this.overlay === side : this.sides[side].open);
   }
 
-  /** The panels as the window has them: a view takes the place of the whole left side. */
-  private get sides(): Panels {
-    return this.view ? { ...this.panels, left: { ...this.panels.left, open: false } } : this.panels;
+  /** Whether a plugin fills the right side. */
+  private get hasRight() {
+    return this.sidePanels.right.length + this.under.right.length > 0;
   }
 
-  private shownPanel(side: Side) {
+  /** The panels as the window has them: a view takes the place of the whole left side. What the user chose for the others is kept. */
+  private get sides(): Panels {
+    const { left, right } = this.panels;
+    return { left: { ...left, open: left.open && !this.view }, right: { ...right, open: right.open && this.hasRight } };
+  }
+
+  /** None at the right when it only has panels that are always seen. */
+  private shownPanel(side: Side): SidePanel | undefined {
     const panels = this.sidePanels[side];
     return panels.find(({ key }) => key === this.panels[side].shown) ?? panels[0];
   }
@@ -276,19 +286,22 @@ export class ScApp {
     }
   }
 
-  private report({ reason, context }: ErrorDetail) {
-    this.notice = [context, errorText(reason)].filter(Boolean).join(' ');
+  private report(detail: ErrorDetail) {
+    this.notice = noticeOf(detail);
   }
 
-  /** A message of the player, for the user who does not see it. One of the application is never replaced by it. */
-  private reportMusic(message?: string) {
-    const hidden = !this.project || !this.isOpen('right');
-    this.musicNotice = message && hidden ? texts.trackFailed(message) : undefined;
+  /** One of the application is never replaced by it. */
+  private reportOfPlugin(detail: ErrorDetail): Stop {
+    const notice = { text: noticeOf(detail) };
+    this.pluginNotice = notice;
+    return () => {
+      if (this.pluginNotice === notice) this.pluginNotice = undefined;
+    };
   }
 
   private readonly dismissNotice = () => {
     if (this.notice) this.notice = undefined;
-    else this.musicNotice = undefined;
+    else this.pluginNotice = undefined;
   };
 
   private readonly applyPreferences = (preferences: Preferences) => {
@@ -349,7 +362,7 @@ export class ScApp {
     const hasDocument = await this.editor?.hasDocument();
     // The user went elsewhere meanwhile.
     if (document.activeElement && document.activeElement !== document.body) return;
-    if (hasDocument || !this.isOpen('left') || this.shownPanel('left').point) return this.focusPage();
+    if (hasDocument || !this.isOpen('left') || this.shownPanel('left')?.point) return this.focusPage();
     await this.documents?.componentOnReady?.();
     await this.documents?.focusTree();
   }
@@ -543,7 +556,8 @@ export class ScApp {
       // It covers the text: the keyboard goes where the eyes are.
       this.pending.push(() => {
         aside.focus();
-        void aside.querySelector<HTMLScPluginZoneElement>(`#${panelId(this.shownPanel(side).key)}`)?.focusContent?.();
+        const shown = this.shownPanel(side);
+        if (shown) void aside.querySelector<HTMLScPluginZoneElement>(`#${panelId(shown.key)}`)?.focusContent?.();
       });
     } else {
       this.closeOverlay();
@@ -602,7 +616,9 @@ export class ScApp {
 
   @Listen('keydown', { target: 'window' })
   onKeyDown(event: KeyboardEvent) {
-    const command = commandOf(event, this.mac);
+    const pressed = commandOf(event, this.mac);
+    // Nothing to show or hide.
+    const command = pressed === 'rightPanel' && !this.hasRight ? undefined : pressed;
     if (!command && this.runShortcut(event)) return;
     if (!this.project && command !== 'settings') return;
     if (command) {
@@ -667,34 +683,31 @@ export class ScApp {
         <PanelTabs
           label={texts.panels}
           panels={this.sidePanels[side]}
-          shown={this.shownPanel(side).key}
+          shown={this.shownPanel(side)!.key}
           onChoose={shown => this.setPanels({ ...this.panels, [side]: { ...this.panels[side], shown } })}
         />
       )
     );
   }
 
-  /** What makes the panel of the application one of several. */
-  private tabPanel(side: Side) {
-    const [{ key }, ...others] = this.sidePanels[side];
-    return others.length ? { 'id': panelId(key), 'role': 'tabpanel', 'aria-labelledby': tabId(key), 'hidden': this.shownPanel(side).key !== key } : {};
+  /** What makes a panel one of several. */
+  private tabPanel(side: Side, key: string) {
+    return { id: panelId(key), ...(this.sidePanels[side].length > 1 && { 'role': 'tabpanel', 'aria-labelledby': tabId(key) }) };
   }
 
   private renderPluginPanels(side: Side) {
     const isOpen = !!this.project && this.isOpen(side);
-    const shown = this.shownPanel(side).key;
+    const shown = this.shownPanel(side)?.key;
     return [
-      ...this.sidePanels[side].map(
-        ({ key, point }) => point && this.renderPanel(point, isOpen && shown === key, { 'id': panelId(key), 'role': 'tabpanel', 'aria-labelledby': tabId(key) }),
-      ),
+      ...this.sidePanels[side].map(({ key, point }) => point && this.renderPanel(point, isOpen && shown === key, this.tabPanel(side, key))),
       ...this.under[side].map(point => this.renderPanel(point, isOpen, { 'class': 'sc-app__under', 'role': 'region', 'aria-label': point.label })),
     ];
   }
 
   private renderPanelButton(side: Side) {
     const { command, id } = panelTexts[side];
-    const { point, label } = this.shownPanel(side);
-    const { name, show, hide } = point ? { name: label, show: texts.showPanel(label), hide: texts.hidePanel(label) } : panelTexts[side];
+    const label = this.shownPanel(side)?.point?.label;
+    const { name, show, hide } = label ? { name: label, show: texts.showPanel(label), hide: texts.hidePanel(label) } : panelTexts[side];
     const open = this.isOpen(side);
     return (
       <IconButton
@@ -777,7 +790,7 @@ export class ScApp {
     const { project, backend, focusMode, narrow, view } = this;
     const widths = narrow ? { left: this.panels.left.width, right: this.panels.right.width } : fit(this.sides, this.viewport);
     const [asked] = this.questions;
-    const notice = this.notice ?? this.musicNotice;
+    const notice = this.notice ?? this.pluginNotice?.text;
     const noSplitter = !project || narrow || focusMode;
     return (
       <Host class={{ 'sc-app': true, '--focus': focusMode, '--narrow': narrow }} style={{ '--sc-app-left-width': `${widths.left}px`, '--sc-app-right-width': `${widths.right}px` }}>
@@ -795,7 +808,6 @@ export class ScApp {
             </div>
             <div class="sc-app__group --end">
               {this.displayed && this.lines.map(point => <sc-plugin-zone key={point.key} class="sc-app__line" role="group" aria-label={point.label} point={point} />)}
-              <mp-mini class="sc-app__music" target="#sc-player" labels={texts.player} onMouseDown={keepFocus} />
               <IconButton
                 icon="cog"
                 label={texts.settings.title}
@@ -808,7 +820,7 @@ export class ScApp {
                 onClick={() => this.openSettings()}
               />
               {project && this.renderFocusButton()}
-              {project && this.renderPanelButton('right')}
+              {project && this.hasRight && this.renderPanelButton('right')}
             </div>
           </header>
         )}
@@ -829,18 +841,18 @@ export class ScApp {
         >
           <p>{notice}</p>
         </ds-alert>
-        {!project && (
-          <main key="welcome" class="sc-app__welcome">
+        <main key="welcome" class="sc-app__welcome" hidden={!!project}>
+          {!project && (
             <sc-welcome
               ref={element => (this.welcome = element)}
               backend={backend!}
               onScProjectOpen={(event: CustomEvent<Project>) => this.openProject(event.detail)}
               onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
             />
-          </main>
-        )}
-        {/* Always there, with the same children in the same places: an element that is moved loses the focus, and what plays in the
-            right panel would stop. */}
+          )}
+        </main>
+        {/* Always there, with the same children in the same places, as what is beside it: Stencil moves what stays between two things that
+            change at once, and an element that is moved loses the focus and what a plugin put in it. */}
         <div key="workspace" class="sc-app__workspace" hidden={!project}>
           <aside
             key="left"
@@ -872,7 +884,8 @@ export class ScApp {
             {project && (
               <sc-documents
                 key={project.id}
-                {...this.tabPanel('left')}
+                {...this.tabPanel('left', 'documents')}
+                hidden={!!this.shownPanel('left')!.point}
                 ref={element => (this.documents = element)}
                 backend={backend!}
                 project={project}
@@ -921,55 +934,52 @@ export class ScApp {
             )}
           </main>
           {project && this.views.map(point => this.renderView(point, project))}
-          {this.renderSplitter('right', widths.right, noSplitter)}
-          <aside
-            key="right"
-            id={panelTexts.right.id}
-            class="sc-app__side --right"
-            aria-label={texts.music}
-            tabindex="-1"
-            hidden={!this.isOpen('right')}
-            ref={element => (this.asides.right = element)}
-          >
-            {this.renderPanelTabs('right')}
-            {this.displayed && (
-              <sc-music
-                {...this.tabPanel('right')}
-                onScMusicFailed={(event: CustomEvent<string | undefined>) => this.reportMusic(event.detail)}
-                onScMusicSettings={() => this.openSettings('sound')}
-              />
-            )}
-            {this.renderPluginPanels('right')}
-          </aside>
-          {narrow && this.overlay && !focusMode && <div key="scrim" class="sc-app__scrim" onClick={() => this.closeOverlay()} />}
+          {this.hasRight && this.renderSplitter('right', widths.right, noSplitter)}
+          {this.hasRight && (
+            <aside
+              key="right"
+              id={panelTexts.right.id}
+              class="sc-app__side --right"
+              aria-label={this.sidePanels.right.length === 1 ? this.sidePanels.right[0].label : panelTexts.right.name}
+              tabindex="-1"
+              hidden={!this.isOpen('right')}
+              ref={element => (this.asides.right = element)}
+            >
+              {this.renderPanelTabs('right')}
+              {this.renderPluginPanels('right')}
+            </aside>
+          )}
+          <div key="scrim" class="sc-app__scrim" hidden={!narrow || !this.overlay || focusMode} onClick={() => this.closeOverlay()} />
         </div>
-        {this.chooser && project && (
-          <sc-projects
-            key="projects"
-            backend={backend!}
-            current={project.id}
-            anchor={this.chooser.anchor}
-            choose={this.leaveProject}
-            onScProjectsClose={() => this.closeChooser()}
-            onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
-          />
-        )}
-        {this.settingsOpen && (
-          <sc-settings
-            key="settings"
-            backend={backend!}
-            project={project}
-            preferences={this.preferences}
-            apply={this.applyPreferences}
-            plugins={this.plugins}
-            changePlugins={this.changePlugins}
-            tab={this.settingsTab}
-            onScSettingsTab={(event: CustomEvent<string>) => (this.settingsTab = event.detail)}
-            onScSettingsClose={() => this.closeSettings()}
-            onScProjectLinked={() => this.github?.linked?.()}
-          />
-        )}
-        {asked && <sc-question key={`question-${asked.id}`} question={asked.question} onScAnswer={(event: CustomEvent<boolean>) => this.answer(asked.id, event.detail)} />}
+        <div key="dialogs">
+          {this.chooser && project && (
+            <sc-projects
+              key="projects"
+              backend={backend!}
+              current={project.id}
+              anchor={this.chooser.anchor}
+              choose={this.leaveProject}
+              onScProjectsClose={() => this.closeChooser()}
+              onScError={(event: CustomEvent<ErrorDetail>) => this.report(event.detail)}
+            />
+          )}
+          {this.settingsOpen && (
+            <sc-settings
+              key="settings"
+              backend={backend!}
+              project={project}
+              preferences={this.preferences}
+              apply={this.applyPreferences}
+              plugins={this.plugins}
+              changePlugins={this.changePlugins}
+              tab={this.settingsTab}
+              onScSettingsTab={(event: CustomEvent<string>) => (this.settingsTab = event.detail)}
+              onScSettingsClose={() => this.closeSettings()}
+              onScProjectLinked={() => this.github?.linked?.()}
+            />
+          )}
+          {asked && <sc-question key={`question-${asked.id}`} question={asked.question} onScAnswer={(event: CustomEvent<boolean>) => this.answer(asked.id, event.detail)} />}
+        </div>
         <p key="status" class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

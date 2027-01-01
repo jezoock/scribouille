@@ -123,7 +123,7 @@ The page gets the files of the plugins from their address, not from a command: s
 - **PLG-6** `plugin_remove` removes a plugin, and touches no document.
 - **PLG-7** The three commands that change something give the new list, and count at once for every command. The page then loads again, since it cannot forget a module: so they are refused while an LLM (`llmBusy`) or git (`gitBusy`) works, and the page saves everything first.
 
-A command of a domain that sleeps (`llm`, `git`) is refused (`asleep`) before it does anything, unless a plugin that is ready asks for this domain in its `needs`. Today the application uses both by itself, so none sleeps: `ALWAYS_AWAKE` in `plugins/mod.rs` says which.
+A command of a domain that sleeps (`llm`, `git`, and `music` for the commands of mPlay3r) is refused (`asleep`) before it does anything, unless a plugin that is ready asks for this domain in its `needs`. Today the application uses `llm` and `git` by itself, so only `music` sleeps: `ALWAYS_AWAKE` in `plugins/mod.rs` says which.
 
 ### Window
 

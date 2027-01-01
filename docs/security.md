@@ -76,7 +76,7 @@ Also:
 
 ## Music
 
-The commands of mPlay3r are those of its Tauri plugin (`tauri-plugin-mplay3r`), not of `commands.rs`. The capability has `mplay3r:allow-player`, the permission of its eight commands, and not `mplay3r:default`, which a new version could widen. Sharing on the local network (`allow-lan-sharing`) and writing the tags of MP3 files (`allow-write-tags`) are not given, and a test checks that they are refused.
+The commands of mPlay3r are those of its Tauri plugin (`tauri-plugin-mplay3r`), not of `commands.rs`. They are refused (`asleep`) unless a plugin that is ready asks for `music`: see [Native code that sleeps](plugins.md#native-code-that-sleeps). The capability has `mplay3r:allow-player`, the permission of its eight commands, and not `mplay3r:default`, which a new version could widen. Sharing on the local network (`allow-lan-sharing`) and writing the tags of MP3 files (`allow-write-tags`) are not given, and a test checks that they are refused.
 
 Two of these commands go against the rule that the page never sends a path. They are accepted for what the plugin does with it:
 
@@ -86,6 +86,11 @@ Two of these commands go against the rule that the page never sends a path. They
 The others take no path. `pick_audio_files`, `pick_audio_folder` and `pick_playlist_file` open a native dialog, and `save_playlist_file` writes what the page gives where the user says: the page only proposes a name, without a folder. `get_app_info` gives the folder of the data of the player, which is a real path; `load_persisted_state` those of the tracks. This is more than the page knows elsewhere, and only about the music.
 
 A file is then played by its address, which gives nothing but the files opened since the start. On Linux, it is a server that only listens to `127.0.0.1`, with a new secret in its address at each start, which is not written on the disk.
+
+**The crate is in the application, with or without the plugin of the music**, and does a few things at each start, that only mPlay3r could put off:
+
+- it reads `mplay3r/authorized-paths.json` and `mplay3r/state.json`, and writes the first one when it is not there;
+- it registers the address `mplay3r:`, and starts its server on Linux. While its commands sleep, no file is opened, so both have nothing to give. When the plugin is turned off, the files opened since the start keep their address until the application ends.
 
 ## Known limits
 

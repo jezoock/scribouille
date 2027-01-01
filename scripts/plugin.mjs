@@ -33,6 +33,9 @@ const refuseLibraries = {
   },
 };
 
+/** The only elements whose tag does not start with the id of their plugin: those of its library, by plugin. */
+const libraryTags = { music: /^(mp-[a-z]+|mplay3r-app)$/ }[manifest.id];
+
 /** The components, with the part of the runtime of Stencil that they use, and the module of the plugin (`index.ts`). Gives their entries. */
 const buildComponents = async work => {
   // `files`: Stencil finds none by `include` out of its own folder, and then leaves the options out.
@@ -55,6 +58,8 @@ const buildComponents = async work => {
       tsconfig: join(work, 'tsconfig.json'),
       globalStyle: null,
       bundles: [],
+      // The library comes with the elements of the application, that it uses by their tag: not a second time.
+      excludeComponents: libraryTags ? ['ds-*', 'km-*'] : [],
       watchExternalDirs: [],
       rollupPlugins: { before: [refuseLibraries] },
       outputTargets: [
@@ -70,7 +75,7 @@ const buildComponents = async work => {
   if (errors.length) throw new Error(errors.map(({ messageText, absFilePath }) => `${messageText} ${absFilePath ?? ''}`).join('\n'));
   // Beside `index.js` and what the entries share, a file for each component.
   const tags = (await readdir(out)).filter(file => file.endsWith('.js') && file !== 'index.js' && !file.startsWith('p-')).map(file => basename(file, '.js'));
-  const foreign = tags.filter(tag => !tag.startsWith(`${manifest.id}-`));
+  const foreign = tags.filter(tag => !tag.startsWith(`${manifest.id}-`) && !libraryTags?.test(tag));
   if (foreign.length) throw new Error(`The components of the plugin start with "${manifest.id}-": ${foreign.join(', ')}`);
   return ['index', ...tags].map(name => join(out, `${name}.js`));
 };

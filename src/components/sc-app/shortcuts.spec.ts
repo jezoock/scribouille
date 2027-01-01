@@ -8,7 +8,7 @@ describe('the shortcuts of the window', () => {
     ['F', 'focusMode'],
     ['f', 'focusMode'],
     ['D', 'documents'],
-    ['M', 'music'],
+    ['M', 'rightPanel'],
     ['B', undefined],
   ])('take the letter %s: %s', (key, command) => {
     expect(commandOf(press({ key, ctrlKey: true }), false)).toBe(command);
@@ -36,7 +36,7 @@ describe('the shortcuts of the window', () => {
     expect([shortcutLabel('settings', false), shortcutLabel('settings', true)]).toEqual(['Ctrl+,', '⌘,']);
     expect(ariaShortcut('settings', false)).toBe('Control+,');
     expect(shortcutLabel('focusMode', false)).toBe('Ctrl+Maj+F');
-    expect(shortcutLabel('music', true)).toBe('⇧⌘M');
+    expect(shortcutLabel('rightPanel', true)).toBe('⇧⌘M');
     expect(ariaShortcut('documents', false)).toBe('Control+Shift+D');
     expect(ariaShortcut('documents', true)).toBe('Meta+Shift+D');
   });

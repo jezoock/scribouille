@@ -102,6 +102,9 @@ pub struct PanelPoint {
     /// Under what this side has already, and not in a panel of its own.
     #[serde(default)]
     pub under: bool,
+    /// Those that it has while the keyboard is in it: the settings list them, and nothing else is done with them.
+    #[serde(default)]
+    pub shortcuts: Vec<ShortcutPoint>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,12 +217,6 @@ impl Manifest {
                 && (1..=MOST_POINTS).contains(&point.extensions.len())
                 && point.extensions.iter().all(|extension| is_extension(extension));
             check(is_valid, &format!("textTypes: {}", point.name))?;
-            check(point.shortcuts.len() <= MOST_POINTS, "shortcuts")?;
-            for ShortcutPoint { id, label, keys } in &point.shortcuts {
-                // In a text, `Tab` alone is a shortcut.
-                let is_valid = is_name(id) && is_text(label, LONGEST_LABEL) && is_chord(keys);
-                check(is_valid, &format!("shortcuts: {id}"))?;
-            }
         }
 
         // The id, the label, the icon and the keys of each point.
@@ -275,6 +272,16 @@ impl Manifest {
                     && icon.is_none_or(is_name)
                     && keys.is_none_or(is_shortcut);
                 check(is_valid, &format!("{kind}: {id}"))?;
+            }
+        }
+
+        // Those that are only listed. Where they work, `Tab` or a letter alone is a shortcut.
+        let of_types = self.text_types.iter().map(|point| &point.shortcuts);
+        for shortcuts in of_types.chain(self.panels.iter().map(|point| &point.shortcuts)) {
+            check(shortcuts.len() <= MOST_POINTS, "shortcuts")?;
+            for ShortcutPoint { id, label, keys } in shortcuts {
+                let is_valid = is_name(id) && is_text(label, LONGEST_LABEL) && is_chord(keys);
+                check(is_valid, &format!("shortcuts: {id}"))?;
             }
         }
         Ok(())
