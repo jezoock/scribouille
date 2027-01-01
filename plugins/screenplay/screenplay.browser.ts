@@ -4,7 +4,6 @@ import { commands, userEvent } from 'vitest/browser';
 import type { Plugin } from '../../src/backend/generated';
 import { createSimulation, type Simulation } from '../../src/backend/simulation/simulation';
 import { fr as texts } from '../../src/i18n/fr';
-import { defaultPreferences } from '../../src/preferences';
 import { officialLoader, officialPlugins } from '../../test/plugins/official';
 import manifest from './plugin.json';
 
@@ -105,7 +104,8 @@ describe('a screenplay', () => {
   it('is changed by the review', async () => {
     const before = "INT. GARE - NUIT\n\nLe train n'arrive pas...\n\nJEANNE\nIl est tard...\n";
     backend.controls.writeFile(scene, before);
-    await backend.settings.write({ ...defaultPreferences, provider: 'claude' });
+    await backend.llm.choose('claude');
+    backend.controls.setPlugins(await officialPlugins('screenplay', 'review'));
     await start();
     await hasFocus(text);
     await type('{Control>}{Shift>}K{/Shift}{/Control}');

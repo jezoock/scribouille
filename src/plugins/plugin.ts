@@ -5,7 +5,7 @@ import type { PluginManifest, Project } from '../backend/generated';
 import { fr as texts } from '../i18n/fr';
 import { nameOf, shortNameOf } from '../names';
 import type { ErrorDetail } from '../zones';
-import type { Activate, Focusable, Mounted, Panel, PluginApi, Question, Section, Stop, View, WelcomeAction } from './api';
+import type { Activate, EditorPanel, Mounted, Panel, PluginApi, Question, Section, Stop, View, WelcomeAction } from './api';
 import { pointKey } from './shortcuts';
 import { declareTextType, type TextTypeDefinition } from './text-types';
 
@@ -18,21 +18,23 @@ export interface Registrations {
   settings: Section;
   welcome: WelcomeAction;
   shortcuts: () => void;
-  editorPanels: Focusable;
+  editorPanels: EditorPanel;
 }
 
 export type PointKind = keyof Registrations;
 
 /** What fills a place of the window, once it is filled. Nothing here throws: the plugin tells what it does wrong. */
 export interface Filled {
-  /** Takes the keyboard, if it knows how to. */
-  focus(): void;
+  /** Takes the keyboard, if it knows how to. False: it failed, and the user knows it. */
+  focus(): Promise<boolean>;
   /** False: something could not be saved, and the user knows it. */
   save(): Promise<boolean>;
+  /** False: as for `focus`. */
+  toggle(): Promise<boolean>;
   empty(): void;
 }
 
-interface Fillable<Given> extends Partial<Pick<View, 'focus' | 'save'>> {
+interface Fillable<Given> extends Partial<Pick<View, 'focus' | 'save'>>, Partial<Pick<EditorPanel, 'toggle'>> {
   mount(element: HTMLElement, given: Given): void | Stop;
 }
 
@@ -118,7 +120,7 @@ export class RunningPlugin {
       throw reason;
     }
     return {
-      focus: () => void this.follow(() => registration.focus?.(), registration),
+      focus: () => this.follow(() => registration.focus?.(), registration),
       save: async () => {
         try {
           return (await within(this.patience, 'save', Promise.resolve(registration.save?.()))) !== false;
@@ -128,6 +130,7 @@ export class RunningPlugin {
           return true;
         }
       },
+      toggle: () => this.follow(() => within(this.patience, 'toggle', Promise.resolve(registration.toggle?.()))),
       empty: () => this.isolate(() => empty?.()),
     };
   }
@@ -202,12 +205,14 @@ export class RunningPlugin {
     }
   }
 
-  /** The same, for what may end later: its type says `void`, which an `async` function fits. */
-  private async follow(action: () => unknown, once?: unknown) {
+  /** The same, for what may end later: its type says `void`, which an `async` function fits. False when it failed. */
+  async follow(action: () => unknown, once?: unknown) {
     try {
       await action();
+      return true;
     } catch (reason) {
       this.failed(reason, once);
+      return false;
     }
   }
 

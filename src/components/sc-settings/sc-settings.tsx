@@ -97,15 +97,6 @@ export class ScSettings {
     switch (tab as SettingsTab) {
       case 'appearance':
         return <sc-settings-appearance saved={this.saved} preferences={this.preferences} />;
-      case 'ai':
-        return (
-          <sc-settings-ai
-            backend={this.backend}
-            saved={this.saved}
-            provider={this.preferences.provider}
-            onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)}
-          />
-        );
       case 'plugins':
         return <sc-settings-plugins backend={this.backend} change={this.changePlugins} onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)} />;
       case 'shortcuts':

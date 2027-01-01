@@ -10,8 +10,10 @@ import { declareTextType } from './text-types';
 /** How the files of the plugins are loaded. A test gives its own. */
 export type PluginLoader = Pick<Surroundings, 'importModule' | 'addStyle' | 'patience'>;
 
+type PointsOfWindow = 'views' | 'panels' | 'bar' | 'settings' | 'welcome' | 'editorPanels';
+
 /** A point of a plugin that has a place in the window. */
-export type Point<Kind extends 'views' | 'panels' | 'bar' | 'settings' | 'welcome' = 'views' | 'panels' | 'bar' | 'settings' | 'welcome'> = PluginManifest[Kind][number] & {
+export type Point<Kind extends PointsOfWindow = PointsOfWindow> = PluginManifest[Kind][number] & {
   /** One for the whole window, that can be in the id of an element: an id of a plugin never has two hyphens together. */
   readonly key: string;
   readonly kind: Kind;
@@ -94,6 +96,11 @@ export class PluginHost {
     return [...this.plugins.values()].flatMap(plugin =>
       plugin.manifest[kind].map(declared => ({ ...declared, key: pointKey(plugin.manifest.id, declared.id), kind, plugin }) as unknown as Point<Kind>),
     );
+  }
+
+  /** The shortcut of a view or of a panel in the text, if it is not refused. */
+  keysOf({ key, kind }: Point<'views' | 'editorPanels'>) {
+    return this.shortcuts.find(shortcut => shortcut.key === key && shortcut.goesTo === kind && !shortcut.takenBy)?.keys;
   }
 
   /** The types of document that they add. */

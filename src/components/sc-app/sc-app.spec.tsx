@@ -362,7 +362,7 @@ describe('sc-app', () => {
 
   it('applies the look of the settings, and the one that the settings choose', async () => {
     const backend = createSimulation();
-    await backend.settings.write({ theme: 'dark', textSize: 'large', textFont: 'serif', provider: 'ollama' });
+    await backend.settings.write({ theme: 'dark', textSize: 'large', textFont: 'serif' });
     const { find, click, settle } = await mount(backend);
     const text = () => ({ ...document.documentElement.dataset });
     expect([themeClasses(), text()]).toEqual([['km-theme-dark'], { textSize: 'large', textFont: 'serif' }]);

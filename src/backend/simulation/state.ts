@@ -1,5 +1,5 @@
 import { BackendError } from '../errors';
-import type { AvailablePlugin, CommandError, Conflict, CustomCommand, Plugin, Preferences, Project, ProjectChange } from '../generated';
+import type { AvailablePlugin, CommandError, Conflict, LlmChoice, Plugin, Preferences, Project, ProjectChange } from '../generated';
 import { Disk, type Content } from './disk';
 import { isEntryPath } from './paths';
 import { defaultPreferences } from '../../preferences';
@@ -38,7 +38,7 @@ export class State {
   /** The one to open again: null in the settings when the user closed it. */
   last?: Folder;
   preferences: Preferences = defaultPreferences;
-  customCommand: CustomCommand | null = null;
+  choice: LlmChoice = { provider: null, customCommand: null };
   plugins: Plugin[] = [];
   /** What the catalogue has, and what the page got of it. */
   catalogue: AvailablePlugin[] = [];

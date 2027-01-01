@@ -1,8 +1,6 @@
 import { FunctionalComponent, h } from '@stencil/core';
-import type { Provider, ProviderId } from '../backend/generated';
-import { fr } from '../i18n/fr';
-
-const texts = fr.review;
+import type { Provider, ProviderId } from '../../src/backend/generated';
+import { fr as texts } from './fr';
 
 /** The programs to show: the custom command only when it can run. */
 export const knownPrograms = (providers: Provider[] = []) => providers.filter(({ id, available }) => available || id !== 'custom');
@@ -23,13 +21,13 @@ export const Programs: FunctionalComponent<Props> = ({ providers, chosen, onChoo
   const current = currentProgram(known, chosen);
   const first = current ?? known.find(({ available }) => available)?.id;
   return (
-    <ul key="programs" class="sc-choices">
+    <ul key="programs" class="review-choices">
       {known.map(({ id, available }) => (
         <li key={id}>
           {available ? (
             <button
               type="button"
-              class="sc-choice"
+              class="review-choice"
               data-program={id}
               data-first={id === first || undefined}
               aria-current={id === current ? 'true' : undefined}
@@ -42,7 +40,7 @@ export const Programs: FunctionalComponent<Props> = ({ providers, chosen, onChoo
               <span>{texts.destinations[id]}</span>
             </button>
           ) : (
-            <div class="sc-choice --missing" data-program={id}>
+            <div class="review-choice --missing" data-program={id}>
               <strong>
                 {texts.programs[id]} <em>({texts.notInstalled})</em>
               </strong>

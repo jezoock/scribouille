@@ -62,7 +62,6 @@ export class ScWelcome {
   }
 
   componentDidRender() {
-    console.log('R', this.closed, !!this.action);
     // A dialog that is still in the page keeps the keyboard.
     if (this.action || !this.closed) return;
     this.host.querySelector<HTMLElement>(`[data-welcome="${this.closed.key}"]`)?.focus();

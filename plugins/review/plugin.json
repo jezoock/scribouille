@@ -1,0 +1,11 @@
+{
+  "id": "review",
+  "version": "0.1.0",
+  "api": 1,
+  "app": "0.1.0",
+  "name": "Relecture",
+  "description": "Nettoyer, améliorer ou modifier un texte avec un programme d’IA",
+  "needs": ["llm"],
+  "editorPanels": [{ "id": "text", "label": "Nettoyer, améliorer ou modifier le texte", "icon": "review", "shortcut": "Mod-Shift-k" }],
+  "settings": [{ "id": "program", "label": "IA" }]
+}

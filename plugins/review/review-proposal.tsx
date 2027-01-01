@@ -1,9 +1,7 @@
 import { Component, Element, Event, EventEmitter, Host, Method, Prop, h } from '@stencil/core';
-import { fold, type Piece } from '../../differences';
-import { fr } from '../../i18n/fr';
-import { linesOf, type Outcome } from '../sc-review/review';
-
-const texts = fr.review;
+import { fold, type Piece } from '../../src/differences';
+import { fr as texts } from './fr';
+import { linesOf, type Outcome } from './review';
 
 /** What the user answers to a proposal. */
 export type Answer = 'accept' | 'refuse' | 'again' | 'back' | 'copy';
@@ -13,10 +11,10 @@ export type Answer = 'accept' | 'refuse' | 'again' | 'back' | 'copy';
  * change folded. Escape goes back to the text, and the proposal waits.
  */
 @Component({
-  tag: 'sc-review-proposal',
-  styleUrl: 'sc-review-proposal.scss',
+  tag: 'review-proposal',
+  styleUrl: 'review-proposal.scss',
 })
-export class ScReviewProposal {
+export class ReviewProposal {
   @Element() host!: HTMLElement;
 
   /** What was asked, and to which program. */
@@ -29,7 +27,7 @@ export class ScReviewProposal {
   /** It can no longer be put in the text. */
   @Prop() blocked = false;
 
-  @Event() scReviewAnswer!: EventEmitter<Answer>;
+  @Event() reviewAnswer!: EventEmitter<Answer>;
 
   componentDidLoad() {
     void this.focusDifferences();
@@ -38,14 +36,14 @@ export class ScReviewProposal {
   /** Puts the keyboard on the differences, which it scrolls. */
   @Method()
   async focusDifferences() {
-    this.host.querySelector<HTMLElement>('.sc-review-proposal__scroller')?.focus({ preventScroll: true });
+    this.host.querySelector<HTMLElement>('.review-proposal__scroller')?.focus({ preventScroll: true });
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     // It is not for the focus mode, which it leaves elsewhere.
     event.preventDefault();
-    this.scReviewAnswer.emit('back');
+    this.reviewAnswer.emit('back');
   };
 
   private renderPiece({ text, change }: Piece) {
@@ -61,16 +59,16 @@ export class ScReviewProposal {
   }
 
   private renderLines(lines: string[]) {
-    return lines.map(line => <div class={{ 'sc-review-proposal__line': true, '--blank': !line.trim() }}>{line || '\u00a0'}</div>);
+    return lines.map(line => <div class={{ 'review-proposal__line': true, '--blank': !line.trim() }}>{line || '\u00a0'}</div>);
   }
 
   private renderSame(lines: string[], isFirst: boolean, isLast: boolean) {
     const { before, left, after } = fold(lines, isFirst, isLast);
     const count = left.filter(line => line.trim()).length;
     return (
-      <div class="sc-review-proposal__same">
+      <div class="review-proposal__same">
         {this.renderLines(before)}
-        {count > 1 ? <div class="sc-review-proposal__folded">{texts.sameLines(count)}</div> : this.renderLines(left)}
+        {count > 1 ? <div class="review-proposal__folded">{texts.sameLines(count)}</div> : this.renderLines(left)}
         {this.renderLines(after)}
       </div>
     );
@@ -80,14 +78,14 @@ export class ScReviewProposal {
     const { outcome, notice, counts } = this;
     const notes = [
       notice,
-      outcome.shortened && texts.shortened(fr.wordCount(counts.sent), fr.wordCount(counts.answered)),
+      outcome.shortened && texts.shortened(texts.wordCount(counts.sent), texts.wordCount(counts.answered)),
       outcome.kept > 0 && texts.kept(outcome.kept),
       outcome.lost !== undefined && texts.lost(outcome.lost),
       !outcome.changes && texts.nothingLeft,
     ].filter(Boolean);
     return (
       notes.length > 0 && (
-        <div class="sc-review-proposal__notes">
+        <div class="review-proposal__notes">
           {notes.map(note => (
             <p>{note}</p>
           ))}
@@ -99,7 +97,7 @@ export class ScReviewProposal {
   private renderButton(answer: Answer, label: string, mods?: string) {
     const answered = (event: MouseEvent) => {
       // The end of a double click on the button that was in this place before is not an answer.
-      if (event.detail < 2) this.scReviewAnswer.emit(answer);
+      if (event.detail < 2) this.reviewAnswer.emit(answer);
     };
     if (!mods)
       return (
@@ -120,25 +118,25 @@ export class ScReviewProposal {
     const canAccept = changes > 0 && !blocked;
     return (
       <Host onKeyDown={this.onKeyDown}>
-        <section class="sc-review-proposal" aria-labelledby="sc-review-proposal-title">
-          <div class="sc-review-proposal__scroller" role="group" aria-labelledby="sc-review-proposal-title" tabindex="0">
-            <div class="sc-review-proposal__page">
+        <section class="review-proposal" aria-labelledby="review-proposal-title">
+          <div class="review-proposal__scroller" role="group" aria-labelledby="review-proposal-title" tabindex="0">
+            <div class="review-proposal__page">
               <header>
-                <h2 id="sc-review-proposal-title">{this.heading}</h2>
+                <h2 id="review-proposal-title">{this.heading}</h2>
                 {changes > 0 && (
-                  <p class="sc-review-proposal__legend" aria-hidden="true">
+                  <p class="review-proposal__legend" aria-hidden="true">
                     <del>{texts.legend.removed}</del> <ins>{texts.legend.added}</ins>
                   </p>
                 )}
               </header>
               {this.renderNotes()}
               {changes > 0 && (
-                <div class="sc-review-proposal__text">
+                <div class="review-proposal__text">
                   {blocks.map((block, index) =>
                     block.changed ? (
-                      <div class="sc-review-proposal__change">
+                      <div class="review-proposal__change">
                         {linesOf(block).map(line => (
-                          <div class={{ 'sc-review-proposal__line': true, '--blank': !line.length }}>{line.length ? line.map(piece => this.renderPiece(piece)) : '\u00a0'}</div>
+                          <div class={{ 'review-proposal__line': true, '--blank': !line.length }}>{line.length ? line.map(piece => this.renderPiece(piece)) : '\u00a0'}</div>
                         ))}
                       </div>
                     ) : (
@@ -149,10 +147,10 @@ export class ScReviewProposal {
               )}
             </div>
           </div>
-          <div class="sc-review-proposal__answers">
+          <div class="review-proposal__answers">
             <div>
               {canAccept && this.renderButton('accept', texts.accept, 'stl-1')}
-              {this.renderButton('refuse', canAccept ? texts.refuse : fr.close, 'stl-2')}
+              {this.renderButton('refuse', canAccept ? texts.refuse : texts.close, 'stl-2')}
               {!canAccept && this.renderButton('copy', texts.copy)}
               {this.renderButton('again', texts.again)}
               {this.renderButton('back', texts.back)}

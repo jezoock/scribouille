@@ -21,6 +21,12 @@ export default defineConfig(
     },
   },
   {
+    // What the user runs says nothing in the console.
+    files: ['src/**', 'plugins/**'],
+    ignores: ['**/*.spec.ts'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     // The configuration files and the tests of the repository, run by Node.
     files: ['*.mjs', '*.mts', 'stencil.config.ts', 'scss/**/*.ts', 'test/*.ts', 'test/contract/*.ts', 'test/e2e/*'],
     languageOptions: {

@@ -6,12 +6,6 @@ import { installOfficial } from '../plugins/tools';
 import { scenario, type Application, type Computer } from './computer';
 import { until } from './webdriver';
 
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__: { invoke(command: string, parameters?: unknown): Promise<unknown> };
-  }
-}
-
 /** Eight seconds of a low note, 8,000 samples of 8 bits a second. */
 const makeSound = () => {
   const rate = 8000;

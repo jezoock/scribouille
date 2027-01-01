@@ -139,6 +139,27 @@ sc-editor {
   }
 }
 
+// What a panel of a plugin shows is in the column: a line under the text, or all its place.
+.sc-editor__panel {
+  display: contents;
+
+  &.--covering {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+
+    // It only holds the keyboard until what is in it takes it.
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  > .sc-plugin-zone__content {
+    display: contents;
+  }
+}
+
 .sc-editor__elsewhere {
   font-size: ds.ds-token(font-size, 100);
   color: var(--sc-color-ink-muted);

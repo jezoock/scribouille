@@ -165,6 +165,21 @@
       "run": "1"
     }
   ],
+  "llm_choice": [
+    {}
+  ],
+  "llm_choose": [
+    {
+      "provider": "claude"
+    }
+  ],
+  "llm_choose_command": [
+    {
+      "arguments": [
+        "--quiet"
+      ]
+    }
+  ],
   "git_status": [
     {
       "project": "p1"
@@ -214,24 +229,15 @@
       "preferences": {
         "theme": "dark",
         "textSize": "extraLarge",
-        "textFont": "sansSerif",
-        "provider": "claude"
+        "textFont": "sansSerif"
       }
     },
     {
       "preferences": {
         "theme": "system",
         "textSize": "small",
-        "textFont": "typewriter",
-        "provider": null
+        "textFont": "typewriter"
       }
-    }
-  ],
-  "settings_choose_command": [
-    {
-      "arguments": [
-        "--quiet"
-      ]
     }
   ],
   "plugin_list": [

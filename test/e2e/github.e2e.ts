@@ -9,12 +9,6 @@ import { installOfficial } from '../plugins/tools';
 import { scenario, type Application, type Computer } from './computer';
 import { until } from './webdriver';
 
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__: { invoke(command: string, parameters?: unknown): Promise<unknown> };
-  }
-}
-
 const run = promisify(execFile);
 
 /** Git as the other computer uses it, without the settings of who runs the tests. */

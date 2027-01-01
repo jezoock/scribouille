@@ -665,10 +665,11 @@ export class ScApp {
   /** One of a plugin, unless a dialog has the page. True when there is one. */
   private runShortcut(event: KeyboardEvent) {
     const shortcut = this.plugins?.shortcutOf(event, this.mac);
-    if (!shortcut || event.defaultPrevented || document.querySelector('dialog[open]') || (shortcut.isView && !this.project)) return false;
+    if (!shortcut || event.defaultPrevented || document.querySelector('dialog[open]') || (shortcut.goesTo && !this.project)) return false;
     event.preventDefault();
     if (event.repeat) return true;
-    if (shortcut.isView) void this.goTo(this.view === shortcut.key ? undefined : shortcut.key);
+    if (shortcut.goesTo === 'views') void this.goTo(this.view === shortcut.key ? undefined : shortcut.key);
+    else if (shortcut.goesTo) void (this.view || this.editor?.togglePanel(shortcut.key));
     else void shortcut.plugin.press(shortcut.id);
     return true;
   }
@@ -692,7 +693,7 @@ export class ScApp {
     return (
       <div key="views" class="sc-app__views" role="group" aria-label={texts.views}>
         {button(undefined, 'pencil', texts.write)}
-        {this.views.map(({ key, icon, label }) => button(key, icon, label, this.plugins!.shortcuts.find(other => other.key === key && other.isView && !other.takenBy)?.keys))}
+        {this.views.map(point => button(point.key, point.icon, point.label, this.plugins!.keysOf(point)))}
       </div>
     );
   }
@@ -950,6 +951,7 @@ export class ScApp {
                 backend={backend!}
                 project={project}
                 store={this.store!}
+                plugins={this.plugins}
                 focusMode={focusMode}
                 onScCurrentDocument={fromOpenProject((path: EntryPath | null) => (this.current = path ?? undefined))}
                 onScEntryCreated={fromOpenProject(() => this.entryCreated())}

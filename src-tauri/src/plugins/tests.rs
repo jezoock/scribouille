@@ -114,12 +114,9 @@ fn read_folder(folder: &Path, keys: &[&str]) -> Installed {
     Installed::read(folder, &file.unwrap_or_default(), keys)
 }
 
-/// The plugins of this folder, in an application that uses these domains by itself.
-fn plugins(folder: &Path, key: &Key, always_awake: &'static [Need]) -> Plugins {
-    Plugins {
-        always_awake,
-        ..Plugins::new(folder.into(), vec![key.public().leak()], Source::on_this_computer(1))
-    }
+/// The plugins of this folder.
+fn plugins(folder: &Path, key: &Key) -> Plugins {
+    Plugins::new(folder.into(), vec![key.public().leak()], Source::on_this_computer(1))
 }
 
 /// The plugins of an application that has one, which needs this and nothing else.
@@ -127,7 +124,7 @@ pub fn plugins_that_need(need: &str) -> Plugins {
     let mut disk = Disk::new();
     disk.install("one", json!({ "needs": [need] }));
     disk.read();
-    plugins(disk.folder.path(), &disk.key, &[])
+    plugins(disk.folder.path(), &disk.key)
 }
 
 /// Why a plugin that has these fields is refused. Null: it is ready.
@@ -507,7 +504,7 @@ fn nothing_else_of_the_disk_has_an_address() {
         .build(crate::context())
         .expect("the application builds");
     disk.read();
-    app.manage(plugins(disk.folder.path(), &disk.key, &[]));
+    app.manage(plugins(disk.folder.path(), &disk.key));
     // Its first event sets the assets up.
     #[allow(deprecated)]
     app.run_iteration(|_, _| {});
@@ -581,19 +578,11 @@ fn a_domain_sleeps_until_a_plugin_that_is_on_asks_for_it() {
     };
     let mut disk = Disk::new();
     let nothing = disk.folder.path().join("nothing");
-    assert_eq!(
-        awake(plugins(&nothing, &disk.key, &[Need::Git])),
-        [false, true, false, true]
-    );
+    assert_eq!(awake(plugins(&nothing, &disk.key)), [false, false, false, true]);
     disk.install("review", json!({ "needs": ["llm"] }));
     disk.read();
     assert_eq!(
-        awake(plugins(disk.folder.path(), &disk.key, &[])),
-        [true, false, false, true]
-    );
-    // What the application still uses by itself.
-    assert_eq!(
-        awake(plugins(&nothing, &disk.key, ALWAYS_AWAKE)),
+        awake(plugins(disk.folder.path(), &disk.key)),
         [true, false, false, true]
     );
 }

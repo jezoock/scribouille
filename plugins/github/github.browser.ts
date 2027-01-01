@@ -506,7 +506,7 @@ describe('without the plugin', () => {
     expect(document.body.textContent).not.toMatch(/github|synchronis/i);
     await userEvent.click(find('[data-settings]'));
     await expect.poll(() => visible('#sc-settings-panel-appearance')).toBe(true);
-    expect([...document.querySelectorAll('sc-settings [role="tab"]')].map(tab => tab.textContent)).toEqual(['Apparence', 'IA', 'Plugins', 'Raccourcis']);
+    expect([...document.querySelectorAll('sc-settings [role="tab"]')].map(tab => tab.textContent)).toEqual(['Apparence', 'Plugins', 'Raccourcis']);
     expect(status).not.toHaveBeenCalled();
   });
 });

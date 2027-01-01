@@ -23,11 +23,11 @@ The application connects to nothing by itself: git, for a clone or a synchronisa
 
 - Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. The player is the exception: see [Music](#music). A test calls every command, and some that are not listed.
 - The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
-- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `settings_choose_command`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
+- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `llm_choose_command`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
 - A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
 - The content security policy has no remote origin: only this computer, for the IPC and for the music (`media-src`). A Rust test has the list.
 - A plugin that runs is a script of the page like the others, so only the owner signs them. Its files are `.js` and `.css` of an exact list. `worker-src` and `frame-src` are `'none'`: the policy of the page does not follow them, and a file of a plugin would reach the network through one.
-- The commands of a domain that no plugin asks for are refused (`asleep`), once the application does not use them by itself: see [Native code that sleeps](plugins.md#native-code-that-sleeps).
+- The commands of a domain that no plugin asks for are refused (`asleep`). Without a plugin that reviews, no script can run an LLM, nor ask for a custom command; without the one of GitHub, none can synchronise a project: see [Native code that sleeps](plugins.md#native-code-that-sleeps).
 - The page never goes elsewhere: `page.rs` refuses any address but its own. The policy does not cover this case, and an address can carry a text.
 
 What remains possible for such a script, and is accepted: to read, change and send to the trash the documents of the open project, to install, turn off or remove a plugin of the catalogue, which the owner has signed, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
@@ -54,7 +54,7 @@ A path that is allowed can still go through a link. The rules for the disk, whic
 
 ## The custom command
 
-1. The page calls `settings_choose_command` with the arguments the user typed. It never names a program.
+1. The page calls `llm_choose_command` with the arguments the user typed. It never names a program.
 2. Rust opens a native dialog where the user chooses the program.
 3. Rust shows, in a native question, the whole path of the program and each argument, with its number, on its own line.
 4. Accepted, the command is saved in `settings.json`. A run starts this program with these arguments, without a shell, and the text on its standard input.

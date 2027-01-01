@@ -1,6 +1,7 @@
 // What keeps a document whole. `<km-editor>` gives back the text it was given until the first edit, and then writes the whole
 // document again in its own way: see docs/editor.md.
 import type { DocumentType } from '../../backend/generated';
+import type { Rewritten, TextForm } from '../../plugins/api';
 import { loadTextType, textTypeOf } from '../../plugins/text-types';
 import { firstRealChange } from './rewriting';
 
@@ -48,8 +49,8 @@ export type Protection = { kind: 'free' } | { kind: 'protected'; line: number; e
 // eslint-disable-next-line no-control-regex
 const unkept = /[\0-\x08\x0b-\x1f\x7f]/;
 
-/** A text without the characters that no view of the editor keeps. */
-export const withoutUnkept = (text: string) => text.replace(/\r\n?/g, '\n').replace(new RegExp(unkept, 'g'), '');
+/** A text without these characters. */
+const withoutUnkept = (text: string) => text.replace(/\r\n?/g, '\n').replace(new RegExp(unkept, 'g'), '');
 
 export type Rewrite = (type: DocumentType, text: string) => string;
 
@@ -84,4 +85,16 @@ export const protectionOf = (parts: Parts, type: DocumentType, rewrite: Rewrite)
   const line = firstRealChange(type, body, rewrite(type, body));
   if (line === undefined) return { kind: 'free' };
   return { kind: 'protected', line: head.split('\n').length - 1 + line, excerpt: body.split('\n')[line - 1].trim() };
+};
+
+/** What the editor would make of a text that comes from elsewhere. */
+export const rewriteText = async (source: string, { type, asIs }: TextForm): Promise<Rewritten> => {
+  const kept = withoutUnkept(source);
+  if (asIs) return { text: kept };
+  const text = (await loadRewrite(type))(type, kept);
+  // The blank lines at the end are not in the text that the editor gets.
+  const line = firstRealChange(type, kept.replace(/\n+$/, ''), text.replace(/\n+$/, ''));
+  if (line === undefined) return { text };
+  const following = kept.split('\n').slice(line - 1);
+  return { text, lost: following.find(words => words.trim())?.trim() ?? '' };
 };

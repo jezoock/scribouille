@@ -1,13 +1,14 @@
 import { Component, Element, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
 import type { Project } from '../../backend/generated';
 import { fr as texts } from '../../i18n/fr';
-import type { PanelPlace, SettingsDialog, WelcomeScreen } from '../../plugins/api';
+import type { EditorPlace, PanelPlace, SettingsDialog, WelcomeScreen } from '../../plugins/api';
 import type { Point } from '../../plugins/host';
 import type { Filled } from '../../plugins/plugin';
 
 /**
- * A place of the window that a plugin fills: a view, a panel, a line of the bar, a section of the settings, an action of the welcome screen. It starts the plugin, waits for
- * it without holding the window back, and says when it does not work. It is never moved: what the plugin puts there would start again.
+ * A place of the window that a plugin fills: a view, a panel, a line of the bar, a section of the settings, an action of the welcome screen, a
+ * panel in the text. It starts the plugin, waits for it without holding the window back, and says when it does not work. It is never moved:
+ * what the plugin puts there would start again.
  */
 @Component({
   tag: 'sc-plugin-zone',
@@ -16,12 +17,17 @@ import type { Filled } from '../../plugins/plugin';
 export class ScPluginZone {
   private content?: HTMLElement;
   private filled?: Filled;
+  private filling?: Promise<void>;
   private isGone = false;
+  private busy = false;
+  private waiting?: string;
 
   @Element() host!: HTMLElement;
 
   /** It never changes. */
   @Prop() point!: Point;
+  /** What a panel in the text gets. */
+  @Prop() place?: EditorPlace;
 
   @State() failed = false;
 
@@ -37,18 +43,34 @@ export class ScPluginZone {
   @Event({ bubbles: false }) scActionClose!: EventEmitter<void>;
 
   componentDidLoad() {
-    void this.fill();
+    this.filling = this.fill();
   }
 
   disconnectedCallback() {
     this.isGone = true;
+    this.setBusy(false);
+    this.setWaiting(undefined);
     this.filled?.empty();
   }
 
-  /** The element around it has the keyboard: gives it to what the plugin made, now or once it is there. */
+  /** This element, or the one around it, has the keyboard: gives it to what the plugin made, now or once it is there. */
   @Method()
   async focusContent() {
-    if (document.activeElement === this.host.parentElement) this.filled?.focus();
+    const { activeElement } = document;
+    if (!this.filled || (activeElement !== this.host && activeElement !== this.host.parentElement)) return;
+    if (!(await this.filled.focus()) && this.place) this.fail();
+  }
+
+  /** Once the plugin filled it, or could not. */
+  @Method()
+  async whenFilled() {
+    await this.filling;
+  }
+
+  /** For a panel in the text: what its button does. */
+  @Method()
+  async toggle() {
+    if (this.filled && !(await this.filled.toggle())) this.fail();
   }
 
   /** False: something could not be saved, and the user knows it. */
@@ -63,18 +85,42 @@ export class ScPluginZone {
       const registration = await plugin.use(kind, id);
       if (this.isGone) return;
       // Each kind has a part of it: see `api.ts`.
-      this.filled = plugin.fill<SettingsDialog & PanelPlace & WelcomeScreen>(registration, this.content!, {
-        setBusy: busy => this.scSettingsBusy.emit(busy),
-        setWaiting: sentence => this.scPanelWaiting.emit(sentence),
-        openProject: project => this.scActionProject.emit(project),
-        close: () => this.scActionClose.emit(),
-      });
+      const window: SettingsDialog & PanelPlace & WelcomeScreen = {
+        setBusy: busy => this.works && this.setBusy(busy),
+        setWaiting: sentence => this.works && this.setWaiting(sentence),
+        openProject: project => this.works && this.scActionProject.emit(project),
+        close: () => this.works && this.scActionClose.emit(),
+      };
+      this.filled = plugin.fill<unknown>(registration, this.content!, this.place ?? window);
     } catch {
-      this.failed = true;
-      this.scZoneFailed.emit();
-      return;
+      return this.fail();
     }
     await this.focusContent();
+  }
+
+  /** What a plugin still does in a place that failed, or is gone, changes nothing. */
+  private get works() {
+    return !this.isGone && !this.failed;
+  }
+
+  private setBusy(busy: boolean) {
+    if (busy === this.busy) return;
+    this.busy = busy;
+    this.scSettingsBusy.emit(busy);
+  }
+
+  private setWaiting(sentence: string | undefined) {
+    if (sentence === this.waiting) return;
+    this.waiting = sentence;
+    this.scPanelWaiting.emit(sentence);
+  }
+
+  private fail() {
+    // What does not work does not keep the settings open, nor asks for anything.
+    this.setBusy(false);
+    this.setWaiting(undefined);
+    this.failed = true;
+    this.scZoneFailed.emit();
   }
 
   render() {
@@ -83,7 +129,7 @@ export class ScPluginZone {
       <Host>
         <div key="content" class="sc-plugin-zone__content" hidden={failed} ref={element => (this.content = element)}></div>
         {/* The message of the window goes away, and a line of the bar has no room for one. */}
-        {failed && point.kind !== 'bar' && (
+        {failed && !['bar', 'editorPanels'].includes(point.kind) && (
           <p key="failed" class="sc-plugin-zone__failed">
             {texts.pluginFailed(point.plugin.manifest.name)}
           </p>

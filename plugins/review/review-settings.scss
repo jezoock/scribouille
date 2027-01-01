@@ -1,6 +1,6 @@
 @use 'pkg:dot-stash/scss/engine' as ds;
 
-.sc-settings__command {
+.review-settings__command {
   display: grid;
   gap: 0.125rem;
   margin: 0 0 ds.ds-spacing(3);
@@ -25,7 +25,7 @@
   }
 }
 
-.sc-settings__form {
+.review-settings__form {
   display: grid;
   gap: ds.ds-spacing(1);
   justify-items: start;
