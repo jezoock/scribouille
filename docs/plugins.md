@@ -248,6 +248,8 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 
 `version` is `0.1.0` and `app` is `0.1.0` in their manifests, since an application refuses a plugin made for a later one. The release 0.2.0 (T39) puts `version` at `1.0.0` and `app` at `0.2.0`, once the application is at `0.2.0`: `0.1.0` has no plugins.
 
+The page of the application without them is 1574 kB on the disk, and the files of the four are 385 kB. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
+
 ### The music
 
 `plugins/music/` is the player mPlay3r: the panel « Musique » at the right, a line in the bar, the section « Son » of the settings, and the keys of the player.
