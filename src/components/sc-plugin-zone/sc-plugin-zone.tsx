@@ -25,6 +25,8 @@ export class ScPluginZone {
 
   /** The plugin cannot fill it, and the user was told. */
   @Event({ bubbles: false }) scZoneFailed!: EventEmitter<void>;
+  /** A section of the settings has native dialogs open, or no longer has. */
+  @Event({ bubbles: false }) scSettingsBusy!: EventEmitter<boolean>;
 
   componentDidLoad() {
     void this.fill();
@@ -52,7 +54,7 @@ export class ScPluginZone {
     try {
       const registration = await plugin.use(kind, id);
       if (this.isGone) return;
-      this.filled = plugin.fill(registration, this.content!);
+      this.filled = plugin.fill(registration, this.content!, { setBusy: busy => this.scSettingsBusy.emit(busy) });
     } catch {
       this.failed = true;
       this.scZoneFailed.emit();

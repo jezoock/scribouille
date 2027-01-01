@@ -108,7 +108,7 @@ export const activate: Activate = api => {
 - **It has 10 seconds to start**, and as much to save. After that it has failed: neither a document nor the user waits for it. What it does later is undone at once.
 - **It stops in the opposite order**: the function that `activate` gave, which still has everything, then its listeners, then its styles. Its module stays in memory and its elements stay defined, without a use: a page cannot forget them. So an update or a removal needs the page to load again.
 - **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and `api.report` gives what takes the message back once it is no longer true. **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up. **`api.openSettings(id)`** opens the settings on a section of the plugin.
-- The errors, `errorText` and the native questions stay those of the application. A plugin brings its own texts, in French.
+- The errors and the native questions stay those of the application: **`api.errorText(reason)`** gives the text of an error, for a message where the user is. A plugin brings its own texts, in French, and never `src/i18n/fr.ts`.
 
 ### A text type
 
@@ -141,6 +141,7 @@ The application gives an empty element. `mount(element)` fills it, and may give 
 - **A view must not write behind the editor**: it uses the live documents, and never gets `document_write`. When a document cannot be saved, the text comes back in the place of the view, with the message that says why.
 - **A panel** shares its side with the others, one at a time, under tabs that the arrows go through; alone, it has no tab. With `under`, it is always seen, under the others, as GitHub is. The right side is only there with a plugin that has a panel for it. The `shortcuts` of a panel (id, label, `keys`) are only listed: the panel listens to its own keys.
 - **`focus()`** is called when the keyboard has to go there. Until then, the element of the application has it, so it is never lost.
+- **A section of the settings** whose native dialogs are open calls `settings.setBusy(true)`, which `mount(element, settings)` gives: the settings stay there until `setBusy(false)`.
 - **A place that cannot be filled** says so, and a view gives its place back to the text. The next time that the user asks for it, the plugin tries again.
 - **A shortcut is refused** when the application, the editor, the system, a panel of a plugin or a plugin before it has these keys (`shortcuts.ts`). The tab "Raccourcis" of the settings lists those of the plugins, and says what has the keys of one that is refused. Prefer `Mod-Shift` and a letter: with `Alt`, a Mac and a French keyboard type a character.
 

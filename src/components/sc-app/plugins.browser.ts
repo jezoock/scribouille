@@ -4,7 +4,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import type { PanelPoint, Plugin, PluginManifest } from '../../backend/generated';
 import { createSimulation } from '../../backend/simulation/simulation';
 import { fr as texts } from '../../i18n/fr';
-import type { Activate, PluginApi, View } from '../../plugins/api';
+import type { Activate, PluginApi, SettingsDialog, View } from '../../plugins/api';
 
 // The window with plugins of the test: their modules are functions, and nothing of them is on a disk.
 
@@ -507,6 +507,25 @@ describe('the settings', () => {
     expect(steps).toEqual(['fill section', 'empty section']);
     await userEvent.click(find('[data-settings]'));
     await hasFocus('#sc-settings-tab-cards--cards');
+  });
+
+  it('stay while a section has native dialogs open', async () => {
+    let section!: SettingsDialog;
+    await mount([
+      [
+        manifest('cards', { settings: [{ id: 'cards', label: 'Cartes' }] }),
+        api => api.registerSettings('cards', { mount: (element, settings) => (section = settings) && button('section').mount(element) }),
+      ],
+    ]);
+    await userEvent.click(find('[data-settings]'));
+    await userEvent.click(find('#sc-settings-tab-cards--cards'));
+    await appears('#test-section');
+    section.setBusy(true);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(find('.sc-settings__close'));
+    expect(visible('#test-section')).toBe(true);
+    section.setBusy(false);
+    await expect.poll(async () => (await userEvent.keyboard('{Escape}'), visible('sc-settings'))).toBe(false);
   });
 });
 

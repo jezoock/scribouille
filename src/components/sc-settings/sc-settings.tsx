@@ -97,7 +97,7 @@ export class ScSettings {
 
   private renderPanel(tab: string) {
     const section = this.sections.get(tab);
-    if (section) return <sc-plugin-zone point={section} />;
+    if (section) return <sc-plugin-zone point={section} onScSettingsBusy={(event: CustomEvent<boolean>) => (this.busy = event.detail)} />;
     switch (tab as SettingsTab) {
       case 'appearance':
         return <sc-settings-appearance saved={this.saved} preferences={this.preferences} />;

@@ -29,6 +29,17 @@ export interface Mounted {
   mount(element: HTMLElement): void | Stop;
 }
 
+/** A section of the settings. */
+export interface Section {
+  mount(element: HTMLElement, settings: SettingsDialog): void | Stop;
+}
+
+/** What the settings give to a section. */
+export interface SettingsDialog {
+  /** Native dialogs are open over the settings, which stay there until they no longer are. */
+  setBusy(busy: boolean): void;
+}
+
 export interface Focusable extends Mounted {
   /** Takes the keyboard. Without it, the element of the application has it. */
   focus?(): void;
@@ -62,7 +73,7 @@ export interface PluginApi {
   registerView(id: string, view: View): void;
   registerPanel(id: string, panel: Focusable): void;
   registerBar(id: string, bar: Mounted): void;
-  registerSettings(id: string, section: Mounted): void;
+  registerSettings(id: string, section: Section): void;
   registerShortcut(id: string, run: () => void): void;
   /** In the text of a document. */
   registerEditorPanel(id: string, panel: Focusable): void;
@@ -91,6 +102,8 @@ export interface PluginApi {
    * or all there is to say when the error is `undefined`. Gives what takes the message back, once it is no longer true.
    */
   report(error: unknown, context?: string): Stop;
+  /** The text of an error, as the application says it: for a message where the user is, in the place of `report`. */
+  errorText(reason: unknown): string;
   /** Opens the settings on a section of the plugin. */
   openSettings(id: string): void;
 }

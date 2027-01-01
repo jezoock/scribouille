@@ -294,6 +294,7 @@ describe('the host of the plugins', () => {
     expect(announce).toHaveBeenCalledExactlyOnceWith('Deux colonnes');
     columns.report('disk', 'Non enregistré.');
     expect(report).toHaveBeenLastCalledWith({ reason: 'disk', context: 'Non enregistré.' });
+    expect(columns.errorText({ code: 'gitBusy' })).toBe(texts.errors.gitBusy({ code: 'gitBusy' }));
     columns.openSettings('main');
     expect(openSettings).toHaveBeenCalledExactlyOnceWith('columns--main');
   });

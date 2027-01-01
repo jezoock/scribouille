@@ -1,9 +1,10 @@
 // A plugin that is ready: started when it is first used, and stopped. What it does wrong stays its own.
 import type { Backend } from '../backend/backend';
+import { errorText } from '../backend/errors';
 import type { PluginManifest, Project } from '../backend/generated';
 import { fr as texts } from '../i18n/fr';
 import type { ErrorDetail } from '../zones';
-import type { Activate, Focusable, Mounted, PluginApi, Question, Stop, View } from './api';
+import type { Activate, Focusable, Mounted, PluginApi, Question, Section, Stop, View } from './api';
 import { pointKey } from './shortcuts';
 import { declareTextType, type TextTypeDefinition } from './text-types';
 
@@ -13,7 +14,7 @@ export interface Registrations {
   views: View;
   panels: Focusable;
   bar: Mounted;
-  settings: Mounted;
+  settings: Section;
   shortcuts: () => void;
   editorPanels: Focusable;
 }
@@ -27,6 +28,10 @@ export interface Filled {
   /** False: something could not be saved, and the user knows it. */
   save(): Promise<boolean>;
   empty(): void;
+}
+
+interface Fillable<Given> extends Partial<Pick<View, 'focus' | 'save'>> {
+  mount(element: HTMLElement, given: Given): void | Stop;
 }
 
 /** How long a plugin has to start, or to save. It then has failed: neither a document nor the user waits for it any more. */
@@ -98,11 +103,11 @@ export class RunningPlugin {
     return this.registration(kind, id);
   }
 
-  /** Fills an element with what the plugin registered. Throws when it fails, which the user is told. */
-  fill(registration: Mounted & Partial<View>, element: HTMLElement): Filled {
+  /** Fills an element with what the plugin registered. `given`: what this place gives to it. Throws when it fails, which the user is told. */
+  fill<Given>(registration: Fillable<Given>, element: HTMLElement, given?: Given): Filled {
     let empty: void | Stop;
     try {
-      empty = registration.mount(element);
+      empty = registration.mount(element, given as Given);
     } catch (reason) {
       element.replaceChildren();
       this.failed(reason);
@@ -244,6 +249,7 @@ export class RunningPlugin {
       confirm: question => around.confirm(question),
       announce: text => around.announce(text),
       report: (reason, context = texts.pluginFailed(manifest.name)) => around.report({ reason, context }),
+      errorText,
       openSettings: id => around.openSettings(pointKey(manifest.id, id)),
     };
   }
