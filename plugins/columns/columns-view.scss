@@ -2,7 +2,7 @@
 
 columns-view {
   // The same at rest and unfolded: the text only goes on under its first lines.
-  --columns-text-size: calc(var(--sc-font-size-writing) * 0.85);
+  --sc-columns-text-size: calc(var(--sc-font-size-writing) * 0.85);
 
   display: block;
   block-size: 100%;

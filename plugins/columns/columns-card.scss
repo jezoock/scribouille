@@ -29,7 +29,10 @@ columns-card {
     outline-offset: -2px;
   }
 
+  // There, what is transparent has the colour of the text.
   @media (forced-colors: active) {
+    border-inline-start-color: Canvas;
+
     &.--lit {
       border-inline-start-color: CanvasText;
     }
@@ -63,13 +66,13 @@ columns-card {
 
   &::before {
     content: '';
-    border: 0.25rem solid var(--columns-tag);
+    border: 0.25rem solid var(--sc-columns-tag);
     border-radius: 50%;
   }
 
   @each $color in gray, red, orange, green, blue, purple {
     &.--#{'' + $color} {
-      --columns-tag: var(--sc-color-tag-#{'' + $color});
+      --sc-columns-tag: var(--sc-color-tag-#{'' + $color});
     }
   }
 }
@@ -96,7 +99,7 @@ columns-card {
   overflow: hidden;
   margin-block-start: ds.ds-spacing(1);
   font-family: var(--sc-font-family-writing);
-  font-size: var(--columns-text-size);
+  font-size: var(--sc-columns-text-size);
   line-height: 1.6;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;
@@ -134,7 +137,7 @@ columns-card {
   }
 
   km-editor {
-    --km-editor-font-size: var(--columns-text-size);
+    --km-editor-font-size: var(--sc-columns-text-size);
     --km-editor-line-height: 1.6;
     --km-content-block-gap: #{ds.ds-spacing(2)};
   }

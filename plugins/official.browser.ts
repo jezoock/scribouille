@@ -7,7 +7,7 @@ import { officialLoader, officialPlugins } from '../test/plugins/official';
 
 // The whole window with every official plugin, as `npm run build` made them, and without any.
 
-const ids = ['github', 'music', 'review', 'screenplay'];
+const ids = ['columns', 'github', 'music', 'review', 'screenplay'];
 const first = 'Chapitres/01 - Le départ.md';
 const scene = 'Scénario/La gare.fountain';
 const text = 'sc-document:not([hidden]) .km-editor__content';
@@ -34,8 +34,8 @@ const mount = async (...installed: string[]) => {
   await appears(text);
   return backend;
 };
-/** The buttons of the bar that only a plugin adds, its line, the button beside the tabs, and the strip under the documents. */
-const places = ['button[data-panel="right"]', 'mp-mini', '[data-panel="review--text"]', 'github-strip .github__offer'];
+/** The buttons of the bar that only a plugin adds, with those of the views, its line, the button beside the tabs, and the strip under the documents. */
+const places = ['[data-view="columns--columns"]', 'button[data-panel="right"]', 'mp-mini', '[data-panel="review--text"]', 'github-strip .github__offer'];
 const tabsOfSettings = () => textsOf('sc-settings [role="tab"]');
 const leave = async () => {
   await shortcut('O');
@@ -63,6 +63,9 @@ describe('the official plugins', () => {
     await shortcut('K');
     await click(`[role="tab"][title="${scene}"]`);
     await appears(`${text} .km-screenplay, ${text} [class*="scene"]`);
+    await shortcut('L');
+    await appears('columns-card .km-screenplay, columns-card [class*="scene"]');
+    expect(['sc-documents', 'mplay3r-app', 'columns-view'].map(visible)).toEqual([false, true, true]);
     expect(visible('ds-alert')).toBe(false);
 
     await leave();
@@ -86,7 +89,7 @@ describe('the official plugins', () => {
     await click('#sc-settings-tab-shortcuts');
     await appears('#sc-settings-panel-shortcuts');
     const shortcuts = query('#sc-settings-panel-shortcuts')!;
-    for (const name of ['scénario', 'Musique', 'Relecture']) expect(shortcuts.textContent).toContain(name);
+    for (const name of ['scénario', 'Musique', 'Relecture', 'Colonnes']) expect(shortcuts.textContent).toContain(name);
     // What another one has is said there.
     expect(shortcuts.querySelectorAll('dt .sc-settings__note')).toHaveLength(0);
     await check();
@@ -96,9 +99,10 @@ describe('the official plugins', () => {
     await mount();
     for (const place of places) expect(query(place)).toBeNull();
     expect(document.querySelectorAll('sc-plugin-zone, .sc-app__side.--right, .sc-app__under')).toHaveLength(0);
-    expect(document.body.textContent).not.toMatch(/github|synchronis|musique|relecture/i);
+    expect(document.body.textContent).not.toMatch(/github|synchronis|musique|relecture|colonnes/i);
     await shortcut('M');
     await shortcut('K');
+    await shortcut('L');
     expect(visible(text)).toBe(true);
     await check();
 

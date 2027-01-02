@@ -304,6 +304,36 @@ describe('the host of the plugins', () => {
     expect(openSettings).toHaveBeenCalledExactlyOnceWith('columns--main');
   });
 
+  it('gives the tree of the project with the names, the tags and the plugins that are missing', async () => {
+    let api!: PluginApi;
+    const { host, backend } = await start([ready(manifest('columns'))], { columns: given => void (api = given) });
+    await host.get('columns')!.start();
+    await expect(api.entries.tree()).rejects.toMatchObject({ details: { code: 'projectNotOpen' } });
+    const projectFile = { version: 1, tags: { t: { name: 'Fini', color: 'green' } }, entries: { 'B.md': { rank: 'b', tags: ['t'] }, 'A': { rank: 'c' } } };
+    backend.controls.chooseFolder('Roman', {
+      'A.md': '',
+      'A.txt': '',
+      'A/Un.md': '',
+      'B.md': '',
+      'Film.fountain': '',
+      'Carte.png': '',
+      '.scribouille/project.json': JSON.stringify(projectFile),
+    });
+    host.setProject(await backend.projects.open());
+    const tree = await api.entries.tree();
+    const tags = [{ id: 't', name: 'Fini', color: 'green' }];
+    expect(tree).toEqual([
+      { kind: 'file', path: 'B.md', name: 'B', type: 'markdown', tags, children: [] },
+      { kind: 'file', path: 'A.md', name: 'A.md', type: 'markdown', tags: [], children: [{ kind: 'file', path: 'A/Un.md', name: 'Un', type: 'markdown', tags: [], children: [] }] },
+      { kind: 'file', path: 'A.txt', name: 'A.txt', type: 'plain', tags: [], children: [] },
+      { kind: 'file', path: 'Carte.png', name: 'Carte.png', type: null, tags: [], children: [] },
+      { kind: 'file', path: 'Film.fountain', name: 'Film', type: null, missingPlugin: 'Scénario', tags: [], children: [] },
+    ]);
+    // As the tree, it goes on without the tags.
+    backend.controls.writeFile('.scribouille/project.json', '{');
+    expect((await api.entries.tree()).flatMap(({ tags }) => tags)).toEqual([]);
+  });
+
   describe('with a text type', () => {
     const type = (name: string): TextType => ({
       name,

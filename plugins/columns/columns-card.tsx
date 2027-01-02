@@ -132,8 +132,8 @@ export class ColumnsCard {
 
   private fold() {
     clearTimeout(this.timer);
-    // The user may be reading in it.
-    if (this.pageElement?.contains(document.activeElement)) this.host.focus({ preventScroll: true });
+    // The user may be reading in it. Another card that becomes active takes the keyboard by itself.
+    if (this.active && this.pageElement?.contains(document.activeElement)) this.host.focus({ preventScroll: true });
     this.page?.remove();
     this.page = undefined;
     this.unfolded = false;
