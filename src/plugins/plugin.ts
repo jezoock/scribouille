@@ -6,6 +6,7 @@ import { fr as texts } from '../i18n/fr';
 import { nameOf, shortNameOf } from '../names';
 import type { ErrorDetail } from '../zones';
 import type { Activate, EditorPanel, Mounted, Panel, PluginApi, Question, Section, Stop, View, WelcomeAction } from './api';
+import { mountDocument } from './page';
 import { pointKey } from './shortcuts';
 import { declareTextType, type TextTypeDefinition } from './text-types';
 
@@ -52,7 +53,7 @@ export interface Surroundings {
   readonly backend: Pick<Backend, 'llm' | 'git'>;
   readonly project: Project | null;
   onProject(listener: (project: Project | null) => void): Stop;
-  readonly documents: PluginApi['documents'];
+  readonly documents: Omit<PluginApi['documents'], 'mount'>;
   readonly entries: Omit<PluginApi['entries'], 'nameOf'>;
   confirm(question: Question): Promise<boolean>;
   announce(text: string): void;
@@ -252,9 +253,18 @@ export class RunningPlugin {
         return around.project;
       },
       onProject: listener => until(around.onProject(project => this.isolate(() => listener(project)))),
-      documents: around.documents,
+      documents: {
+        use: path => around.documents.use(path),
+        get front() {
+          return around.documents.front;
+        },
+        show: path => around.documents.show(path),
+        mount: mountDocument,
+        saveAll: () => around.documents.saveAll(),
+      },
       entries: {
         nameOf: path => shortNameOf(nameOf(path)),
+        tree: () => around.entries.tree(),
         create: (path, text) => around.entries.create(path, text),
         onChange: listener => until(around.entries.onChange(() => this.isolate(listener))),
       },

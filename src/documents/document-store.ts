@@ -205,8 +205,9 @@ export class DocumentStore {
     else other.move(this.pathsOfCopy(path).next().value!);
   }
 
+  /** One that another program deleted is not kept for having been read: the user only decides of what was typed since. */
   private dropIfUnused(document: OpenDocument) {
-    if (document.isSafe && this.documents.get(document)?.size === 0) this.drop(document);
+    if (!document.unsaved && this.documents.get(document)?.size === 0) this.drop(document);
   }
 
   private drop(document: OpenDocument) {

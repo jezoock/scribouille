@@ -4,7 +4,8 @@ The middle of the window: documents in tabs, that are saved by themselves, never
 
 | Where (`src/components/`)                             | What                                                                                                         |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `sc-editor/protection.ts`                             | What the editor may touch: the front matter kept aside, the view a document opens in                         |
+| `sc-editor/protection.ts`                             | What the editor may touch: the view a document opens in                                                      |
+| `sc-editor/parts.ts`                                  | The front matter kept aside. Without the editor: a plugin may import it                                      |
 | `sc-editor/rewriting.ts`                              | The list of the harmless rewrites, but those of the plugins                                                  |
 | `sc-editor/tabs.ts`, `shortcuts.ts`                   | The names of the tabs, the tabs kept for the next start (`localStorage`, `sc-tabs:<project>`), the shortcuts |
 | `sc-editor/sc-editor.tsx`                             | The tabs, and what the window asks (`openDocument`, `save`, `entryMoved`, `focusText`)                       |
@@ -27,7 +28,8 @@ They are in `src/documents/`, out of the editor, because a tab is not the only p
 - **A place** is a tab or a card. Each asks for its own `LiveDocument`: `use(path)`, or `hold(path)` and later `open()` for a tab that is not shown yet. The document is read once, whoever asks. It has nothing of its own but its listeners: the text, the path and the problem are those of the document.
 - **Typing in one place** tells the others (`typed`), never the one that types, which keeps its caret and its undo history. The others take the text as one from the disk: their undo history starts again, so that undo never removes what was typed elsewhere. A page that nobody sees (another tab, a proposal over it, a view in the place of the editor) only notes that its text is old: it takes the new one before it is painted again, gets the keyboard, or gives its text to an LLM, and what it could still write meanwhile is ignored.
 - **The store looks after every document, with a tab or not**: the changes of the disk, the save when the window loses the focus or before something closes, the entries that move or go to the trash. When a save that was asked for is refused, `sc-editor` shows the document in a tab, which says why.
-- **Released** by its last place, a document is saved, then forgotten. When it cannot be (the disk refuses, a conflict, it is gone), it stays, and gets a tab behind the one in front. Asked for again meanwhile, it is the same one.
+- **Released** by its last place, a document is saved, then forgotten. When it cannot be (the disk refuses, a conflict, it is gone with something typed), it stays, and gets a tab behind the one in front. Asked for again meanwhile, it is the same one.
+- **In a view that only shows it** (`api.documents.mount`, `reading` of `sc-document`), the page has no toolbar nor message and is as high as its text. It always has the formatting, even where the protection would open the source view: it writes nothing.
 - **Given up** ("Fermer sans enregistrer") or in the trash, it is `closed` in all its places. What was typed between the save and the trash is not given up: the document is then gone, and the user decides.
 - **One path, one document, always.** When a document moves to the path of another one, the disk had nothing there, so the other one is gone. If its text is only here, it goes on under the name of a copy, where "Recréer le document" works. Else it is closed.
 

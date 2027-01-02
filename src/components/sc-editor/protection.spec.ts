@@ -2,7 +2,8 @@ import { HtmlRenderer, Parser } from 'commonmark';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DocumentType } from '../../backend/generated';
 import commonmark from '../../../test/fixtures/commonmark.json';
-import { frontMatterOf, join, loadRewrite, protectionOf, rewriteText, split } from './protection';
+import { frontMatterOf, join, split } from './parts';
+import { loadRewrite, protectionOf, rewriteText } from './protection';
 
 let rewrite: Awaited<ReturnType<typeof loadRewrite>>;
 

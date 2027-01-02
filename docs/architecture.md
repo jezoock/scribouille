@@ -107,6 +107,7 @@ The types of the details are in `src/zones.ts`.
 | the text       | the plugins | event `scEntryCreated { path }` → `api.entries.onChange`                                      |
 | a plugin       | documents   | `api.entries.create` → `sc-documents.readAgain()`                                             |
 | a plugin       | `sc-app`    | `api.documents.saveAll()`: the same `save` as before the project closes                       |
+| a plugin       | the text    | `api.documents.show(path)` → out of the view, then `sc-editor.openDocument(path)`             |
 | the text       | `sc-app`    | event `scDocumentKept` (a path): a document that only a view had needs its tab                |
 
 `sc-app` takes nothing else from a zone: one that needs more gets it in an amendment of this table.

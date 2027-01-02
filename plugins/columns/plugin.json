@@ -1,0 +1,9 @@
+{
+  "id": "columns",
+  "version": "0.1.0",
+  "api": 1,
+  "app": "0.1.0",
+  "name": "Colonnes",
+  "description": "Parcourir tout le projet au clavier, en colonnes de cartes",
+  "views": [{ "id": "columns", "label": "Colonnes", "icon": "columns", "shortcut": "Mod-Shift-l" }]
+}

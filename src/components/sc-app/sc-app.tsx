@@ -6,7 +6,7 @@ import { loadBackend } from '../../backend/load';
 import { DocumentStore } from '../../documents/document-store';
 import { fr as texts } from '../../i18n/fr';
 import type { Question, Stop } from '../../plugins/api';
-import type { PluginHost, PluginLoader, Point } from '../../plugins/host';
+import type { HostOptions, PluginHost, PluginLoader, Point } from '../../plugins/host';
 import { beginStart, endStart, startsWithin } from '../../plugins/start';
 import { applyPreferences, defaultPreferences } from '../../preferences';
 import type { EntryMovedDetail, ErrorDetail, OpenDocumentDetail } from '../../zones';
@@ -189,7 +189,7 @@ export class ScApp {
     const plugins = new PluginHost({
       ...this.pluginLoader,
       backend: this.backend!,
-      documents: { use: path => this.useDocument(path), saveAll: () => this.save() },
+      documents: this.documentsForPlugins(),
       entries: { create: (path, text) => this.createDocument(path, text) },
       confirm: question => this.ask(question),
       announce: text => (this.announcement = text),
@@ -217,10 +217,23 @@ export class ScApp {
       .catch(reason => this.report({ reason }));
   }
 
-  /** For a plugin. */
-  private async useDocument(path: EntryPath) {
-    if (!this.store) throw new BackendError({ code: 'projectNotOpen' });
-    return this.store.use(path);
+  private documentsForPlugins(): HostOptions['documents'] {
+    const front = () => this.current;
+    return {
+      use: async path => {
+        if (!this.store) throw new BackendError({ code: 'projectNotOpen' });
+        return this.store.use(path);
+      },
+      get front() {
+        return front();
+      },
+      show: path => {
+        const open = () => this.openDocument({ path });
+        if (this.view) void this.goTo(undefined, open);
+        else open();
+      },
+      saveAll: () => this.save(),
+    };
   }
 
   /** For a plugin. */

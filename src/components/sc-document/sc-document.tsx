@@ -8,7 +8,8 @@ import { fr as texts } from '../../i18n/fr';
 import { nameOf } from '../../names';
 import type { ReadText } from '../../plugins/api';
 import { isHidden, untilSeen, watchKeyboard } from '../keyboard';
-import { frontMatterOf, join, loadRewrite, protectionOf, split, type Parts, type Protection } from '../sc-editor/protection';
+import { frontMatterOf, join, split, type Parts } from '../sc-editor/parts';
+import { loadRewrite, protectionOf, type Protection } from '../sc-editor/protection';
 import { caretOf, follow, placeCaret } from './caret';
 
 interface Choice {
@@ -56,6 +57,8 @@ export class ScDocument {
   @Prop() front = false;
   /** A panel of a plugin is in the place of the text: only the messages are shown. */
   @Prop() covered = false;
+  /** Only to read it, in a place of a plugin: no toolbar nor message, and the height of its text. */
+  @Prop() reading = false;
 
   @State() mode: 'rich' | 'source' = 'rich';
   @State() protection: Protection = { kind: 'free' };
@@ -179,7 +182,7 @@ export class ScDocument {
   }
 
   private get isReadonly() {
-    return this.protection.kind === 'locked' || (this.mode === 'rich' && !this.isFree && !this.accepted);
+    return this.reading || this.protection.kind === 'locked' || (this.mode === 'rich' && !this.isFree && !this.accepted);
   }
 
   private refresh() {
@@ -192,7 +195,7 @@ export class ScDocument {
     this.isStale = false;
     this.type = type;
     this.parts = split(text, type);
-    this.protection = protectionOf(this.parts, type, this.rewrite!);
+    this.protection = this.reading ? { kind: 'free' } : protectionOf(this.parts, type, this.rewrite!);
     this.initial = this.parts.body;
     this.accepted = false;
   }
@@ -342,10 +345,11 @@ export class ScDocument {
   }
 
   render() {
-    const { problem, failed, generation } = this;
-    const frontMatter = this.parts && frontMatterOf(this.parts);
+    const { failed, generation, reading } = this;
+    const problem = reading ? undefined : this.problem;
+    const frontMatter = !reading && this.parts && frontMatterOf(this.parts);
     return (
-      <Host hidden={!this.front} class={{ '--source': this.mode === 'source', '--covered': this.covered }}>
+      <Host hidden={!this.front} class={{ '--source': this.mode === 'source', '--covered': this.covered, '--reading': reading }}>
         {/* Always there: what is put in it is read out. */}
         <div key="messages" class="sc-document__messages" role="status">
           {problem && this.renderMessage('problem', failed ? `${problem.message} ${failed}` : problem.message, problem.choices)}
@@ -365,7 +369,7 @@ export class ScDocument {
               type={this.type}
               mode={this.mode}
               readonly={this.isReadonly}
-              toolbar={this.type !== 'plain'}
+              toolbar={!reading && this.type !== 'plain'}
               label={texts.editorLabel(nameOf(this.document.path))}
               labels={editorLabels}
               placeholder={texts.editorPlaceholder}

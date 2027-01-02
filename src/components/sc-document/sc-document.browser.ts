@@ -36,10 +36,10 @@ const onDisk = (path: EntryPath) => {
   return bytes && new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 };
 
-const mount = async (path: EntryPath): Promise<Page> => {
+const mount = async (path: EntryPath, reading = false): Promise<Page> => {
   const live = await store.use(path);
   const element = document.createElement('sc-document');
-  Object.assign(element, { document: live, front: true });
+  Object.assign(element, { document: live, front: true, reading });
   const zone = document.createElement('section');
   zone.style.blockSize = '50vh';
   zone.append(element);
@@ -87,6 +87,27 @@ beforeEach(() => {
 afterEach(() => store.close());
 
 const one = '# Un\n\nIl pleut.\n';
+
+describe('a page that is only read', () => {
+  it('has the height of its text, follows it, and changes nothing', async () => {
+    // The editor would write this table and this note in another way: its page would be in the source view, with a message.
+    const source = `---\nétat: relu\n---\n\n# Un\n\nIl pleut[^1].\n\n[^1]: Fort.\n\n| a | b |\n| - | - |\n| 1 | 2 |\n${'\nEncore.\n'.repeat(60)}`;
+    backend.controls.chooseFolder('Roman', { 'Un.md': source });
+    store = new DocumentStore(backend, (await backend.projects.open())!.id);
+    const page = await mount('Un.md', true);
+    expect([page.message(), page.element.querySelector('km-toolbar, .sc-document__front-matter')]).toEqual(['', null]);
+    expect(page.content().querySelector('h1')!.textContent).toBe('Un');
+    expect(page.element.scrollHeight).toBeGreaterThan(innerHeight);
+    const scroller = page.element.querySelector('.sc-document__scroller')!;
+    expect(scroller.scrollHeight).toBe(scroller.clientHeight);
+    await userEvent.click(page.content().querySelector('h1')!);
+    await type('Rien');
+    expect(page.live.text).toBe(source);
+    backend.controls.writeFile('Un.md', '# Deux\n');
+    await expect.poll(page.text).toBe('Deux');
+    expect(writes).toBe(0);
+  });
+});
 
 describe('two pages of one document', () => {
   it('show what is typed in the other, with one save and no conflict', async () => {
