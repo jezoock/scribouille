@@ -206,7 +206,7 @@ pub fn save_key<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, key: Strin
          relecture. Ce compte peut voir ce qu’il reçoit.\n\nN’acceptez que si vous venez de donner vous-même votre clé à Scribouille.",
         service.name
     );
-    if !projects::confirm(app, &format!("Clé de {}", service.name), &question, "Utiliser")? {
+    if !projects::confirm(app, &format!("Clé pour {}", service.name), &question, "Utiliser")? {
         return Ok(false);
     }
 

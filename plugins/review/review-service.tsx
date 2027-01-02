@@ -124,6 +124,7 @@ export class ReviewService {
     const field = event.target as HTMLSelectElement;
     const { id, service } = this.provider;
     const model = field.value;
+    if (!model) return;
     this.failure = undefined;
     const chosen = this.last.then(() => this.llm.chooseModel(id, model));
     this.last = chosen.catch(() => undefined);
@@ -161,11 +162,10 @@ export class ReviewService {
     return (
       <ds-field key="models" label={texts.modelField}>
         <select name="model" onChange={this.chooseModel}>
-          {model === null && (
-            <option value="" disabled selected>
-              {texts.noModel}
-            </option>
-          )}
+          {/* It stays there: the system may still show the list when a model is chosen. */}
+          <option value="" disabled hidden={model !== null} selected={model === null}>
+            {texts.noModel}
+          </option>
           {models.map(({ id, name }) => (
             <option key={id} value={id} selected={id === model}>
               {name}
