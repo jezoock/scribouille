@@ -1,0 +1,73 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+columns-view {
+  // The same at rest and unfolded: the text only goes on under its first lines.
+  --sc-columns-text-size: calc(var(--sc-font-size-writing) * 0.85);
+
+  display: block;
+  block-size: 100%;
+  background: var(--sc-color-surface-alt);
+  container-type: size;
+}
+
+// The zone of the application is as high as the view only when it is asked to.
+sc-plugin-zone:has(> .sc-plugin-zone__content > columns-view) > .sc-plugin-zone__content {
+  block-size: 100%;
+}
+
+.columns__strip {
+  display: flex;
+  position: relative;
+  block-size: 100%;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sc-color-line) transparent;
+}
+
+// Each one scrolls by itself. Its first card and its last one can come on the line of the active one.
+.columns__column {
+  flex: none;
+  position: relative;
+  box-sizing: border-box;
+  inline-size: min(27rem, 88cqi);
+  block-size: 100%;
+  overflow: hidden auto;
+  padding: 18cqb ds.ds-spacing(2) 80cqb;
+  scrollbar-width: none;
+
+  &:first-child {
+    margin-inline-start: ds.ds-spacing(2);
+  }
+
+  &:last-child {
+    margin-inline-end: ds.ds-spacing(2);
+  }
+}
+
+.columns__group {
+  display: flex;
+  flex-direction: column;
+  gap: ds.ds-spacing(1);
+
+  & + & {
+    margin-block-start: ds.ds-spacing(4);
+  }
+}
+
+.columns__empty {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  block-size: 100%;
+  padding: ds.ds-spacing(4);
+  color: var(--sc-color-ink-muted);
+  text-align: center;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  p {
+    margin: 0 0 ds.ds-spacing(1);
+  }
+}

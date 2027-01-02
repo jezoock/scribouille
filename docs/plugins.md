@@ -109,8 +109,8 @@ export const activate: Activate = api => {
 - **It has 10 seconds to start**, and as much to save. After that it has failed: neither a document nor the user waits for it. What it does later is undone at once.
 - **It stops in the opposite order**: the function that `activate` gave, which still has everything, then its listeners, then its styles. Its module stays in memory and its elements stay defined, without a use: a page cannot forget them. So an update or a removal needs the page to load again.
 - **`api.project` and `api.onProject`** give the project that is open. **`api.native`** has what `needs` asked for. **`api.storage`** keeps JSON on this computer, apart from the other plugins. **`api.announce`** and **`api.report`** reach the user as the application does, and `api.report` gives what takes the message back once it is no longer true. **`api.confirm(question)`** asks a question in a dialog of the application: false when the user gives up. **`api.openSettings(id)`** opens the settings on a section of the plugin.
-- **`api.documents`**: `use(path)` gives the live document of the tabs ([editor.md](editor.md#the-live-documents)), once it is read, and the plugin releases it. `saveAll()` saves everything before something else reads the files, and is false when something could not be, which the user sees. Never call it from `save()` of a view, which it waits for.
-- **`api.entries`**: `create(path, text)` makes a document that the tree then shows, and rejects with `alreadyExists` when the name is taken. `onChange(listener)` tells that the project changed, by the application or by another one, without what: a plugin that reads something again waits for a pause. `nameOf(path)` is the name that the tree shows. What the user types is not told: the event `kmInput` of the editor reaches the window.
+- **`api.documents`**: `use(path)` gives the live document of the tabs ([editor.md](editor.md#the-live-documents)), once it is read, and the plugin releases it. `mount(element, document, { readonly: true })` puts the page of such a document in an element of the plugin: the text as the editor shows it, as high as it is, which follows the document. A plugin never brings k-meleon. `front` is the path of the one in front in the text, and `show(path)` leaves the view for the text, with this one in front. `saveAll()` saves everything before something else reads the files, and is false when something could not be, which the user sees. Never call it from `save()` of a view, which it waits for.
+- **`api.entries`**: `tree()` gives the whole project as the tree has it, with the order, the pairs, the names and the tags: a view never computes them. `create(path, text)` makes a document that the tree then shows, and rejects with `alreadyExists` when the name is taken. `onChange(listener)` tells that the project changed, by the application or by another one, without what: a plugin that reads something again waits for a pause. `nameOf(path)` is the name that the tree shows. What the user types is not told: the event `kmInput` of the editor reaches the window.
 - **What a command rejects with** has its code in `reason.details`. A plugin does not import `src/backend/errors.ts`, which has all the texts of the application.
 - The errors and the native questions stay those of the application: **`api.errorText(reason)`** gives the text of an error, for a message where the user is. A plugin brings its own texts, in French, and never `src/i18n/fr.ts`.
 
@@ -245,10 +245,11 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 | `music`      | The player mPlay3r: see [below](#the-music)                                                                                                     |
 | `review`     | The review of a text by a program or a service of the user: see [proposals.md](proposals.md)                                                    |
 | `github`     | The synchronisation with GitHub: see [below](#github)                                                                                           |
+| `columns`    | The view « Colonnes », in the way of Gingko Writer: see [below](#the-columns)                                                                   |
 
 `version` is `0.1.0` and `app` is `0.1.0` in their manifests, since an application refuses a plugin made for a later one. The release 0.2.0 (T39) puts `version` at `1.0.0` and `app` at `0.2.0`, once the application is at `0.2.0`: `0.1.0` has no plugins.
 
-The page of the application without them is 1574 kB on the disk, and the files of the four are 385 kB. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
+The page of the application without them is 1578 kB on the disk, and the files of the five are 434 kB. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
 
 ### The music
 
@@ -338,25 +339,33 @@ npx tauri signer generate -w "$HOME/scribouille-2.key"
 
 `test/plugins/protects-nothing.key` is in the repository, without a password: **anyone can sign with it**. The application accepts it with the feature `test-plugin-key` of Cargo only, which `npm run desktop:test` sets for the end-to-end tests. With this feature, `SCRIBOUILLE_TEST_CATALOGUE=<port>` also takes the catalogue from `http://127.0.0.1:<port>/`, and `SCRIBOUILLE_TEST_SERVICES=<port>` sends the reviews of the online services there, with keys of their own. Three things keep all of this out of a release: `desktop:release` does not set the feature, it fails when `scripts/release-keys.mjs` finds one of them in the binary, and a scenario checks that this script finds them in the application of the tests.
 
+### The columns
+
+`plugins/columns/` is the view « Colonnes » (Ctrl+Shift+L): the whole project in cards, a column for each depth, with the children of every card of the column before, in groups. What decides is in two pure modules: `columns.ts` (the columns, where a key goes, which card is active after a change) and `first-lines.ts` (what a card shows at rest). `columns-view` has the keyboard, the place of the columns and what is near the screen; `columns-card` has one entry.
+
+- **At rest, a card has no editor**: its first lines are read from the source, without the marks. The active one has the page of the application (`documents.mount`), 120 ms after the keyboard came on it, so that the cards it only goes over cost nothing.
+- **Only the cards near the screen read their text**, one window away at most, and again only after a change. Those that leave the screen keep their document, so 200 of them at most: each change that has no path (a tag, the order) makes the store read every live document again. Further, a card keeps its first lines and reads again when it comes back.
+- **The keys** are in `commandOf`: the arrows, Home, End, Page Up and Page Down, and Enter, which opens the tab. With Ctrl, Alt or Shift, F2 and Delete are free for T37. The manifest has no place to list the keys of a view, so the settings only show its shortcut.
+- **The active card, its parents and its first child** (or the last one that the user was on) are on one line, a fifth under the top. The wheel leaves the columns where they are until the next key.
+- **It opens** on the document in front in the text, or else where it was left in this project, which `api.storage` keeps.
+- **A document that waits for a choice** (a conflict, deleted by another program) says so in its card. Its tab has the message: Enter leads to it.
+- **Measures**, 1000 documents of 3 kB in the simulation, in Chromium: the cards are there 0.1 s (a tree of three depths) to 0.35 s (all in one folder) after the shortcut, with the 28 to 66 texts that are near. A key is painted after 5 to 30 ms. After each card was seen, a change without a path reads 140 to 185 documents again, instead of 1000 without the limit.
+- **Weight**: 35 kB (13 kB with gzip). The page of the application is 2 kB heavier for the API and the icon.
+
 ## Still a draft
 
 ### More of the API
 
 ```ts
 interface PluginApi {
-  readonly documents: {
-    show(path: EntryPath): void;
-  };
   readonly entries: {
-    // The order and the pairs included: a view never computes them.
-    tree(): Promise<Entry[]>;
     move(…): Promise<void>; // saves first, and the tags follow
     trash(…): Promise<boolean>; // asks the user, as the tree does
   };
 }
 ```
 
-- **`documents.show`** and the rest of **`entries`** (T36). `create` then also takes the place of the document in the order.
+- **`move`** and **`trash`** (T37). `create` then also takes the place of the document in the order, and `documents.mount` gives a text to write in, with its message when it waits for a choice.
 
 ### For other authors, later
 

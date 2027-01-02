@@ -18,7 +18,7 @@ export const pluginApi = async (backend: Simulation, needs: PluginManifest['need
   let api!: PluginApi;
   const host = new PluginHost({
     backend,
-    documents: { use: path => store!.use(path), saveAll },
+    documents: { use: path => store!.use(path), front: undefined, show: () => {}, saveAll },
     entries: {
       create: async (path, text) => {
         await backend.documents.create(project!.id, path, text);

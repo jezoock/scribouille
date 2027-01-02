@@ -20,6 +20,21 @@ sc-document {
   @media (width <= 30rem) {
     --sc-editor-gutter: #{ds.ds-spacing(3)};
   }
+
+  // What holds it scrolls, and has its own space around it.
+  &.--reading {
+    --sc-editor-gutter: 0px;
+
+    display: block;
+
+    .sc-document__scroller {
+      overflow: visible;
+    }
+
+    km-editor {
+      --km-editor-padding: 0;
+    }
+  }
 }
 
 .sc-document__scroller {
