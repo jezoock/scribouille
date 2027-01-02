@@ -100,6 +100,12 @@ describe('review-service', () => {
     expect(said()[1]).toContain(fr.programNotSaved);
     expect(find<HTMLSelectElement>('select')!.value).toBe('petit');
 
+    await click('key');
+    find<HTMLInputElement>('input')!.value = key;
+    await click('save');
+    expect(said()).toEqual([texts.replaced('Petit modèle'), '']);
+    expect(chosen()).toBe('mistral');
+
     const { providers } = backend.llm;
     vi.spyOn(backend.llm, 'providers').mockImplementation(async () =>
       (await providers()).map(provider =>

@@ -97,7 +97,7 @@ La base ne garde que l'essentiel ; le reste s'installe. Chacun compose ainsi l'o
 | T35 | Plugin GitHub                                                                                                  | T28, T29      | terminée |
 | T36 | Plugin Colonnes : affichage et navigation                                                                      | T29, T31, T41 | à faire  |
 | T37 | Plugin Colonnes : écrire, créer, déplacer, supprimer                                                           | T36           | à faire  |
-| T38 | Plugin Relecture par API, avec la clé dans le trousseau du système                                             | T34           | à faire  |
+| T38 | Relecture par un service en ligne (Anthropic, OpenAI, Mistral), avec la clé dans le trousseau de Windows       | T34           | terminée |
 | T39 | Release 0.2.0 ; depuis la 0.1.0, l'app propose d'installer les plugins des fonctions déjà utilisées            | T32 à T38     | à faire  |
 | T40 | Site de présentation et documentation, sur GitHub Pages                                                        | –             | terminée |
 

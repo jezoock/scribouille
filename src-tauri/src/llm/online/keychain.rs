@@ -90,8 +90,10 @@ impl Keychain for CredentialManager {
                 std::slice::from_raw_parts(blob, size as usize)
             };
             let units: Vec<u16> = bytes
-                .chunks_exact(2)
-                .map(|unit| u16::from_le_bytes([unit[0], unit[1]]))
+                .as_chunks()
+                .0
+                .iter()
+                .map(|unit| u16::from_le_bytes(*unit))
                 .collect();
             CredFree(credential.cast());
             String::from_utf16_lossy(&units)

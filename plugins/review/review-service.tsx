@@ -3,6 +3,7 @@ import type { Provider } from '../../src/backend/generated';
 import { Failure } from '../../src/components/sc-settings/failure';
 import type { PluginApi, SettingsDialog } from '../../src/plugins/api';
 import { errorOf, fr, programError } from './fr';
+import { modelOf } from './programs';
 
 const texts = fr.services;
 
@@ -69,6 +70,7 @@ export class ReviewService {
   }
 
   private readonly ask = () => {
+    if (this.waiting !== undefined) return;
     this.isAsking = true;
     this.failure = undefined;
     this.news = '';
@@ -76,6 +78,7 @@ export class ReviewService {
   };
 
   private readonly cancel = () => {
+    if (this.waiting !== undefined) return;
     this.isAsking = false;
     this.failure = undefined;
     this.toFocus = '[data-action="key"]';
@@ -98,8 +101,10 @@ export class ReviewService {
       texts.checking(id),
       async () => {
         if (!(await this.llm.saveKey(id, key))) return;
+        // With another key, the model may still be in the list.
+        const model = modelOf(await this.llm.providers(), id);
         this.isAsking = false;
-        this.news = texts.saved;
+        this.news = model ? texts.replaced(model) : texts.saved;
         this.toFocus = 'select';
       },
       texts.notSaved,
@@ -138,6 +143,10 @@ export class ReviewService {
     }
   };
 
+  private get disabled() {
+    return this.waiting !== undefined ? 'true' : undefined;
+  }
+
   private renderForm() {
     const { id } = this.provider;
     return (
@@ -146,10 +155,10 @@ export class ReviewService {
           <input type="password" name="key" autocomplete="off" autocapitalize="off" spellcheck={false} readOnly={this.waiting !== undefined} />
         </ds-field>
         <div class="review-service__buttons">
-          <ds-trigger type="button" mods="stl-2" data-action="save" onClick={() => this.save()}>
+          <ds-trigger type="button" mods="stl-2" data-action="save" aria-disabled={this.disabled} onClick={() => this.save()}>
             {texts.save}
           </ds-trigger>
-          <ds-trigger type="button" mods="stl-3" data-action="cancel" onClick={this.cancel}>
+          <ds-trigger type="button" mods="stl-3" data-action="cancel" aria-disabled={this.disabled} onClick={this.cancel}>
             {texts.cancel}
           </ds-trigger>
         </div>
@@ -179,16 +188,16 @@ export class ReviewService {
   private renderButtons(hasKey: boolean) {
     return (
       <div key="buttons" class="review-service__buttons">
-        <ds-trigger type="button" mods="stl-3" data-action="key" onClick={this.ask}>
+        <ds-trigger type="button" mods="stl-3" data-action="key" aria-disabled={this.disabled} onClick={this.ask}>
           {hasKey ? texts.replace : texts.add(this.provider.id)}
         </ds-trigger>
         {hasKey && (
-          <ds-trigger key="refresh" type="button" mods="stl-3" data-action="refresh" onClick={this.refresh}>
+          <ds-trigger key="refresh" type="button" mods="stl-3" data-action="refresh" aria-disabled={this.disabled} onClick={this.refresh}>
             {texts.refresh}
           </ds-trigger>
         )}
         {hasKey && (
-          <ds-trigger key="remove" type="button" mods="stl-3" data-action="remove" onClick={this.removeKey}>
+          <ds-trigger key="remove" type="button" mods="stl-3" data-action="remove" aria-disabled={this.disabled} onClick={this.removeKey}>
             {texts.remove}
           </ds-trigger>
         )}

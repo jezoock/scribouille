@@ -116,6 +116,8 @@ describe('the settings of the review', () => {
     expect(inPage()).toBe(false);
     await type('{Escape}');
     expect(dialog()).not.toBeNull();
+    await userEvent.click(find(service('[data-action="cancel"]')));
+    expect(query(service('input'))).not.toBeNull();
     release();
 
     await hasFocus(service('select'));

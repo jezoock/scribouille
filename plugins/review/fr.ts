@@ -55,7 +55,7 @@ const errors: { [Code in CommandError['code']]?: (error: Extract<CommandError, {
     `${providers[provider]} n’est pas connecté à votre compte. Ouvrez un terminal (sur Windows, PowerShell), ${signIn[provider] ?? 'et connectez-y ce programme'}. Revenez ensuite ici, et recommencez.`,
   llmTimedOut: ({ provider }) => `${providers[provider]} n’a pas répondu à temps.`,
   llmFailed: ({ provider, detail }) => `${providers[provider]} a échoué\u00a0: ${detail}`,
-  llmRefused: ({ provider, reason, detail }) => `${refusals[reason](providers[provider])}${detail ? ` Sa réponse\u00a0: «\u00a0${detail}\u00a0».` : ''}`,
+  llmRefused: ({ provider, reason, detail }) => `${refusals[reason](providers[provider])}${detail ? ` Sa réponse\u00a0: «\u00a0${detail.replace(/\.$/, '')}\u00a0».` : ''}`,
 };
 
 /** What is wrong, as the backend rejects with it, or as the event of a run has it. */
@@ -207,6 +207,7 @@ export const fr = {
     notSaved: 'La clé n’a pas été enregistrée.',
     hasKey: 'Une clé est enregistrée.',
     saved: 'La clé est enregistrée. Choisissez maintenant un modèle.',
+    replaced: (model: string) => `La clé est enregistrée. Le modèle reste ${model}.`,
     removed: 'La clé est retirée.',
     modelField: 'Modèle',
     noModel: 'Choisissez un modèle…',

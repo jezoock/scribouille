@@ -17,7 +17,7 @@ describe('programError', () => {
     const refusal = { code: 'llmRefused', provider: 'openai', detail: '' } as const;
     for (const reason of ['key', 'access', 'credit', 'rate', 'overloaded', 'offline', 'model'] as const) expect(programError({ ...refusal, reason })).toContain('OpenAI');
     expect(programError({ ...refusal, reason: 'key' })).not.toContain('Sa réponse');
-    expect(programError({ ...refusal, reason: 'tooLong', detail: 'Max 8000' })).toMatch(/passage.* Sa réponse\u00a0: «\u00a0Max 8000\u00a0»\.$/);
+    expect(programError({ ...refusal, reason: 'tooLong', detail: 'Max 8000.' })).toMatch(/passage.* Sa réponse\u00a0: «\u00a0Max 8000\u00a0»\.$/);
     expect(programError({ code: 'llmUnavailable', provider: 'mistral' })).toContain('Services en ligne');
     expect(fr.programGone('codex')).toContain('sur cet ordinateur');
   });

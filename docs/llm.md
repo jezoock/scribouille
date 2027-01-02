@@ -1,16 +1,17 @@
-# The LLM programs
+# The LLM programs and services
 
-How `src-tauri/src/llm/` finds and runs the programs. Without a plugin that asks for `llm`, as [the review](proposals.md) does, all of it sleeps. The rules seen from the page are in [contracts.md](contracts.md) (LLM-1 to LLM-8).
+How `src-tauri/src/llm/` finds and runs the programs, and asks the online services. Without a plugin that asks for `llm`, as [the review](proposals.md) does, all of it sleeps. The rules seen from the page are in [contracts.md](contracts.md) (LLM-1 to LLM-11).
 
-| File          | What                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| `programs.rs` | The options and the environment of each one                                              |
-| `prompt.rs`   | Every prompt, and the guards of the text                                                 |
-| `events.rs`   | What each program writes: a flow of JSON lines, or the answer itself                     |
-| `answer.rs`   | From the answer to the text of the document                                              |
-| `failure.rs`  | The line that says why a program failed, without the secrets                             |
-| `choice.rs`   | What the user chose, in `settings.json`: the program, and the custom command             |
-| `samples/`    | For the tests: a flow of events per program, and the small program that plays their role |
+| File          | What                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `programs.rs` | The options and the environment of each one                                                              |
+| `prompt.rs`   | Every prompt, and the guards of the text                                                                 |
+| `events.rs`   | What each program writes: a flow of JSON lines, or the answer itself                                     |
+| `answer.rs`   | From the answer to the text of the document                                                              |
+| `failure.rs`  | The line that says why a program failed, without the secrets                                             |
+| `choice.rs`   | What the user chose, in `settings.json`: the program, and the custom command                             |
+| `online/`     | The [online services](#the-online-services): the keys, the requests, the answers                         |
+| `samples/`    | For the tests: a flow of events per program and per service, and the small program that plays their role |
 
 The programs are found by `machine.rs`, and run by `process.rs`: their pipes, their time-out, their end and the end of those they started. Git uses both.
 
@@ -109,6 +110,50 @@ Checked with a server on this computer in the place of the model (`GOOGLE_GEMINI
 The program and the arguments that the user accepted, the prompt on the standard input, and the answer, without anything else, on the standard output. It is available when the file is there and can be started. The user sets it in the settings: see [security.md](security.md#the-custom-command).
 
 The prompt is the instruction and the text, in UTF-8. The answer is the whole text that takes the place of the one it got, in UTF-8. An exit code other than 0 is a failure, whose reason is taken from the standard error. The working folder is an empty one, so a relative path in an argument leads nowhere.
+
+## The online services
+
+The same prompts go to Anthropic, OpenAI or Mistral with a key of the user, for who has no program installed. The key, and what it could let out, are in [security.md](security.md#the-keys-of-the-online-services).
+
+| File          | What                                                                       |
+| ------------- | -------------------------------------------------------------------------- |
+| `services.rs` | The table: the host, the header of the key, the body, the end of an answer |
+| `request.rs`  | The requests, what their errors mean, and the flow of an answer            |
+| `keychain.rs` | The Credential Manager of Windows                                          |
+| `mod.rs`      | The key, the list of the models and the choice, as the page asks for them  |
+
+A later service is one more entry of the table, and its name in `ProviderId`, in the texts of the plugin and in the tests.
+
+- **No name of a model is in the code.** The service gives its list with the key, and the user chooses. The list is asked when a key is saved and when the user asks for it, never by opening the settings, and `settings.json` keeps it (`services`). So a list that was kept is not sorted again by a newer application: "Actualiser la liste" does it.
+- **The length of an answer** is asked from the length of the text, within what the model can write. A text that the answer could not hold is refused before it is sent, but for "Modifier", which may shorten it.
+- **Only a whole answer is a proposal.** Each service says why it stopped. A limit, a filter, a refusal, a connection that ends before this word, or a word that is not known are failures. An event that is not known is ignored.
+- **Cancelling closes the connection at once.** The service can go on writing, and billing, until it sees this. We read nothing on what each one then bills: count at least the text, and what was already written. The end of the project and of the application do the same.
+- A run ends after 10 minutes without anything from the service, and after an hour in all. Nothing is tried again alone, since each try is paid for.
+- An error is sorted by its status and the code of the service, then its words: the key, its rights, the credit, too many requests, the service itself, a text too long, a model that is gone, the network. What the service says is shown with it, except when it is about the key, which OpenAI repeats in part.
+
+### What each one guarantees
+
+Read on 2027-01-02, and **never tried with a real key**: a small server on this computer plays their role in the tests. The documentation of OpenAI and of Mistral could not be reached from where this was written: what is said of them comes from the types of their official packages, and the rest from searches.
+
+| Service                   | Anthropic                                                      | OpenAI                                                                   | Mistral                                          |
+| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------ |
+| Read in                   | The pages "Streaming", "List models", "Errors", "Stop reasons" | `openai` 7.83.0 (npm), and searches                                      | `@mistralai/mistralai` 4.4.0 (npm), and searches |
+| The answer                | `POST /v1/messages`, version `2026-10-21` (of "List models")   | `POST /v1/responses`                                                     | `POST /v1/chat/completions`                      |
+| The models                | All of `GET /v1/models`                                        | `GET /v1/models`, without those whose name says they do not write a text | Those of `GET /v1/models` with `completion_chat` |
+| The length of an answer   | `max_tokens`, up to the one of the model                       | Not asked: the list does not say the one of the model                    | `max_tokens`, up to half of the context          |
+| The whole answer          | `end_turn`, `stop_sequence`                                    | `response.completed`, without a refusal in it                            | `stop`                                           |
+| What we ask to keep less  | There is no such option                                        | `store: false`: the answer cannot be read again                          | There is no such option                          |
+| What is kept all the same | Up to 30 days, says a search                                   | Up to 30 days against abuse, says a search                               | 30 days against abuse, says a search             |
+
+- The account of the key decides the rest, such as the use of the texts to train the models. The sources do not agree on what Mistral does with a new account: see its settings.
+- No tool is declared, and nothing in a request says who the user is.
+
+### To try once with a real key
+
+For each service: save a key, read the list of the models, clean a French text that has a `"quote"` with the first one, cancel a long review, then save a key with a letter missing.
+
+- OpenAI: the list must have no model that cannot write a text, and the answer of a model that thinks must come whole.
+- Mistral: the same, and a text too long for the model must be refused with words that help.
 
 ## Without an account
 
