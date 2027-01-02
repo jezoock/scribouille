@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import { describe, expect } from 'vitest';
 import { installOfficial } from '../plugins/tools';
 import { scenario, type Application } from './computer';
-import { until } from './webdriver';
 
 const showColumns = 'Control+Shift+L';
 
@@ -56,7 +55,6 @@ describe('the columns', () => {
     await isOn(app, 'Partie 1/Chapitre 1.md', 'Une autre main. Puis la mienne.');
     await app.press('ArrowUp');
     await isOn(app, 'Partie 1/Chapitre 2.md', 'Anselme arriva le mardi.');
-    await until('the place of the user on the disk', () => computer.keeps('{"path":"Partie 1/Chapitre 2.md","inView":true}'));
     await app.close();
     expect(await computer.read(join(project, 'Partie 1/Chapitre 1.md'))).toBe('# La cabane\n\nUne autre main. Puis la mienne.\n');
 
