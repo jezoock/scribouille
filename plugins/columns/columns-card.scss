@@ -1,0 +1,157 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+// Out of the way at rest: the text of the page, without a box.
+columns-card {
+  display: block;
+  position: relative;
+  padding: ds.ds-spacing(3);
+  border-inline-start: 3px solid transparent;
+  border-radius: ds.ds-radius(sm);
+  color: var(--sc-color-ink-muted);
+  overflow-wrap: anywhere;
+  cursor: default;
+
+  // The family of the active card.
+  &.--lit {
+    border-inline-start-color: var(--sc-color-line);
+    background: var(--sc-color-surface);
+    color: var(--sc-color-ink);
+  }
+
+  &.--active {
+    border-inline-start-color: var(--sc-color-accent);
+    color: var(--sc-color-ink-strong);
+  }
+
+  // The bar at its side says which one is active: no ring around a whole page for who clicks or only reads.
+  &:focus-visible {
+    outline: 2px solid var(--sc-color-accent);
+    outline-offset: -2px;
+  }
+
+  @media (forced-colors: active) {
+    &.--lit {
+      border-inline-start-color: CanvasText;
+    }
+
+    &.--active {
+      border-inline-start: 6px solid Highlight;
+    }
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.columns-card__name {
+  font-size: ds.ds-token(font-size, 200);
+  font-weight: 600;
+}
+
+.columns-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 ds.ds-spacing(3);
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.columns-card__tag {
+  display: flex;
+  gap: ds.ds-spacing(1);
+  align-items: center;
+
+  &::before {
+    content: '';
+    border: 0.25rem solid var(--columns-tag);
+    border-radius: 50%;
+  }
+
+  @each $color in gray, red, orange, green, blue, purple {
+    &.--#{'' + $color} {
+      --columns-tag: var(--sc-color-tag-#{'' + $color});
+    }
+  }
+}
+
+.columns-card__note,
+.columns-card__trouble {
+  font-size: ds.ds-token(font-size, 100);
+}
+
+.columns-card__note {
+  color: var(--sc-color-ink-muted);
+  font-style: italic;
+}
+
+.columns-card__trouble {
+  margin-block: ds.ds-spacing(1);
+  padding-inline-start: ds.ds-spacing(2);
+  border-inline-start: 3px solid var(--sc-color-warning);
+  color: var(--sc-color-ink);
+}
+
+.columns-card__lines {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-block-start: ds.ds-spacing(1);
+  font-family: var(--sc-font-family-writing);
+  font-size: var(--columns-text-size);
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    white-space: pre-line;
+
+    & + p {
+      margin-block-start: ds.ds-spacing(2);
+    }
+  }
+
+  .--heading {
+    font-weight: 700;
+  }
+
+  .--level-1 {
+    font-size: 1.25em;
+  }
+
+  .--level-2 {
+    font-size: 1.125em;
+  }
+}
+
+.columns-card__page {
+  margin-block-start: ds.ds-spacing(1);
+
+  &[hidden] {
+    display: none;
+  }
+
+  km-editor {
+    --km-editor-font-size: var(--columns-text-size);
+    --km-editor-line-height: 1.6;
+    --km-content-block-gap: #{ds.ds-spacing(2)};
+  }
+
+  // The name of the card is its title. As at rest.
+  .km-editor__content {
+    :is(h1, h2, h3, h4, h5, h6) {
+      font-size: 1em;
+      line-height: inherit;
+    }
+
+    h1 {
+      font-size: 1.25em;
+    }
+
+    h2 {
+      font-size: 1.125em;
+    }
+  }
+}

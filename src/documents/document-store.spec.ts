@@ -354,6 +354,16 @@ describe('the store of the documents', () => {
       expect([onDisk(), left]).toEqual(['À moi\n', [path]]);
     });
 
+    it('forgets one that another program deleted, when nothing was typed since', async () => {
+      const one = await store.use(path);
+      backend.controls.removeEntry(path);
+      await settle();
+      expect(one.problem?.kind).toBe('gone');
+      one.release();
+      await settle();
+      expect([left, await store.save()]).toEqual([[], []]);
+    });
+
     it('forgets one that nobody took back, once the disk has its text', async () => {
       const one = await store.use(path);
       one.edit('À moi\n');

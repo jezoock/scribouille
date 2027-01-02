@@ -1,7 +1,8 @@
 import type { TextType } from 'k-meleon';
 import { screenplay } from 'k-meleon/types/screenplay';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { join, loadRewrite, protectionOf, split } from '../../src/components/sc-editor/protection';
+import { join, split } from '../../src/components/sc-editor/parts';
+import { loadRewrite, protectionOf } from '../../src/components/sc-editor/protection';
 import { declareTextType } from '../../src/plugins/text-types';
 import { lines } from './lines';
 import manifest from './plugin.json';

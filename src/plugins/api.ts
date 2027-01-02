@@ -2,7 +2,7 @@
 // `plugin.json` are in src/backend/generated.ts (`PluginManifest`).
 import type { SelectedValue, TextType } from 'k-meleon';
 import type { Git, Llm } from '../backend/backend';
-import type { DocumentType, EntryPath, Project } from '../backend/generated';
+import type { DocumentType, EntryPath, Project, Tag } from '../backend/generated';
 import type { Line } from '../components/sc-editor/rewriting';
 import type { LiveDocument } from '../documents/live-document';
 
@@ -160,6 +160,31 @@ export interface Rewritten {
   lost?: string;
 }
 
+/** An entry of the project: a document, a folder, both at once (PAR-1), or a file that is not a document. */
+export interface TreeEntry {
+  readonly kind: 'folder' | 'file';
+  /** The one of its document, when it has one. */
+  readonly path: EntryPath;
+  /** As the tree shows it: two entries of a folder never have the same. */
+  readonly name: string;
+  /** The type of its document. Null: it has none, or it cannot be read here. */
+  readonly type: DocumentType | null;
+  /** The name of the plugin that its document needs, and that is not there. */
+  readonly missingPlugin?: string;
+  /** In the order of their names. */
+  readonly tags: readonly Tag[];
+  /** In the order of the project. */
+  readonly children: readonly TreeEntry[];
+}
+
+/** The page of a document that the application put in a place of a plugin. */
+export interface DocumentPage {
+  /** Once its text is there. */
+  readonly shown: Promise<void>;
+  /** Before the document is released. */
+  remove(): void;
+}
+
 export interface Question {
   /** The question itself. */
   title: string;
@@ -194,6 +219,15 @@ export interface PluginApi {
   readonly documents: {
     /** The document at this path, once it is read: the same text, autosave and problem as in the tabs. Release it after. Rejects when it cannot be read. */
     use(path: EntryPath): Promise<LiveDocument>;
+    /** The one in front in the text, seen or not. Undefined: there is none. */
+    readonly front: EntryPath | undefined;
+    /** Leaves the view for the text, with this document in front and the keyboard in it. */
+    show(path: EntryPath): void;
+    /**
+     * Puts the page of a document that `use` gave in an empty element: its text as the editor shows it, as high as it is, without a
+     * scroller. It follows the document. For now, it is only to be read, and the plugin says itself when the document has a `problem`.
+     */
+    mount(element: HTMLElement, document: LiveDocument, options: { readonly: true }): DocumentPage;
     /** Saves everything, before something else reads the files. False: something could not be saved, and the user sees what. Never from `save()` of a view. */
     saveAll(): Promise<boolean>;
   };
@@ -202,6 +236,8 @@ export interface PluginApi {
   readonly entries: {
     /** The name of an entry as the tree shows it: a document has no extension. */
     nameOf(path: EntryPath): string;
+    /** Those at the root of the project, with all they hold, as the disk has them now. */
+    tree(): Promise<TreeEntry[]>;
     /** Creates a document, which the tree then shows. Rejects with `alreadyExists` when something has this path. */
     create(path: EntryPath, text: string): Promise<void>;
     /**

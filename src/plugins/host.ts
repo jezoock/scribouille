@@ -1,11 +1,13 @@
 // The plugins of the window: which ones are ready, and what they are given. See docs/plugins.md.
 import type { Backend } from '../backend/backend';
+import { BackendError } from '../backend/errors';
 import type { Plugin, PluginManifest, Project } from '../backend/generated';
 import { isMac, isPressed } from '../components/keys';
 import { setPluginTypes } from '../document-types';
 import { RunningPlugin, type Surroundings } from './plugin';
 import { findShortcuts, pointKey, type PluginShortcut } from './shortcuts';
 import { declareTextType } from './text-types';
+import { namedTree } from './tree';
 
 /** How the files of the plugins are loaded. A test gives its own. */
 export type PluginLoader = Pick<Surroundings, 'importModule' | 'addStyle' | 'patience'>;
@@ -37,7 +39,7 @@ export const pageLoader: PluginLoader = {
 };
 
 export type HostOptions = Pick<Surroundings, 'documents' | 'confirm' | 'announce' | 'report' | 'openSettings'> & {
-  backend: Pick<Backend, 'llm' | 'git'>;
+  backend: Pick<Backend, 'documents' | 'tags' | 'llm' | 'git'>;
   entries: Pick<Surroundings['entries'], 'create'>;
 } & Partial<PluginLoader>;
 
@@ -79,11 +81,19 @@ export class PluginHost {
         return project();
       },
       onProject: listener => add(listeners, listener),
-      entries: { ...this.options.entries, onChange: listener => add(entriesListeners, listener) },
+      entries: { ...this.options.entries, tree: () => this.readTree(), onChange: listener => add(entriesListeners, listener) },
     };
     for (const manifest of ready) this.plugins.set(manifest.id, new RunningPlugin(manifest, around));
     this.shortcuts = findShortcuts([...this.plugins.values()]);
     await Promise.all([...this.plugins.values()].map(plugin => plugin.declare()));
+  }
+
+  private async readTree() {
+    if (!this.openProject) throw new BackendError({ code: 'projectNotOpen' });
+    const { id } = this.openProject;
+    const { documents, tags } = this.options.backend;
+    // Without the tags when they cannot be read, as the tree, which says why.
+    return namedTree(...(await Promise.all([documents.tree(id), tags.list(id).catch(() => undefined)])));
   }
 
   /** A plugin that is ready. */

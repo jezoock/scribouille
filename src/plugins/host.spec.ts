@@ -45,7 +45,7 @@ const start = async (plugins: Plugin[], modules: Record<string, Activate | undef
   const confirm = vi.fn(async () => true);
   const report = vi.fn();
   const openSettings = vi.fn();
-  const documents = { use: vi.fn(), saveAll: vi.fn(async () => true) };
+  const documents = { use: vi.fn(), front: undefined, show: vi.fn(), saveAll: vi.fn(async () => true) };
   const entries = { create: vi.fn(async () => {}) };
   const host = new PluginHost({
     backend,

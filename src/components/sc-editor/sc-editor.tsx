@@ -11,7 +11,7 @@ import type { EntryCreatedDetail, ErrorDetail } from '../../zones';
 import { IconButton } from '../icon-button';
 import { untilSeen, watchKeyboard } from '../keyboard';
 import { ariaKeys, isMac, keyLabel } from '../keys';
-import { split } from './protection';
+import { split } from './parts';
 import { ariaClose, closeLabel, editorCommandOf } from './shortcuts';
 import { loadTabs, saveTabs, tabNames, type StoredTabs } from './tabs';
 import { TextPanel, type EditorOfPanels } from './text-panel';
