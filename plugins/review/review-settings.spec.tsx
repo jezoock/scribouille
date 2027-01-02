@@ -118,8 +118,8 @@ describe('review-settings', () => {
   it('says that the program of the command is gone', async () => {
     const backend = createSimulation();
     await backend.llm.chooseCommand([]);
-    vi.spyOn(backend.llm, 'providers').mockResolvedValue([{ id: 'custom', available: false }]);
+    vi.spyOn(backend.llm, 'providers').mockResolvedValue([{ id: 'custom', available: false, service: null }]);
     const { root } = await mount(backend);
-    for (const text of [texts.commandGone, texts.noArgument, fr.programGone(fr.programs.custom), fr.noProgram]) expect(root.textContent).toContain(text);
+    for (const text of [texts.commandGone, texts.noArgument, fr.programGone('custom'), fr.noProgram]) expect(root.textContent).toContain(text);
   });
 });

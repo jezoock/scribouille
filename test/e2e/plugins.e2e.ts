@@ -339,7 +339,7 @@ describe('the plugins', () => {
       await app.sees('sc-settings-plugins', texts.none);
       expect(github.requests()).toEqual([]);
       await app.click('sc-settings-plugins [data-action="catalogue"]');
-      await app.sees(theirs('p'), 'Il peut aussi lancer votre programme d’IA sur cet ordinateur.');
+      await app.sees(theirs('p'), 'Il peut aussi confier un texte au programme ou au service en ligne d’IA que vous choisissez.');
       expect(github.requests()).toEqual(['/catalogue.json']);
       await changes(app, texts.wasInstalled('Essai', '1.0.0'), () => app.click(theirs('[data-action="install"]')));
       expect(github.requests().sort()).toEqual(['main.js', 'plugin.json', 'plugin.json.sig', 'style.css'].map(file => `/sample/1.0.0/${file}`));

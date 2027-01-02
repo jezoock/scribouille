@@ -91,6 +91,9 @@ pub struct SettingsFile {
     pub custom_command: Option<CustomCommand>,
     #[serde(default)]
     pub last_project: Option<ProjectId>,
+    /// The online services: see `llm::online`, which accepts any form of it. Never a key.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub services: Value,
     /// The last one first.
     #[serde(default)]
     pub recent_projects: Vec<RecentProject>,
@@ -138,6 +141,7 @@ impl Default for SettingsFile {
             preferences: SavedPreferences::default(),
             custom_command: None,
             last_project: None,
+            services: Value::Null,
             recent_projects: Vec::new(),
             other: Map::new(),
         }
@@ -151,7 +155,7 @@ pub struct SettingsStore {
     folder: PathBuf,
     /// Held from the reading to the writing of a change.
     changing: Mutex<()>,
-    /// Held while the user is asked for the custom command.
+    /// Held while the user is asked for the custom command, or for the key of a service.
     pub asking: Mutex<()>,
 }
 

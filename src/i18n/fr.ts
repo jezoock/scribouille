@@ -26,7 +26,7 @@ const pluginRefused = (reason: PluginRefusal) => (pluginRefusals[reason.code] as
 
 /** What the native code of a plugin does, after "Il peut aussi". */
 const pluginNeeds: Record<PluginNeed, string> = {
-  llm: 'lancer votre programme d’IA sur cet ordinateur',
+  llm: 'confier un texte au programme ou au service en ligne d’IA que vous choisissez',
   git: 'synchroniser le projet avec GitHub',
   music: 'lire les fichiers audio que vous choisissez',
 };
@@ -72,6 +72,7 @@ const errors: ErrorTexts = {
   llmBusy: () => 'Une demande est déjà en cours.',
   llmTimedOut: () => 'Ce programme n’a pas répondu à temps.',
   llmFailed: ({ detail }) => `Ce programme a échoué\u00a0: ${detail}`,
+  llmRefused: ({ detail }) => `Ce service en ligne n’a pas répondu\u00a0: ${detail || 'il ne dit pas pourquoi.'}`,
 
   gitUnavailable: () => 'Git n’est pas installé sur cet ordinateur. Installez-le (git-scm.com), puis relancez Scribouille.',
   gitTooOld: ({ version }) => `Git est trop ancien sur cet ordinateur (${version})\u00a0: il faut la version 2.38 ou une plus récente.`,

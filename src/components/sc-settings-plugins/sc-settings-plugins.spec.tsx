@@ -93,7 +93,9 @@ describe('sc-settings-plugins', () => {
     expect(mine('columns')!.textContent).toContain('Le plugin columns');
     expect(mine('columns')!.textContent).toContain('version 1.0.0');
     expect(mine('columns')!.textContent).toContain('Ce que fait columns.');
-    expect(mine('columns')!.textContent).toContain('Il peut aussi lancer votre programme d’IA sur cet ordinateur et synchroniser le projet avec GitHub.');
+    expect(mine('columns')!.textContent).toContain(
+      'Il peut aussi confier un texte au programme ou au service en ligne d’IA que vous choisissez et synchroniser le projet avec GitHub.',
+    );
     const switches = ['columns', 'music', 'late'].map(id => mine(id)!.querySelector('[role="switch"]'));
     expect(switches.map(found => found && [found.getAttribute('aria-checked'), found.textContent])).toEqual([
       ['true', 'Activé Le plugin columns'],

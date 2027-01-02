@@ -79,7 +79,9 @@ mod tests {
     use crate::error::Error;
     use crate::git::{Conflict, ConflictKind, GitLimit, GitStatus, OtherVersion, SyncProgress, SyncStep};
     use crate::ipc::{self, results, CLOSE_REQUESTED, COMMANDS, PROJECT_CHANGED};
-    use crate::llm::{Choice, CustomCommand, Provider, ProviderId, RunEvent, RunId};
+    use crate::llm::{
+        Choice, CustomCommand, Provider, ProviderId, RunEvent, RunId, ServiceModel, ServiceRefusal, ServiceState,
+    };
     use crate::path::EntryPath;
     use crate::plugins::manifest::Manifest;
     use crate::plugins::{AvailablePlugin, Need, Plugin, PluginState, Refusal};
@@ -226,11 +228,30 @@ mod tests {
             tag_delete: [()],
             tag_assign: [()],
             llm_providers: [vec![
-                Provider { id: ProviderId::Claude, available: true },
-                Provider { id: ProviderId::Codex, available: false },
-                Provider { id: ProviderId::Antigravity, available: false },
-                Provider { id: ProviderId::Ollama, available: true },
-                Provider { id: ProviderId::Custom, available: false },
+                Provider { id: ProviderId::Claude, available: true, service: None },
+                Provider { id: ProviderId::Codex, available: false, service: None },
+                Provider { id: ProviderId::Antigravity, available: false, service: None },
+                Provider { id: ProviderId::Ollama, available: true, service: None },
+                Provider { id: ProviderId::Custom, available: false, service: None },
+                Provider {
+                    id: ProviderId::Anthropic,
+                    available: true,
+                    service: Some(ServiceState {
+                        supported: true,
+                        has_key: true,
+                        model: Some("m1".into()),
+                        models: vec![
+                            ServiceModel { id: "m1".into(), name: "Modèle 1".into(), limit: Some(64_000) },
+                            ServiceModel { id: "m2".into(), name: "Modèle 2".into(), limit: None },
+                        ],
+                    }),
+                },
+                Provider {
+                    id: ProviderId::OpenAi,
+                    available: false,
+                    service: Some(ServiceState { supported: true, ..ServiceState::default() }),
+                },
+                Provider { id: ProviderId::Mistral, available: false, service: Some(ServiceState::default()) },
             ]],
             llm_run: [RunId("1".into())],
             llm_cancel: [()],
@@ -246,6 +267,10 @@ mod tests {
                 Some(CustomCommand { program: "/usr/bin/llm".into(), arguments: vec![] }),
                 None
             ],
+            llm_save_key: [true],
+            llm_remove_key: [()],
+            llm_read_models: [()],
+            llm_choose_model: [()],
             git_status: [
                 GitStatus::Unavailable { outdated: None },
                 GitStatus::Unavailable { outdated: Some("2.34.1".into()) },
@@ -392,6 +417,11 @@ mod tests {
             Error::LlmTimedOut { provider },
             Error::LlmFailed {
                 provider,
+                detail: detail(),
+            },
+            Error::LlmRefused {
+                provider: ProviderId::OpenAi,
+                reason: ServiceRefusal::Credit,
                 detail: detail(),
             },
             Error::GitUnavailable,

@@ -7,11 +7,11 @@ import './review-actions';
 
 const target: Target = { text: 'Il pleut.', type: 'markdown', words: 2, inCode: false };
 const providers: Provider[] = [
-  { id: 'claude', available: true },
-  { id: 'codex', available: false },
-  { id: 'custom', available: false },
+  { id: 'claude', available: true, service: null },
+  { id: 'codex', available: false, service: null },
+  { id: 'custom', available: false, service: null },
 ];
-const command: Provider[] = [{ id: 'custom', available: true }];
+const command: Provider[] = [{ id: 'custom', available: true, service: null }];
 
 // The keyboard, the focus and the clicks elsewhere need a real page: review.browser.ts.
 describe('review-actions', () => {

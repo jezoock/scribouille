@@ -153,7 +153,7 @@ describe('the choice of an action', () => {
   });
 
   it('says that no program is installed', async () => {
-    backend.llm.providers = async () => (['claude', 'codex', 'antigravity', 'ollama', 'custom'] as const).map(id => ({ id, available: false }));
+    backend.llm.providers = async () => (['claude', 'codex', 'antigravity', 'ollama', 'custom'] as const).map(id => ({ id, available: false, service: null }));
     await start({ 'Un.md': one }, null);
     await open('Un.md');
     await shortcut();
@@ -169,7 +169,7 @@ describe('the choice of an action', () => {
     await start({ 'Un.md': one }, 'codex');
     await open('Un.md');
     await shortcut();
-    await expect.poll(() => panel()?.textContent).toContain(texts.programGone('Codex'));
+    await expect.poll(() => panel()?.textContent).toContain(texts.programGone('codex'));
   });
 
   it('says what would be sent, keeps the selection in sight, and gives it back', async () => {

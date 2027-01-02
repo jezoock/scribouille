@@ -11,12 +11,16 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use super::events::Format;
+use super::online::services::SERVICES;
 use super::prompt::{self, Guard};
 use super::ProviderId;
 
 impl ProviderId {
-    /// In the order of the contract.
-    pub const ALL: [Self; 5] = [Self::Claude, Self::Codex, Self::Antigravity, Self::Ollama, Self::Custom];
+    /// In the order of the contract: the programs, then the services.
+    pub fn all() -> impl Iterator<Item = Self> {
+        let programs = [Self::Claude, Self::Codex, Self::Antigravity, Self::Ollama, Self::Custom];
+        programs.into_iter().chain(SERVICES.iter().map(|service| service.id))
+    }
 
     /// The name of the program, but for the command of the user.
     pub fn program(self) -> Option<&'static str> {
@@ -25,7 +29,7 @@ impl ProviderId {
             Self::Codex => Some("codex"),
             Self::Antigravity => Some("agy"),
             Self::Ollama => Some("ollama"),
-            Self::Custom => None,
+            _ => None,
         }
     }
 
@@ -34,7 +38,7 @@ impl ProviderId {
             Self::Claude => Format::Claude,
             Self::Codex => Format::Codex,
             Self::Antigravity => Format::Antigravity,
-            Self::Ollama | Self::Custom => Format::Text,
+            _ => Format::Text,
         }
     }
 
@@ -43,8 +47,8 @@ impl ProviderId {
             Self::Codex => Guard::Skills,
             Self::Antigravity => Guard::Paths,
             Self::Ollama => Guard::Media,
-            // Claude Code has an option for its own.
-            Self::Claude | Self::Custom => Guard::None,
+            // Claude Code has an option for its own, and a service gives a meaning to no character.
+            _ => Guard::None,
         }
     }
 
@@ -112,7 +116,7 @@ impl ProviderId {
                 "--disable-slash-commands",
             ],
             Self::Ollama => &["run", "--nowordwrap", "--hidethinking"],
-            Self::Custom => &[],
+            _ => &[],
         }
     }
 
@@ -166,7 +170,7 @@ impl ProviderId {
             Self::Codex => [("CODEX_EXEC_SERVER_URL", "none")].map(constant).into(),
             Self::Antigravity => [("AGY_CLI_DISABLE_AUTO_UPDATE", "true")].map(constant).into(),
             Self::Ollama => [("OLLAMA_NOHISTORY", "1")].map(constant).into(),
-            Self::Custom => Vec::new(),
+            _ => Vec::new(),
         }
     }
 
@@ -207,6 +211,8 @@ impl ProviderId {
             Self::Ollama => &["OLLAMA_*"],
             // The user chose this program and accepted to run it: it works as in a terminal.
             Self::Custom => &["*"],
+            // Nothing runs for a service.
+            _ => &[],
         }
     }
 
@@ -405,7 +411,7 @@ mod tests {
 
     #[test]
     fn llm_the_arguments_can_go_through_a_command_file() {
-        for argument in ProviderId::ALL.iter().flat_map(|provider| provider.arguments()) {
+        for argument in ProviderId::all().flat_map(|provider| provider.arguments()) {
             assert!(
                 !argument.contains(['"', '%', '\n', '\r', '!', '^', '&', '|', '<', '>']),
                 "{argument}"

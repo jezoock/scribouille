@@ -73,6 +73,23 @@ const states: Record<string, () => Promise<unknown>> = {
     await click('[data-action="command"]');
     await appears('review-settings textarea');
   },
+  'the key of an online service, that is refused': async () => {
+    await mount();
+    await click('[data-settings]');
+    await click('#sc-settings-tab-review--program');
+    await click('[data-service="openai"] [data-action="key"]');
+    await userEvent.fill(await appears('[data-service="openai"] input'), 'sk-12345678');
+    backend.llm.saveKey = () => Promise.reject({ code: 'llmRefused', provider: 'openai', reason: 'key', detail: '' });
+    await click('[data-service="openai"] [data-action="save"]');
+    await expect.poll(() => query('[data-failure="openai"]')?.textContent).toContain('OpenAI');
+  },
+  'an online service with its model': async () => {
+    await mount();
+    await backend.llm.saveKey('mistral', 'sk-12345678');
+    await click('[data-settings]');
+    await click('#sc-settings-tab-review--program');
+    await appears('[data-service="mistral"] select');
+  },
 };
 
 afterEach(() => document.body.replaceChildren());

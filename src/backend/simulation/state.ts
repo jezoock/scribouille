@@ -1,5 +1,5 @@
 import { BackendError } from '../errors';
-import type { AvailablePlugin, CommandError, Conflict, LlmChoice, Plugin, Preferences, Project, ProjectChange } from '../generated';
+import type { AvailablePlugin, CommandError, Conflict, LlmChoice, Plugin, Preferences, Project, ProjectChange, ProviderId, ServiceState } from '../generated';
 import { Disk, type Content } from './disk';
 import { isEntryPath } from './paths';
 import { defaultPreferences } from '../../preferences';
@@ -39,6 +39,10 @@ export class State {
   last?: Folder;
   preferences: Preferences = defaultPreferences;
   choice: LlmChoice = { provider: null, customCommand: null };
+  /** The online services that have a key. */
+  services: Partial<Record<ProviderId, ServiceState>> = {};
+  /** Whether the system can keep a key. */
+  hasKeychain = true;
   plugins: Plugin[] = [];
   /** What the catalogue has, and what the page got of it. */
   catalogue: AvailablePlugin[] = [];
@@ -52,6 +56,8 @@ export class State {
   nextDialogCancelled = false;
   nextError?: CommandError;
   nextRun: RunScript = {};
+  /** What the next check of a key waits for. */
+  nextCheck?: Promise<void>;
   nextConflicts: Conflict[] = [];
   /** The versions of the other side of these conflicts, when a test gives some. */
   nextTheirs = new Map<string, Content>();

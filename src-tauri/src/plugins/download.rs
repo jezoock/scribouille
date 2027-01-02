@@ -3,8 +3,9 @@
 
 use std::io::Read;
 use std::time::Duration;
-use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::Agent;
+
+use crate::network;
 
 /// The folder `catalogue/` of the repository, as GitHub gives its files.
 const GITHUB: &str = "https://raw.githubusercontent.com/jezoock/scribouille/main/catalogue/";
@@ -14,7 +15,6 @@ const GITHUB: &str = "https://raw.githubusercontent.com/jezoock/scribouille/main
 #[cfg(feature = "test-plugin-key")]
 const OF_THE_TESTS: &str = "SCRIBOUILLE_TEST_CATALOGUE";
 
-const TO_CONNECT: Duration = Duration::from_secs(15);
 /// For a small file. A larger one has what a slow connection takes, and no more: the settings stay locked until then.
 const TO_ANSWER: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 20 });
 const BYTES_A_SECOND: u64 = 50_000;
@@ -47,22 +47,7 @@ impl Source {
     }
 
     pub fn connect(&self) -> Connection<'_> {
-        let is_github = self.0 == GITHUB;
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::NativeTls)
-            // The authorities of the system.
-            .root_certs(RootCerts::PlatformVerifier)
-            .build();
-        let mut config = Agent::config_builder()
-            .https_only(is_github)
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .tls_config(tls)
-            .user_agent("scribouille")
-            .timeout_connect(Some(TO_CONNECT));
-        if !is_github {
-            config = config.proxy(None);
-        }
+        let config = network::agent(self.0 != GITHUB);
         Connection {
             source: &self.0,
             agent: config.build().into(),

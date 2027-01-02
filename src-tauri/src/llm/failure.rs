@@ -73,7 +73,7 @@ pub fn is_signed_out(provider: ProviderId, message: &str) -> bool {
         ProviderId::Antigravity => ["authentication failed", "authentication required"]
             .iter()
             .any(|text| message.contains(text)),
-        ProviderId::Ollama | ProviderId::Custom => false,
+        _ => false,
     }
 }
 

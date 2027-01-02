@@ -61,6 +61,15 @@ commands! {
     /// Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
     /// command and the LLM to use. Null when the user gives up, or when another call is asking.
     llm::choose_command as llm_choose_command(arguments: Vec<String>) -> Option<CustomCommand>;
+    /// Keeps the key of an online service in the keychain of the system, after a native confirmation and once the service has given the
+    /// models that it can use. False when the user refuses, or when another call is asking. No command gives a key back.
+    llm::save_key as llm_save_key(provider: ProviderId, key: String) -> bool;
+    /// Removes the key of a service, and what was chosen with it.
+    llm::remove_key as llm_remove_key(provider: ProviderId) -> ();
+    /// Asks the service for its models again. The one that was chosen stays when it is still there.
+    llm::read_models as llm_read_models(provider: ProviderId) -> ();
+    /// Chooses a model of the list, and its service as the LLM to use.
+    llm::choose_model as llm_choose_model(provider: ProviderId, model: String) -> ();
 
     /// The state of the repository of the project, without a network request.
     git::status as git_status(project: ProjectId) -> GitStatus;

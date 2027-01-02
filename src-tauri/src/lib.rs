@@ -8,6 +8,7 @@ pub mod git;
 pub mod ipc;
 pub mod llm;
 pub mod machine;
+pub mod network;
 pub mod order;
 pub mod page;
 pub mod pairs;

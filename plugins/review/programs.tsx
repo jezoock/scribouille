@@ -2,11 +2,17 @@ import { FunctionalComponent, h } from '@stencil/core';
 import type { Provider, ProviderId } from '../../src/backend/generated';
 import { fr as texts } from './fr';
 
-/** The programs to show: the custom command only when it can run. */
-export const knownPrograms = (providers: Provider[] = []) => providers.filter(({ id, available }) => available || id !== 'custom');
+/** The programs to show: the custom command and the online services only when they can run. */
+export const knownPrograms = (providers: Provider[] = []) => providers.filter(({ id, available, service }) => available || (id !== 'custom' && !service));
 
 /** The program that the user chose, if it can run. */
 export const currentProgram = (providers: Provider[] = [], chosen: ProviderId | null) => providers.find(({ id, available }) => available && id === chosen)?.id;
+
+/** The name of the model that an online service uses. */
+export const modelOf = (providers: Provider[] = [], id: ProviderId) => {
+  const service = providers.find(provider => provider.id === id)?.service;
+  return service?.models.find(model => model.id === service.model)?.name;
+};
 
 interface Props {
   providers: Provider[];
@@ -19,6 +25,10 @@ interface Props {
 export const Programs: FunctionalComponent<Props> = ({ providers, chosen, onChoose }) => {
   const known = knownPrograms(providers);
   const current = currentProgram(known, chosen);
+  const describe = (id: ProviderId) => {
+    const model = modelOf(known, id);
+    return model ? `${texts.model(model)} ${texts.destinations[id]}` : texts.destinations[id];
+  };
   const first = current ?? known.find(({ available }) => available)?.id;
   return (
     <ul key="programs" class="review-choices">
@@ -37,7 +47,7 @@ export const Programs: FunctionalComponent<Props> = ({ providers, chosen, onChoo
                 {texts.programs[id]}
                 {id === current && <em> ({texts.currentProgram})</em>}
               </strong>
-              <span>{texts.destinations[id]}</span>
+              <span>{describe(id)}</span>
             </button>
           ) : (
             <div class="review-choice --missing" data-program={id}>

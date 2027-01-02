@@ -9,7 +9,7 @@ const texts = fr.settings;
 
 type Section = 'program' | 'command';
 
-/** The settings of the review: the program that does it, and the custom command. */
+/** The settings of the review: the program that does it, the custom command, and the online services. */
 @Component({
   tag: 'review-settings',
   styleUrls: ['choices.scss', 'review-settings.scss'],
@@ -138,7 +138,7 @@ export class ReviewSettings {
     const isKnown = knownPrograms(providers).some(({ available }) => available);
     const isGone = provider && !currentProgram(providers, provider);
     return [
-      isGone && <p key="gone">{fr.programGone(fr.programs[provider])}</p>,
+      isGone && <p key="gone">{fr.programGone(provider)}</p>,
       !isKnown && <p key="none">{fr.noProgram}</p>,
       <Programs providers={providers} chosen={provider} onChoose={id => this.choose(id)} />,
     ];
@@ -198,6 +198,17 @@ export class ReviewSettings {
     ];
   }
 
+  private renderServices() {
+    const services = this.providers?.filter(({ service }) => service) ?? [];
+    if (!services.some(({ service }) => service!.supported)) return <p class="sc-settings__note">{fr.services.unsupported}</p>;
+    return [
+      <p key="intro">{fr.services.intro}</p>,
+      services.map(provider => (
+        <review-service key={provider.id} api={this.api} dialog={this.dialog} provider={provider} onReviewServiceChange={() => this.read()}></review-service>
+      )),
+    ];
+  }
+
   render() {
     return (
       <Host>
@@ -211,6 +222,12 @@ export class ReviewSettings {
           {this.renderCommand()}
           <Failure name="command" text={this.failures.command} />
         </section>
+        {this.providers && (
+          <section class="sc-settings__section">
+            <h3>{fr.services.title}</h3>
+            {this.renderServices()}
+          </section>
+        )}
         <p class="ds-visually-hidden" role="status">
           {this.announcement}
         </p>

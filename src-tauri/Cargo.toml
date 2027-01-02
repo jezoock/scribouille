@@ -42,7 +42,7 @@ uuid = { version = "1", features = ["v4"] }
 # Already there for the icons of Tauri.
 base64 = "0.23"
 minisign-verify = "0.2"
-# With the TLS of the system and its authorities: the smallest of all.
+# For the online services of the domain LLM too. With the TLS of the system and its authorities: the smallest of all.
 ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 
 # LLM.
@@ -58,7 +58,7 @@ tauri-plugin-mplay3r = { git = "https://github.com/jezoock/mPlay3r", tag = "v0.3
 rustix = { version = "1", features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 minisign = "0.7"

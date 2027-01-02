@@ -271,11 +271,15 @@ mod tests {
             ("llm_choice", "llm"),
             ("llm_choose", "llm"),
             ("llm_choose_command", "llm"),
+            ("llm_save_key", "llm"),
+            ("llm_remove_key", "llm"),
+            ("llm_read_models", "llm"),
+            ("llm_choose_model", "llm"),
             ("git_status", "git"),
         ] {
             let answer = page.invoke(
                 command,
-                json!({ "run": "1", "project": "p1", "provider": "claude", "arguments": [] }),
+                json!({ "run": "1", "project": "p1", "provider": "claude", "arguments": [], "key": "k", "model": "m" }),
             );
             assert_eq!(answer, Err(json!({ "code": "asleep", "need": need })), "{command}");
         }

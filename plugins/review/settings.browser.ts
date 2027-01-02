@@ -83,6 +83,75 @@ describe('the settings of the review', () => {
     await expect.poll(() => query('review-actions')?.textContent).toContain(texts.with('custom'));
   });
 
+  it('take the key of an online service and its model with the keyboard alone, and forget the key at once', async () => {
+    const service = (selector: string) => `[data-service="anthropic"] ${selector}`;
+    const key = 'sk-une-cle-de-test';
+    await open();
+    await tabTo(service('[data-action="key"]'));
+    await type('{Enter}');
+    await hasFocus(service('input'));
+    expect(find<HTMLInputElement>(service('input')).type).toBe('password');
+    // Nothing is sent without a key.
+    await type('{Enter}');
+    expect(find(service('[role="alert"]')).textContent).toBe(texts.services.missing);
+
+    // The user refuses, then the service.
+    const inPage = () => document.documentElement.outerHTML.includes(key) || [...document.querySelectorAll('input')].some(({ value }) => value.includes(key));
+    backend.controls.cancelNextDialog();
+    await type(`${key}{Enter}`);
+    await expect.poll(inPage).toBe(false);
+    await hasFocus(service('input'));
+    expect(find(service('[role="alert"]')).textContent).toBe('');
+    const { saveKey } = backend.llm;
+    backend.llm.saveKey = async () => Promise.reject({ code: 'llmRefused', provider: 'anthropic', reason: 'key', detail: '' });
+    await type(`${key}{Enter}`);
+    await expect.poll(() => find(service('[role="alert"]')).textContent).toMatch(/^Anthropic refuse cette clé/);
+    await hasFocus(service('input'));
+    backend.llm.saveKey = saveKey;
+
+    // While it is checked, the settings stay there and say so.
+    const release = backend.controls.holdNextCheck();
+    await type(`${key}{Enter}`);
+    await expect.poll(() => find(service('[role="status"]')).textContent).toBe(texts.services.checking('anthropic'));
+    expect(inPage()).toBe(false);
+    await type('{Escape}');
+    expect(dialog()).not.toBeNull();
+    release();
+
+    await hasFocus(service('select'));
+    expect(find(service('[role="status"]')).textContent).toBe(texts.services.saved);
+    expect((await backend.llm.choice()).provider).toBeNull();
+    await userEvent.selectOptions(find<HTMLSelectElement>(service('select')), 'Petit modèle');
+    await expect.poll(() => find('[data-program="anthropic"]').textContent).toContain(texts.model('Petit modèle'));
+    expect(find('[data-program="anthropic"]').getAttribute('aria-current')).toBe('true');
+    expect(find(service('[role="status"]')).textContent).toBe(texts.services.chosen('anthropic', 'Petit modèle'));
+
+    // Beside the text, with its model.
+    await type('{Escape}');
+    await isClosed();
+    await type('{Control>}{Shift>}K{/Shift}{/Control}');
+    await expect.poll(() => query('review-actions')?.textContent).toContain(texts.with('anthropic', 'Petit modèle'));
+    expect(query('review-actions')!.textContent).toContain(texts.destinations.anthropic);
+    expect(inPage()).toBe(false);
+
+    // Without its key, nothing else takes its place.
+    await type('{Escape}');
+    await hasFocus(content);
+    await open();
+    await tabTo(service('[data-action="remove"]'));
+    await type('{Enter}');
+    await hasFocus(service('[data-action="key"]'));
+    expect(query('[data-program="anthropic"]')).toBeNull();
+    expect(query('[data-program][aria-current]')).toBeNull();
+  });
+
+  it('say that a system without a keychain has no online service', async () => {
+    backend.controls.removeKeychain();
+    await open();
+    await expect.poll(() => find('review-settings').textContent).toContain(texts.services.unsupported);
+    expect(query('review-service')).toBeNull();
+  });
+
   it('stay there while the native dialogs are open', async () => {
     let answer!: () => void;
     backend.llm.chooseCommand = () => new Promise(resolve => (answer = () => resolve(null)));
@@ -126,6 +195,11 @@ describe('the settings of the review', () => {
     expect(dialog()!.scrollWidth).toBeLessThanOrEqual(dialog()!.clientWidth);
     // The spaces are kept.
     expect(find('review-settings dd:last-child').innerText).toBe(' une  phrase ');
+    // The form of a key too.
+    await userEvent.click(find('[data-service="anthropic"] [data-action="key"]'));
+    await hasFocus('[data-service="anthropic"] input');
+    expect(dialog()!.scrollWidth).toBeLessThanOrEqual(dialog()!.clientWidth);
+    expect(find('.sc-settings__panel:not([hidden])').scrollWidth).toBeLessThanOrEqual(find('.sc-settings__panel:not([hidden])').clientWidth);
     await userEvent.click(find('sc-settings [data-answer="cancel"]'));
     await isClosed();
   });

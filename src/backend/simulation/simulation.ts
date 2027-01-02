@@ -31,6 +31,10 @@ export interface Controls {
   failNext(error: CommandError): void;
   /** What the next run of an LLM does. */
   scriptNextRun(script: RunScript): void;
+  /** The next check of a key waits until the function given back is called. */
+  holdNextCheck(): () => void;
+  /** The system has no keychain. */
+  removeKeychain(): void;
   /** The next synchronisation ends with these documents in conflict. By default, both sides changed them. `theirs`: the other
    * version of each, when a test needs one of its own. */
   conflictNextSync(paths: string[], kind?: ConflictKind, theirs?: Record<string, Content>): void;
@@ -98,6 +102,12 @@ export const createSimulation = ({ pace = 60 } = {}): Simulation => {
         state.nextConflicts = paths.map(path => ({ path, kind }));
         state.nextTheirs = new Map(Object.entries(theirs));
       },
+      holdNextCheck: () => {
+        let release = () => {};
+        state.nextCheck = new Promise(resolve => (release = resolve));
+        return release;
+      },
+      removeKeychain: () => void (state.hasKeychain = false),
       holdNextSync: () => {
         let release = () => {};
         state.nextHold = new Promise(resolve => (release = resolve));
