@@ -119,6 +119,14 @@ describe('review-service', () => {
     expect(find('option')!.textContent).toContain(texts.noModel);
   });
 
+  it('sees that a key went away by another hand', async () => {
+    const { backend, service } = await mount(await ready('openai'));
+    await backend.llm.removeKey('openai');
+    await service('openai').click('refresh');
+    expect(service('openai').said()[1]).toBe(fr.programGone('openai'));
+    expect(service('openai').find('select')).toBeNull();
+  });
+
   it('forgets a key that is removed', async () => {
     const { backend, root, service, chosen } = await mount(await ready('anthropic'));
     await service('anthropic').click('remove');

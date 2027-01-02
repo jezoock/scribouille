@@ -116,7 +116,11 @@ describe('the settings of the review', () => {
     expect(inPage()).toBe(false);
     await type('{Escape}');
     expect(dialog()).not.toBeNull();
-    await userEvent.click(find(service('[data-action="cancel"]')));
+    // It cannot be given up any more.
+    const cancel = find(service('[data-action="cancel"]'));
+    expect(cancel.closest('[aria-disabled]')?.getAttribute('aria-disabled')).toBe('true');
+    cancel.click();
+    await new Promise(requestAnimationFrame);
     expect(query(service('input'))).not.toBeNull();
     release();
 

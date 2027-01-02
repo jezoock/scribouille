@@ -61,10 +61,11 @@ export class ReviewService {
     this.dialog.setBusy(true);
     try {
       await work();
-      this.reviewServiceChange.emit();
     } catch (reason) {
       this.fail(reason, context);
     }
+    // After a failure too: the key may have gone by another hand.
+    this.reviewServiceChange.emit();
     this.dialog.setBusy(false);
     this.waiting = undefined;
   }
