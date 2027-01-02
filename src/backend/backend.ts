@@ -79,6 +79,10 @@ export interface Llm {
   choice(): Promise<LlmChoice>;
   choose(provider: ProviderId): Promise<void>;
   chooseCommand(arguments_: string[]): Promise<CustomCommand | null>;
+  saveKey(service: ProviderId, key: string): Promise<boolean>;
+  removeKey(service: ProviderId): Promise<void>;
+  readModels(service: ProviderId): Promise<void>;
+  chooseModel(service: ProviderId, model: string): Promise<void>;
 }
 
 export interface Git {

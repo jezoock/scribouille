@@ -1,10 +1,11 @@
-//! The LLM programs of the machine: `docs/llm.md` describes how they are found and run.
+//! The LLMs: the programs of the machine, and the online services (`online`). `docs/llm.md` describes how they are found and run.
 
 mod answer;
 mod choice;
 mod events;
 mod failure;
 mod ollama;
+mod online;
 mod programs;
 mod prompt;
 mod run;
@@ -26,11 +27,14 @@ use crate::error::{Error, Result};
 use crate::machine::{self, Machine};
 use crate::page;
 use crate::process::Stop;
-use run::{Command, Options};
+use online::Online;
+use run::{Command, Engine, Options};
 
 pub use choice::{choice, choose, choose_command, Choice, CustomCommand};
+pub use online::request::ServiceRefusal;
+pub use online::{choose_model, read_models, remove_key, save_key, ServiceModel, ServiceState};
 
-/// An LLM program. The page names it so, and never by a program or its arguments.
+/// An LLM. The page names it so, and never by a program, its arguments or an address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -41,14 +45,21 @@ pub enum ProviderId {
     Ollama,
     /// The command of the user: see `llm_choose_command`.
     Custom,
+    /// From here, the online services: see `online::services`.
+    Anthropic,
+    #[serde(rename = "openai")]
+    OpenAi,
+    Mistral,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Provider {
     pub id: ProviderId,
-    /// The program is installed, or the custom command is set.
+    /// The program is installed, the custom command is set, or the service has a key and a model.
     pub available: bool,
+    /// Null for a program.
+    pub service: Option<ServiceState>,
 }
 
 /// What a run does with the text. The backend writes the instructions of each action.
@@ -106,6 +117,7 @@ const FAREWELL: Duration = Duration::from_secs(4);
 struct State {
     options: Options,
     machine: Box<dyn Fn() -> Machine + Send + Sync>,
+    online: Online,
     count: AtomicU64,
     current: Mutex<Option<Current>>,
     /// Tells that `current` is free again.
@@ -149,17 +161,20 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
         .app_cache_dir()
         .unwrap_or_else(|_| env::temp_dir())
         .join("llm");
-    install(app, Options { folder, idle: IDLE }, Machine::current)
+    let options = Options { folder, idle: IDLE };
+    install(app, options, Machine::current, Online::of_the_system())
 }
 
 fn install<R: Runtime>(
     app: &AppHandle<R>,
     options: Options,
     machine: impl Fn() -> Machine + Send + Sync + 'static,
+    online: Online,
 ) -> Result<()> {
     app.manage(State {
         options,
         machine: Box::new(machine),
+        online,
         count: AtomicU64::new(0),
         current: Mutex::new(None),
         ended: Condvar::new(),
@@ -178,8 +193,16 @@ fn state<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::State<'_, State>> {
         .ok_or_else(|| Error::internal("the LLMs are not set up"))
 }
 
-/// The command of a provider, when it is on this machine.
-fn find<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine) -> Option<Command> {
+/// What answers for a provider, when it is ready.
+fn find<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine) -> Option<Engine> {
+    match online::service(provider) {
+        Some(service) => online::access(app, service).map(Engine::Service),
+        None => command(app, provider, machine).map(Engine::Program),
+    }
+}
+
+/// The command of a program, when it is on this machine.
+fn command<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine) -> Option<Command> {
     let Some(name) = provider.program() else {
         let command = choice(app).ok()?.custom_command?;
         let path = PathBuf::from(command.program);
@@ -196,18 +219,31 @@ fn find<R: Runtime>(app: &AppHandle<R>, provider: ProviderId, machine: &Machine)
 /// Looks for the programs again at each call: the user may have just installed one.
 pub fn providers<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Provider>> {
     let machine = (state(app)?.machine)();
-    let provider = |id| Provider {
-        id,
-        available: find(app, id, &machine).is_some(),
+    let provider = |id| {
+        Ok(match online::service(id) {
+            Some(service) => {
+                let service = online::read(app, service)?;
+                Provider {
+                    id,
+                    available: service.model.is_some(),
+                    service: Some(service),
+                }
+            }
+            None => Provider {
+                id,
+                available: command(app, id, &machine).is_some(),
+                service: None,
+            },
+        })
     };
-    Ok(ProviderId::ALL.map(provider).into())
+    ProviderId::all().map(provider).collect()
 }
 
 pub fn run<R: Runtime>(app: &AppHandle<R>, request: RunRequest, events: Channel<RunEvent>) -> Result<RunId> {
     let provider = request.provider;
     let state = state(app)?;
     let machine = (state.machine)();
-    let command = find(app, provider, &machine).ok_or(Error::LlmUnavailable { provider })?;
+    let engine = find(app, provider, &machine).ok_or(Error::LlmUnavailable { provider })?;
 
     let mut current = state.current();
     if current.as_ref().is_some_and(|current| !current.has_page) {
@@ -220,7 +256,7 @@ pub fn run<R: Runtime>(app: &AppHandle<R>, request: RunRequest, events: Channel<
     let stop = Arc::new(Stop::default());
     let job = run::Job {
         request,
-        command,
+        engine,
         machine,
         stop: stop.clone(),
         options: state.options.clone(),

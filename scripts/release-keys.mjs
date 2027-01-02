@@ -1,5 +1,5 @@
-// Fails when the application has what only the end-to-end tests may give it: their key, which anyone can sign a plugin with, or the variable
-// that names another catalogue. node scripts/release-keys.mjs [application]
+// Fails when the application has what only the end-to-end tests may give it: their key, which anyone can sign a plugin with, or a variable
+// that names another catalogue or other services. node scripts/release-keys.mjs [application]
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -13,6 +13,8 @@ const found = [
   ['the key of the tests', key],
   // As in src-tauri/src/plugins/download.rs.
   ['the catalogue of the tests', 'SCRIBOUILLE_TEST_CATALOGUE'],
+  // As in src-tauri/src/llm/online/mod.rs.
+  ['the services of the tests', 'SCRIBOUILLE_TEST_SERVICES'],
 ].filter(([, text]) => content.includes(text));
 if (found.length) throw new Error(`${binary} accepts ${found.map(([name]) => name).join(' and ')}: build it without the feature \`test-plugin-key\``);
-process.stdout.write('The application has neither the key of the tests nor their catalogue\n');
+process.stdout.write('The application has neither the key of the tests nor their catalogue and services\n');

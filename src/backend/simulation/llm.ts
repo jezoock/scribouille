@@ -1,8 +1,13 @@
 import type { Llm } from '../backend';
-import type { ProviderId, RunEvent, RunRequest } from '../generated';
+import type { ProviderId, RunEvent, RunRequest, ServiceModel, ServiceState } from '../generated';
 import { fail, type State } from './state';
 
-const installed: Record<Exclude<ProviderId, 'custom'>, boolean> = { claude: true, codex: false, antigravity: false, ollama: true };
+const installed: Partial<Record<ProviderId, boolean>> = { claude: true, codex: false, antigravity: false, ollama: true };
+const services: ProviderId[] = ['anthropic', 'openai', 'mistral'];
+const models: ServiceModel[] = [
+  { id: 'grand', name: 'Grand modèle', limit: 64_000 },
+  { id: 'petit', name: 'Petit modèle', limit: 8_000 },
+];
 
 const cleaned = (text: string) =>
   text
@@ -28,12 +33,16 @@ export const simulateLlm = (state: State): Llm => {
   let current: { id: string; end: (event: RunEvent) => void } | undefined;
   let count = 0;
 
-  const isAvailable = (id: ProviderId) => (id === 'custom' ? state.choice.customCommand !== null : installed[id]);
+  const serviceOf = (id: ProviderId): ServiceState | null =>
+    services.includes(id) ? (state.services[id] ?? { supported: state.hasKeychain, hasKey: false, model: null, models: [] }) : null;
+  const isAvailable = (id: ProviderId) => (id === 'custom' ? state.choice.customCommand !== null : (installed[id] ?? typeof serviceOf(id)?.model === 'string'));
+  const withKey = (provider: ProviderId) => state.services[provider] ?? fail({ code: 'llmUnavailable', provider });
 
   return {
     async providers() {
       await state.start();
-      return ([...Object.keys(installed), 'custom'] as ProviderId[]).map(id => ({ id, available: isAvailable(id) }));
+      const ids = [...Object.keys(installed), 'custom', ...services] as ProviderId[];
+      return ids.map(id => ({ id, available: isAvailable(id), service: serviceOf(id) }));
     },
     async run(request, onEvent) {
       await state.start();
@@ -87,6 +96,35 @@ export const simulateLlm = (state: State): Llm => {
       const customCommand = { program: '/usr/local/bin/mon-llm', arguments: [...args] };
       state.choice = { provider: 'custom', customCommand };
       return customCommand;
+    },
+    async saveKey(provider, text) {
+      const key = text.trim();
+      if (!/^[!-~]{8,1000}$/.test(key)) fail({ code: 'invalidArgument', name: 'key' });
+      const service = serviceOf(provider) ?? fail({ code: 'invalidArgument', name: 'provider' });
+      if (!service.supported) fail({ code: 'llmUnavailable', provider });
+      if (!state.acceptsDialog()) return false;
+      const hold = state.nextCheck;
+      state.nextCheck = undefined;
+      await hold;
+      await state.start();
+      state.services[provider] = { ...service, hasKey: true, models };
+      return true;
+    },
+    async removeKey(provider) {
+      await state.start();
+      delete state.services[provider];
+      if (state.choice.provider === provider) state.choice = { ...state.choice, provider: null };
+    },
+    async readModels(provider) {
+      await state.start();
+      withKey(provider);
+    },
+    async chooseModel(provider, model) {
+      await state.start();
+      const service = withKey(provider);
+      if (!service.models.some(({ id }) => id === model)) fail({ code: 'invalidArgument', name: 'model' });
+      state.services[provider] = { ...service, model };
+      state.choice = { ...state.choice, provider };
     },
   };
 };

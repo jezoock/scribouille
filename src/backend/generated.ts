@@ -31,7 +31,7 @@ export type Beside = { path: EntryPath, side: Side, };
  * Why a command failed: a stable code, and what a message needs. `src/i18n/fr.ts` has a text for each code. The `detail` of a
  * technical error is in the language of the program that failed.
  */
-export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "asleep", need: PluginNeed, } | { "code": "catalogueInvalid" } | { "code": "catalogueOutdated" } | { "code": "catalogueTooRecent" } | { "code": "pluginRefused", reason: PluginRefusal, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
+export type CommandError = { "code": "invalidArgument", name: string, } | { "code": "internal", detail: string, } | { "code": "asleep", need: PluginNeed, } | { "code": "catalogueInvalid" } | { "code": "catalogueOutdated" } | { "code": "catalogueTooRecent" } | { "code": "pluginRefused", reason: PluginRefusal, } | { "code": "invalidPath", path: string, } | { "code": "outsideProject", path: string, } | { "code": "notFound", path: string, } | { "code": "alreadyExists", path: string, } | { "code": "conflict", path: string, } | { "code": "notEditable", path: string, } | { "code": "notUtf8", path: string, } | { "code": "tooLarge", path: string, } | { "code": "accessDenied", path: string, } | { "code": "trashUnavailable", path: string, } | { "code": "moveIncomplete", path: string, folder: string, } | { "code": "trashIncomplete", path: string, } | { "code": "diskFailed", detail: string, } | { "code": "projectNotOpen" } | { "code": "projectMissing" } | { "code": "projectFileInvalid" } | { "code": "projectFileTooRecent" } | { "code": "tagNotFound" } | { "code": "tagExists", name: string, } | { "code": "notAProgram" } | { "code": "llmUnavailable", provider: ProviderId, } | { "code": "llmSignedOut", provider: ProviderId, } | { "code": "llmBusy" } | { "code": "llmTimedOut", provider: ProviderId, } | { "code": "llmFailed", provider: ProviderId, detail: string, } | { "code": "llmRefused", provider: ProviderId, reason: ServiceRefusal, detail: string, } | { "code": "gitUnavailable" } | { "code": "gitTooOld", version: string, } | { "code": "gitNotLinked" } | { "code": "gitBusy" } | { "code": "gitUnsupported", reason: GitLimit, } | { "code": "gitUnsafe", setting: string, } | { "code": "gitFileTooLarge", path: string, } | { "code": "gitSignedOut" } | { "code": "gitAccessDenied" } | { "code": "gitOffline" } | { "code": "gitFailed", detail: string, };
 
 /**
  * A document that both sides changed, in ways that cannot be put together.
@@ -297,14 +297,18 @@ assigned: { [key in EntryPath]: Array<TagId> }, };
 
 export type Provider = { id: ProviderId, 
 /**
- * The program is installed, or the custom command is set.
+ * The program is installed, the custom command is set, or the service has a key and a model.
  */
-available: boolean, };
+available: boolean, 
+/**
+ * Null for a program.
+ */
+service: ServiceState | null, };
 
 /**
- * An LLM program. The page names it so, and never by a program or its arguments.
+ * An LLM. The page names it so, and never by a program, its arguments or an address.
  */
-export type ProviderId = "claude" | "codex" | "antigravity" | "ollama" | "custom";
+export type ProviderId = "claude" | "codex" | "antigravity" | "ollama" | "custom" | "anthropic" | "openai" | "mistral";
 
 /**
  * A repository of GitHub: `owner/name`. Never an address, since git can run a program for some of them (`ext::…`).
@@ -329,6 +333,45 @@ export type RunRequest = { provider: ProviderId, action: Action, text: string,
  * The syntax of the text, that the answer keeps.
  */
 type: DocumentType, };
+
+/**
+ * A model of a service, that writes a text.
+ */
+export type ServiceModel = { id: string, 
+/**
+ * What the user reads.
+ */
+name: string, 
+/**
+ * Its longest answer, in tokens. Null when the service does not say it.
+ */
+limit: number | null, };
+
+/**
+ * Why a service gives no answer, when the user can do something about it.
+ */
+export type ServiceRefusal = "key" | "access" | "credit" | "rate" | "overloaded" | "tooLong" | "model" | "offline";
+
+/**
+ * What the page knows of a service.
+ */
+export type ServiceState = { 
+/**
+ * This system can keep a key.
+ */
+supported: boolean, 
+/**
+ * The system has a key. It is never given back.
+ */
+hasKey: boolean, 
+/**
+ * The id of the model that reviews. Null until the user chooses one.
+ */
+model: string | null, 
+/**
+ * The models that the key can use, as the service gave them last.
+ */
+models: Array<ServiceModel>, };
 
 /**
  * The settings, as the page reads them.
@@ -485,6 +528,15 @@ export interface Commands {
   /** Asks the user for a program, then shows it with these arguments for a native confirmation, and makes it the custom
    * command and the LLM to use. Null when the user gives up, or when another call is asking. */
   llm_choose_command: { arguments: { arguments: Array<string>; }; events: never; result: CustomCommand | null };
+  /** Keeps the key of an online service in the keychain of the system, after a native confirmation and once the service has given the
+   * models that it can use. False when the user refuses, or when another call is asking. No command gives a key back. */
+  llm_save_key: { arguments: { provider: ProviderId; key: string; }; events: never; result: boolean };
+  /** Removes the key of a service, and what was chosen with it. */
+  llm_remove_key: { arguments: { provider: ProviderId; }; events: never; result: null };
+  /** Asks the service for its models again. The one that was chosen stays when it is still there. */
+  llm_read_models: { arguments: { provider: ProviderId; }; events: never; result: null };
+  /** Chooses a model of the list, and its service as the LLM to use. */
+  llm_choose_model: { arguments: { provider: ProviderId; model: string; }; events: never; result: null };
   /** The state of the repository of the project, without a network request. */
   git_status: { arguments: { project: ProjectId; }; events: never; result: GitStatus };
   /** Links the project to a repository of GitHub, after a native confirmation. False when the user refuses. */

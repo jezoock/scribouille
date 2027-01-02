@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Backend } from '../../src/backend/backend';
 import { BackendError, type ErrorCode } from '../../src/backend/errors';
-import type { AvailablePlugin, CommandError, Entry, Plugin, Preferences, Project, ProjectChange, RunEvent, RunRequest } from '../../src/backend/generated';
+import type { AvailablePlugin, CommandError, Entry, Plugin, Preferences, Project, ProjectChange, ProviderId, RunEvent, RunRequest } from '../../src/backend/generated';
 import names from './names.json';
 import paths from './paths.json';
 
@@ -687,7 +687,7 @@ export const describeLlm = (create: () => Harness) => {
   describe('llm', () => {
     it('LLM-1: lists every provider, available or not', async () => {
       const { backend } = create();
-      expect((await backend.llm.providers()).map(({ id }) => id)).toEqual(['claude', 'codex', 'antigravity', 'ollama', 'custom']);
+      expect((await backend.llm.providers()).map(({ id }) => id)).toEqual(['claude', 'codex', 'antigravity', 'ollama', 'custom', 'anthropic', 'openai', 'mistral']);
     });
 
     it('LLM-2: sends pieces of the answer, then the whole answer once', async () => {
@@ -768,8 +768,62 @@ export const describeLlm = (create: () => Harness) => {
       const customCommand = await llm.chooseCommand(['--quiet']);
       expect(customCommand?.arguments).toEqual(['--quiet']);
       expect(await llm.choice()).toEqual({ provider: 'custom', customCommand });
-      expect((await llm.providers()).at(-1)).toEqual({ id: 'custom', available: true });
+      expect(await llm.providers()).toContainEqual({ id: 'custom', available: true, service: null });
       expect(await refusal(llm.chooseCommand(['a'.repeat(5000)]))).toBe('invalidArgument');
+    });
+
+    /** What the page knows of a service. */
+    const known = async ({ backend }: Harness, service: ProviderId) => (await backend.llm.providers()).find(({ id }) => id === service);
+
+    it('LLM-9: keeps a key only when the user accepts it, and never gives it back', async () => {
+      const harness = create();
+      const { llm } = harness.backend;
+      const nothing = { supported: true, hasKey: false, model: null, models: [] };
+      expect((await known(harness, 'openai'))?.service).toEqual(nothing);
+      for (const key of ['', 'deux mots ici', 'clé-de-Marie', 'sk-12345678\nx: y']) expect(await refusal(llm.saveKey('openai', key))).toBe('invalidArgument');
+      expect(await refusal(llm.saveKey('claude', 'sk-12345678'))).toBe('invalidArgument');
+      harness.cancelNextDialog();
+      expect(await llm.saveKey('openai', 'sk-12345678')).toBe(false);
+      expect((await known(harness, 'openai'))?.service).toEqual(nothing);
+
+      expect(await llm.saveKey('openai', ' sk-12345678\n')).toBe(true);
+      expect(await known(harness, 'openai')).toMatchObject({ available: false, service: { hasKey: true, model: null } });
+      expect(JSON.stringify(await llm.providers())).not.toContain('sk-1234');
+    });
+
+    it('LLM-10: reviews with a model that the user chose, until its key is removed', async () => {
+      const harness = create();
+      const { llm } = harness.backend;
+      const unavailable = async () => refusal(llm.run({ ...request, provider: 'mistral' }, () => {}));
+      expect(await refusal(llm.readModels('mistral'))).toBe('llmUnavailable');
+      expect(await refusal(llm.chooseModel('mistral', 'grand'))).toBe('llmUnavailable');
+      await llm.saveKey('mistral', 'sk-12345678');
+      expect(await unavailable()).toBe('llmUnavailable');
+
+      const [model] = (await known(harness, 'mistral'))!.service!.models;
+      expect(await refusal(llm.chooseModel('mistral', 'un autre'))).toBe('invalidArgument');
+      await llm.chooseModel('mistral', model.id);
+      await llm.readModels('mistral');
+      expect(await known(harness, 'mistral')).toMatchObject({ available: true, service: { model: model.id } });
+      expect((await llm.choice()).provider).toBe('mistral');
+
+      await llm.removeKey('mistral');
+      await llm.removeKey('mistral');
+      expect((await known(harness, 'mistral'))?.service).toMatchObject({ hasKey: false, model: null, models: [] });
+      expect((await llm.choice()).provider).toBeNull();
+      expect(await unavailable()).toBe('llmUnavailable');
+    });
+
+    it('LLM-11: says why an online service does not answer', async () => {
+      const harness = create();
+      await harness.backend.llm.saveKey('anthropic', 'sk-12345678');
+      const [model] = (await known(harness, 'anthropic'))!.service!.models;
+      await harness.backend.llm.chooseModel('anthropic', model.id);
+      const error: CommandError = { code: 'llmRefused', provider: 'anthropic', reason: 'credit', detail: 'No credit' };
+      harness.scriptNextRun(error);
+      const { events, ended } = await start(harness, { provider: 'anthropic' });
+      await ended();
+      expect(events.at(-1)).toEqual({ kind: 'failed', error });
     });
   });
 };

@@ -76,7 +76,11 @@ impl Desk {
             folder: folder.path().join("runs"),
             idle,
         };
-        install(app.handle(), options, move || machine(&programs)).expect("the state");
+        let online = Online {
+            keychain: None,
+            test: None,
+        };
+        install(app.handle(), options, move || machine(&programs), online).expect("the state");
         Self { app, folder }
     }
 
@@ -131,10 +135,10 @@ impl Desk {
     /// Runs a program that is not found by its name: the command of the user.
     fn run_custom(&self, program: PathBuf, arguments: &[&str], request: RunRequest) -> (Vec<String>, RunEvent) {
         let job = run::Job {
-            command: Command {
+            engine: Engine::Program(Command {
                 path: program,
                 arguments: arguments.iter().map(|&argument| argument.into()).collect(),
-            },
+            }),
             machine: machine(self.folder.path()),
             stop: Arc::default(),
             options: Options {
@@ -230,15 +234,15 @@ fn llm_1_lists_every_provider_in_order() {
         let providers = providers(desk.app.handle()).expect("a list");
         providers
             .into_iter()
-            .map(|Provider { id, available }| (id, available))
+            .map(|Provider { id, available, .. }| (id, available))
             .collect::<Vec<_>>()
     };
-    assert_eq!(list(), ProviderId::ALL.map(|id| (id, false)));
+    assert_eq!(list(), ProviderId::all().map(|id| (id, false)).collect::<Vec<_>>());
 
     desk.install("codex", "");
     desk.install("ollama", "");
-    let expected = [false, true, false, true, false];
-    assert_eq!(list(), ProviderId::ALL.into_iter().zip(expected).collect::<Vec<_>>());
+    let expected = [false, true, false, true, false, false, false, false];
+    assert_eq!(list(), ProviderId::all().zip(expected).collect::<Vec<_>>());
 }
 
 #[test]
@@ -514,11 +518,11 @@ fn llm_1_the_custom_command_is_available_while_its_program_is_there() {
     app.manage(settings::SettingsStore::new(desk.path("config")));
     let is_available = || {
         let providers = providers(app).expect("the programs");
-        providers.last()
-            == Some(&Provider {
-                id: ProviderId::Custom,
-                available: true,
-            })
+        providers.contains(&Provider {
+            id: ProviderId::Custom,
+            available: true,
+            service: None,
+        })
     };
     assert!(!is_available());
 

@@ -13,6 +13,8 @@ use tempfile::TempDir;
 
 use super::answer::{self, Decoder};
 use super::events::{Reader, INCOMPLETE};
+use super::online::{self, request::ServiceRefusal, Access};
+use super::prompt::Prompt;
 use super::{failure, ollama, prompt, Action, ProviderId, RunEvent, RunRequest};
 use crate::error::Error;
 use crate::machine::Machine;
@@ -41,23 +43,54 @@ pub struct Command {
     pub arguments: Vec<String>,
 }
 
+/// What answers.
+pub enum Engine {
+    Program(Command),
+    Service(Access),
+}
+
 pub struct Job {
     pub request: RunRequest,
-    pub command: Command,
+    pub engine: Engine,
     pub machine: Machine,
     pub stop: Arc<Stop>,
     pub options: Options,
 }
 
 /// Why there is no answer.
-enum Failure {
+#[derive(Debug, PartialEq)]
+pub enum Failure {
     Stopped,
     TimedOut,
     /// The program is no longer there.
     Missing,
     /// The program has no account to use.
     SignedOut,
+    /// The service said why, in its own words too.
+    Refused(ServiceRefusal, String),
     Failed(String),
+}
+
+impl Failure {
+    /// What the page gets, without the secrets of these variables.
+    pub fn error(self, provider: ProviderId, variables: &[(OsString, OsString)]) -> Error {
+        match self {
+            // Nobody waits for it.
+            Self::Stopped => Error::internal("the run was stopped"),
+            Self::TimedOut => Error::LlmTimedOut { provider },
+            Self::Missing => Error::LlmUnavailable { provider },
+            Self::SignedOut => Error::LlmSignedOut { provider },
+            Self::Refused(reason, message) => Error::LlmRefused {
+                provider,
+                reason,
+                detail: failure::tidy(&message, variables),
+            },
+            Self::Failed(message) => Error::LlmFailed {
+                provider,
+                detail: failure::tidy(&message, variables),
+            },
+        }
+    }
 }
 
 impl From<io::Error> for Failure {
@@ -69,18 +102,11 @@ impl From<io::Error> for Failure {
 impl Job {
     /// Gives the pieces of the answer to `send`, and returns the last event. The processes of the run are then dead.
     pub fn run(self, send: &mut dyn FnMut(&str)) -> RunEvent {
-        let provider = self.request.provider;
         let answer = catch_unwind(AssertUnwindSafe(|| self.answer(send)));
         let error = match answer {
             Ok(Ok(text)) => return RunEvent::Done { text },
             Ok(Err(Failure::Stopped)) => return RunEvent::Cancelled,
-            Ok(Err(Failure::TimedOut)) => Error::LlmTimedOut { provider },
-            Ok(Err(Failure::Missing)) => Error::LlmUnavailable { provider },
-            Ok(Err(Failure::SignedOut)) => Error::LlmSignedOut { provider },
-            Ok(Err(Failure::Failed(message))) => Error::LlmFailed {
-                provider,
-                detail: failure::tidy(&message, &self.machine.variables),
-            },
+            Ok(Err(failure)) => failure.error(self.request.provider, &self.machine.variables),
             Err(_) => Error::internal("the run stopped unexpectedly"),
         };
         RunEvent::Failed { error }
@@ -97,27 +123,44 @@ impl Job {
         if prompt.text.len() > provider.input_limit() {
             return Err(Failure::Failed(TEXT_TOO_LONG.into()));
         }
-
-        let folder = working_folder(&self.options.folder)?;
-        provider.prepare(folder.path())?;
-        let mut arguments: Vec<OsString> = self.command.arguments.iter().map(OsString::from).collect();
-        if provider == ProviderId::Ollama {
-            arguments.push(self.model(folder.path())?.into());
-        }
-
-        let mut reader = Reader::new(provider.format());
         let mut send = |piece: &str| {
             let piece = piece.replace(prompt.mark, "");
             if !piece.is_empty() {
                 send(&piece);
             }
         };
-        let program = self.program(arguments, provider.input(&prompt.text), folder.path());
-        let (end, errors) = self.start(program, self.options.idle, &mut |bytes| reader.read(bytes, &mut send))?;
+        let answer = match &self.engine {
+            Engine::Program(command) => self.ask(command, &prompt, &mut send)?,
+            Engine::Service(access) => {
+                // A text that the user asks to change can become much shorter.
+                let length = (!matches!(request.action, Action::Modify { .. })).then_some(request.text.len());
+                let idle = self.options.idle;
+                online::request::answer(access, &prompt.text, length, &self.stop, idle, &mut send)?
+            }
+        };
+        match answer::clean(&answer, &prompt, request) {
+            text if text.is_empty() => Err(Failure::Failed(EMPTY.into())),
+            text => Ok(text),
+        }
+    }
+
+    /// The answer of a program.
+    fn ask(&self, command: &Command, prompt: &Prompt, send: &mut dyn FnMut(&str)) -> Result<String, Failure> {
+        let provider = self.request.provider;
+        let folder = working_folder(&self.options.folder)?;
+        provider.prepare(folder.path())?;
+        let mut arguments: Vec<OsString> = command.arguments.iter().map(OsString::from).collect();
+        if provider == ProviderId::Ollama {
+            arguments.push(self.model(command, folder.path())?.into());
+        }
+
+        let mut reader = Reader::new(provider.format());
+        let program = self.program(command, arguments, provider.input(&prompt.text), folder.path());
+        let (end, errors) = self.start(program, self.options.idle, &mut |bytes| reader.read(bytes, send))?;
 
         let is_success = matches!(end, Some(status) if status.success());
-        let answer = reader.end(is_success, &mut send);
-        let answer = answer.map_err(|message| {
+        let answer = reader.end(is_success, send);
+        answer.map_err(|message| {
             let message = message.or_else(|| failure::reason(&errors).map(str::to_owned));
             if failure::is_signed_out(provider, message.as_deref().unwrap_or_default()) {
                 return Failure::SignedOut;
@@ -126,15 +169,11 @@ impl Job {
                 Some(status) if !status.success() => format!("le programme s’est arrêté ({status})."),
                 _ => INCOMPLETE.into(),
             }))
-        })?;
-        match answer::clean(&answer, &prompt, request) {
-            text if text.is_empty() => Err(Failure::Failed(EMPTY.into())),
-            text => Ok(text),
-        }
+        })
     }
 
-    fn program(&self, arguments: Vec<OsString>, input: Vec<u8>, folder: &Path) -> Program {
-        let path = self.command.path.clone();
+    fn program(&self, command: &Command, arguments: Vec<OsString>, input: Vec<u8>, folder: &Path) -> Program {
+        let path = command.path.clone();
         let variables = self
             .request
             .provider
@@ -170,10 +209,10 @@ impl Job {
     }
 
     /// The model that Ollama runs.
-    fn model(&self, folder: &Path) -> Result<String, Failure> {
-        let list = self.ask(&["list"], folder)?;
+    fn model(&self, command: &Command, folder: &Path) -> Result<String, Failure> {
+        let list = self.question(command, &["list"], folder)?;
         for model in ollama::models(&list) {
-            if ollama::can_write(&self.ask(&["show", model], folder)?) {
+            if ollama::can_write(&self.question(command, &["show", model], folder)?) {
                 return Ok(model.into());
             }
         }
@@ -181,9 +220,14 @@ impl Job {
     }
 
     /// The output of a short command of the program.
-    fn ask(&self, arguments: &[&str], folder: &Path) -> Result<String, Failure> {
+    fn question(&self, command: &Command, arguments: &[&str], folder: &Path) -> Result<String, Failure> {
         let mut output = Vec::new();
-        let program = self.program(arguments.iter().map(OsString::from).collect(), Vec::new(), folder);
+        let program = self.program(
+            command,
+            arguments.iter().map(OsString::from).collect(),
+            Vec::new(),
+            folder,
+        );
         let (status, errors) = self.start(program, self.options.idle.min(QUESTION_TIME), &mut |bytes| {
             output.extend_from_slice(bytes);
             if output.len() > QUESTION_LIMIT {

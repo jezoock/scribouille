@@ -1,0 +1,29 @@
+@use 'pkg:dot-stash/scss/engine' as ds;
+
+review-service {
+  display: grid;
+  gap: ds.ds-spacing(1);
+  padding-block: ds.ds-spacing(3);
+  border-block-start: 1px solid var(--sc-color-line);
+
+  > h4,
+  > p {
+    margin: 0;
+  }
+
+  // What is said there takes no place before.
+  > p:empty {
+    position: absolute;
+  }
+}
+
+.review-service__form {
+  display: grid;
+  gap: ds.ds-spacing(2);
+}
+
+.review-service__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: ds.ds-spacing(1);
+}

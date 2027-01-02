@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::git::GitLimit;
-use crate::llm::ProviderId;
+use crate::llm::{ProviderId, ServiceRefusal};
 use crate::plugins::{Need, Refusal};
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -94,7 +94,7 @@ pub enum Error {
     /// The file that the user chose for the custom command is not a program that can be started, or its path is not UTF-8.
     #[error("the file is not a program")]
     NotAProgram,
-    /// The program is not installed, or no custom command is set.
+    /// The program is not installed, no custom command is set, or the service has no key or no model.
     #[error("{provider:?} is not available")]
     LlmUnavailable { provider: ProviderId },
     /// The program waits for the user to sign in to an account, in a terminal.
@@ -106,6 +106,13 @@ pub enum Error {
     LlmTimedOut { provider: ProviderId },
     #[error("{provider:?} failed: {detail}")]
     LlmFailed { provider: ProviderId, detail: String },
+    /// An online service does not answer, for a reason that the user can do something about. The detail is what it says.
+    #[error("{provider:?} refused: {reason:?}")]
+    LlmRefused {
+        provider: ProviderId,
+        reason: ServiceRefusal,
+        detail: String,
+    },
 
     #[error("git is not installed")]
     GitUnavailable,

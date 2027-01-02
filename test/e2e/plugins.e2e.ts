@@ -339,7 +339,7 @@ describe('the plugins', () => {
       await app.sees('sc-settings-plugins', texts.none);
       expect(github.requests()).toEqual([]);
       await app.click('sc-settings-plugins [data-action="catalogue"]');
-      await app.sees(theirs('p'), 'Il peut aussi lancer votre programme d’IA sur cet ordinateur.');
+      await app.sees(theirs('p'), 'Il peut aussi confier un texte au programme ou au service en ligne d’IA que vous choisissez.');
       expect(github.requests()).toEqual(['/catalogue.json']);
       await changes(app, texts.wasInstalled('Essai', '1.0.0'), () => app.click(theirs('[data-action="install"]')));
       expect(github.requests().sort()).toEqual(['main.js', 'plugin.json', 'plugin.json.sig', 'style.css'].map(file => `/sample/1.0.0/${file}`));
@@ -443,8 +443,10 @@ describe('the plugins', () => {
   });
 
   // The other way round, `desktop:release` checks that the application of a release does not have it.
-  it('are here with a key and a catalogue that `scripts/release-keys.mjs` finds in the application', async () => {
+  it('are here with a key, a catalogue and services that `scripts/release-keys.mjs` finds in the application', async () => {
     const script = resolve(import.meta.dirname, '../../scripts/release-keys.mjs');
-    await expect(promisify(execFile)(process.execPath, [script, binary])).rejects.toThrow('accepts the key of the tests and the catalogue of the tests');
+    await expect(promisify(execFile)(process.execPath, [script, binary])).rejects.toThrow(
+      'accepts the key of the tests and the catalogue of the tests and the services of the tests',
+    );
   });
 });

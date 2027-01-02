@@ -1,6 +1,6 @@
 # The proposals of an LLM
 
-"Nettoyer", "Améliorer" and "Modifier": a program of the user ([llm.md](llm.md)) gets the selection or the document, and its answer is a proposal that the user accepts or refuses as a whole. Nothing changes the text without this answer.
+"Nettoyer", "Améliorer" and "Modifier": a program of the user, or an online service with a key of the user ([llm.md](llm.md)), gets the selection or the document, and its answer is a proposal that the user accepts or refuses as a whole. Nothing changes the text without this answer.
 
 This is the official plugin `review` (« Relecture », [plugins.md](plugins.md)): without it, the window shows nothing of an LLM, and the native code sleeps. The application keeps the native code and the prompts.
 
@@ -27,7 +27,7 @@ There is one `review-panel` for the project, so there is one request at a time i
 - In the source view, the source; in the rich view, what `<km-editor>` gives in the syntax of the type.
 - Nothing from an empty document, nor from one that is read-only in its view: the panel says why.
 
-The program is asked the first time, and never chosen silently: the text may leave the computer. The panel says where it goes each time. The programs are looked for each time the panel opens. The same list is in the settings, where the user can also set a command of their own. Both read the choice again each time they open (`llm_choice`): there is no event from one to the other. The arguments of the command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [security.md](security.md#the-custom-command).
+The program is asked the first time, and never chosen silently: the text may leave the computer. The panel says where it goes each time. The programs are looked for each time the panel opens. The same list is in the settings, where the user can also set a command of their own, and give a key to an online service and choose its model. A service is in the list once it has both, with the name of its model, since each review is paid for. One that was chosen and lost its key or its model is said to be missing: nothing takes its place. Both read the choice again each time they open (`llm_choice`): there is no event from one to the other. The arguments of the command are typed one per line, and the blank lines are left out: an empty argument cannot be typed. The rest is in [security.md](security.md#the-custom-command).
 
 ## What is shown is what is written
 

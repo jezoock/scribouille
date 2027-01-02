@@ -1,6 +1,6 @@
 # Contract between the shell and the interface
 
-What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 35 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
+What the page can ask to Rust, and what both sides can rely on. The signatures are not copied here: `src-tauri/src/commands.rs` has the 39 commands with what each one does, `src/backend/generated.ts` the same in TypeScript. This page has the rules they do not show.
 
 ## Where things are
 
@@ -86,7 +86,7 @@ A document can have children, as a card of Gingko Writer does, with ordinary fil
 
 ### LLM
 
-- **LLM-1** `llm_providers` lists every provider, available or not, in the order of `ProviderId`.
+- **LLM-1** `llm_providers` lists every provider, available or not, in the order of `ProviderId`: the programs, then the online services, which are the ones with a `service`.
 - **LLM-2** A run sends any number of `output`, then `done`, `cancelled` or `failed`, once. The text of `done` is the one to use: the pieces show the progress.
 - **LLM-3** `llm_cancel` ends the run with `cancelled`, and its process with it. Cancelling a run that has ended or never existed does nothing.
 - **LLM-4** One run at a time (`llmBusy`).
@@ -94,6 +94,9 @@ A document can have children, as a card of Gingko Writer does, with ordinary fil
 - **LLM-6** A run that cannot start rejects (`llmUnavailable`), and sends no event.
 - **LLM-7** `llm_choice` gives the program of the reviews and the custom command, that `settings.json` keeps with the rest. `llm_choose` changes the program only. The commands of the settings neither read nor change them, and the file keeps them when this domain sleeps.
 - **LLM-8** The custom command changes only through `llm_choose_command`, once the user has chosen the program and accepted the whole command. It is then the program of the reviews, in the same write. When the user gives up, or when it fails, nothing changes. See [the custom command](security.md#the-custom-command).
+- **LLM-9** `llm_save_key` takes the key of an online service, without the spaces and the ends of line around it. What cannot be a key is refused before anything is asked (`invalidArgument`). Then the user accepts a native question that names the service, and the service gives its models with this key: only after both is the key kept. When the user gives up it answers `false`, and then or when it fails, nothing changes. No command gives a key back, whole or not. See [the keys](security.md#the-keys-of-the-online-services).
+- **LLM-10** `llm_choose_model` takes a model of the list that the service gave, and makes this service the one of the reviews, in the same write. A service is available with a key and a model. It is no longer when its key is removed, here or by another hand, nor when a newer list does not have the model: nothing takes its place until the user chooses. `llm_remove_key` on a service without a key does nothing.
+- **LLM-11** `llmRefused` says why an online service did not answer: `reason` is for the page to say what to do, and `detail` is what the service says, without the key, or nothing. An answer that is cut, filtered or refused is `failed`, never `done`.
 
 ### Git
 

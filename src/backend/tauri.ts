@@ -55,6 +55,10 @@ export const createTauriBackend = (): Backend => ({
     choice: () => call('llm_choice', {}),
     choose: provider => run('llm_choose', { provider }),
     chooseCommand: args => call('llm_choose_command', { arguments: args }),
+    saveKey: (provider, key) => call('llm_save_key', { provider, key }),
+    removeKey: provider => run('llm_remove_key', { provider }),
+    readModels: provider => run('llm_read_models', { provider }),
+    chooseModel: (provider, model) => run('llm_choose_model', { provider, model }),
   },
   git: {
     status: project => call('git_status', { project }),

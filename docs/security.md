@@ -9,37 +9,64 @@ Who may attack a writer through the application, what protects, and what does no
 | What a repository sends                             | Git itself refuses `..`, `.git` and its other writings; what it makes is then written with the rules of the disk                                                                                                     | `git/sync.rs`                                                                  |
 | A document                                          | A link is a text: a click opens nothing, `javascript:` is refused. A picture from the network is not loaded. Pasted HTML goes through the formats of the editor                                                      | k-meleon, the policy below                                                     |
 | The answer of an LLM, or an instruction in a text   | The programs run without a tool, in an empty folder. The answer is a text, that the user reads and accepts before it is written                                                                                      | `llm/`, [llm.md](llm.md), [proposals.md](proposals.md)                         |
+| Who reads the files of the user                     | The keys of the online services are in the Credential Manager of Windows, and nowhere else. A program of the user can still ask for them, see [below](#the-keys-of-the-online-services)                              | `llm/online/keychain.rs`                                                       |
 | A program with the name of ours in a project        | Programs are only looked for in the absolute folders of `PATH` and in known ones, never in the current folder. The path found is the one that is started, without a shell                                            | `machine.rs`, `process.rs`                                                     |
 | A script that runs in the page in spite of the rest | The list below. It cannot leave the page, open a window, nor reach the network                                                                                                                                       | `capabilities/default.json`, `page.rs`, the policy of `tauri.conf.json`        |
 | Who changes the catalogue, on GitHub or on its way  | The catalogue and each plugin are signed by the owner, whose key is not on GitHub. The number of the catalogue only grows, and a plugin is never replaced by an older one                                            | `plugins/change.rs`, [plugins.md](plugins.md#installing-updating-removing)     |
 | A plugin, or a program that writes in their folder  | Only what a key of the application signed runs, and each file is checked again when the page gets it. A release has no key yet                                                                                       | `plugins/`, [plugins.md](plugins.md#trust)                                     |
 | Another account of the computer                     | The folder of the settings and the working folder of a run are only for the user (macOS and Linux; Windows does it for the folders of the user)                                                                      | `settings.rs`, `llm/run.rs`                                                    |
 
-The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts with the plugin GitHub (without it, `git` is never run), the program of a review, and [the catalogue of the plugins](#where-it-connects) are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
+The application connects to nothing by itself: git, for a clone or a synchronisation that the user starts with the plugin GitHub (without it, `git` is never run), the program or the online service of a review, and [the catalogue of the plugins](#where-it-connects) are what uses the network. Nothing is logged. The credentials of GitHub stay with git: the application never asks, sees nor shows them, and an address is shown without what it could hold before its `@`.
 
 ## The page
 
 **Any script of the page can call any command**, and the page has code of three libraries. So a command never trusts the page.
 
 - Nothing can be called without a permission in `capabilities/default.json`, which lists the commands one by one, and none of the permissions of Tauri except listening to events. The player is the exception: see [Music](#music). A test calls every command, and some that are not listed.
-- The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, a repository is `owner/name`.
-- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `llm_choose_command`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
+- The page never sends an absolute path, a program or its arguments, or the address of a repository. Folders come from native dialogs, documents are `EntryPath`s in the open project, an LLM is a `ProviderId`, its model is one of the list that the service gave, a repository is `owner/name`.
+- What would let a script send the texts elsewhere or run something needs a native confirmation: `git_link`, `llm_choose_command`, `llm_save_key`. The system makes the action the default button, and gives no choice, so `projects::confirm` asks again when it is accepted in less than a second: an Enter meant for the text accepts nothing.
 - A project that comes from elsewhere has its own `.git/config`, which can name programs to run or another server: it is read before git works there, and only what is known to be harmless is accepted (GIT-3).
 - The content security policy has no remote origin: only this computer, for the IPC and for the music (`media-src`). A Rust test has the list.
 - A plugin that runs is a script of the page like the others, so only the owner signs them. Its files are `.js` and `.css` of an exact list. `worker-src` and `frame-src` are `'none'`: the policy of the page does not follow them, and a file of a plugin would reach the network through one.
 - The commands of a domain that no plugin asks for are refused (`asleep`). Without a plugin that reviews, no script can run an LLM, nor ask for a custom command; without the one of GitHub, none can synchronise a project: see [Native code that sleeps](plugins.md#native-code-that-sleeps).
 - The page never goes elsewhere: `page.rs` refuses any address but its own. The policy does not cover this case, and an address can carry a text.
 
-What remains possible for such a script, and is accepted: to read, change and send to the trash the documents of the open project, to install, turn off or remove a plugin of the catalogue, which the owner has signed, to open a recent project, to run an installed LLM, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
+What remains possible for such a script, and is accepted: to read, change and send to the trash the documents of the open project, to install, turn off or remove a plugin of the catalogue, which the owner has signed, to open a recent project, to run an installed LLM, or an online service with the key that the user gave, to change its model or remove its key, and to synchronise a project with the repository that the user has accepted. With the player, also to play a file that the user has already chosen, to change its playlist, and to open one of its dialogs. This is why the player has no addon: one would be such a script, written by someone else.
 
 ## Where it connects
 
-`plugins/download.rs` has the only requests that the application makes itself, when the user opens the catalogue of the plugins, installs or updates one.
+The application makes requests itself in two places, and only when the user asks: `plugins/download.rs` for the plugins, and `llm/online/request.rs` for a review by an online service. Both take the client of `network.rs`: HTTPS only, with the certificates of the system, a redirect is an error, a proxy given by the variables of the system is used, no cookie, and 15 s to connect.
+
+### The plugins
+
+When the user opens the catalogue of the plugins, installs or updates one.
 
 - **One host, one folder**: `https://raw.githubusercontent.com/jezoock/scribouille/main/catalogue/`, a constant of Rust. What follows is made of the id, the version and the paths of files that Rust has checked. The page never gives an address.
-- **HTTPS only**, with the certificates of the system. A redirect is an error. A proxy given by the variables of the system is used.
-- **It says nothing of the user**: a `GET` with the name of the application, no cookie. GitHub sees the address of the computer, and which plugin is asked.
-- **What comes is bounded**: 1 MiB for the catalogue, the sizes of the rules for a plugin, 15 s to connect, and 20 s for a file, with one more for each 50 kB that it may have. Nothing is used before its signature or its SHA-256 is checked.
+- **It says nothing of the user**: a `GET` with the name of the application. GitHub sees the address of the computer, and which plugin is asked.
+- **What comes is bounded**: 1 MiB for the catalogue, the sizes of the rules for a plugin, and 20 s for a file, with one more for each 50 kB that it may have. Nothing is used before its signature or its SHA-256 is checked.
+
+### The online services
+
+When the user saves a key, asks for the models again, or starts a review.
+
+- **Three hosts**: `api.anthropic.com`, `api.openai.com` and `api.mistral.ai`, constants of Rust. The page gives the id of a service and of a model, and never an address nor a header.
+- **What is sent**: the key, the model, our instruction and the text to review. Nothing says who the user is or what the project is, but the service knows the account of the key.
+- **What comes is bounded**, and is a text as the answer of a program: [llm.md](llm.md#the-online-services).
+
+## The keys of the online services
+
+1. The page calls `llm_save_key` with the service and the text that the user typed.
+2. Rust removes what is around it, and refuses what cannot be in a header.
+3. A native question names the service, and says that the texts go to it and that the account of the key pays. **Who has the account can see what it gets**: a script that could save a key of its own would read the texts of the next reviews. This is what the question is for, so it asks to accept only after giving a key oneself.
+4. Accepted, Rust asks the service for its models. When it answers, the key goes to the Credential Manager of Windows, under `scribouille/` and the id of the service, for this user and this computer.
+
+Then:
+
+- No command gives the key back, and no error, no debug form of a type and no log has it. It is not in `settings.json`, nor in the environment of a program. What a service says of a key it refuses is not shown, since it may repeat a part of it.
+- The page has the key while the user types it, and a script of the page could read it there. The field is emptied as soon as it is sent.
+- Removing a key asks nothing. A model that was chosen goes with it, so a key that comes later cannot take over the reviews without a new choice.
+- **Another program of the user can read it**, as all that the Credential Manager keeps: it protects from the other accounts, and from a copy of the files.
+- There is no keychain on macOS and Linux yet: the services are not available there, and a key is never written in a file.
 
 ## Paths
 

@@ -19,9 +19,9 @@ pub enum Format {
 }
 
 /// An answer is about as long as its document. More than this is a program that does not stop.
-const ANSWER_LIMIT: usize = 16 << 20;
+pub const ANSWER_LIMIT: usize = 16 << 20;
 /// The same for all that a program writes: the events of a long answer weigh much more than it does.
-const OUTPUT_LIMIT: usize = 512 << 20;
+pub const OUTPUT_LIMIT: usize = 512 << 20;
 
 pub const CUT: &str = "la réponse a été coupée : le texte est trop long pour ce modèle.";
 pub const REFUSED: &str = "le modèle a refusé de répondre.";

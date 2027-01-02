@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, Host, Listen, Prop, State, h } from '@stencil/core';
 import type { Action, Provider, ProviderId } from '../../src/backend/generated';
 import { fr as texts } from './fr';
-import { Programs, currentProgram, knownPrograms } from './programs';
+import { Programs, currentProgram, knownPrograms, modelOf } from './programs';
 import type { Target } from './review';
 
 /**
@@ -140,7 +140,7 @@ export class ReviewActions {
         </ds-trigger>
       </form>,
       <p key="program" class="review-actions__note">
-        {texts.with(current)} {texts.destinations[current]} {texts.nothingYet}{' '}
+        {texts.with(current, modelOf(this.providers, current))} {texts.destinations[current]} {texts.nothingYet}{' '}
         <button
           type="button"
           class="sc-document__choice"
@@ -159,14 +159,15 @@ export class ReviewActions {
   private renderPrograms() {
     const { provider } = this;
     const known = knownPrograms(this.providers);
+    const intro = known.some(({ service }) => service) ? texts.anyIntro : texts.programIntro;
     const isGone = provider && !this.current;
     return [
       <h2 key="title" id="review-actions-title">
         {texts.programTitle}
       </h2>,
-      isGone && <p key="gone">{texts.programGone(texts.programs[provider])}</p>,
+      isGone && <p key="gone">{texts.programGone(provider)}</p>,
       <p key="intro" class="review-actions__note">
-        {known.some(({ available }) => available) ? texts.programIntro : `${texts.noProgram} ${texts.orSettings}`}
+        {known.some(({ available }) => available) ? intro : `${texts.noProgram} ${texts.orSettings}`}
       </p>,
       <Programs providers={known} chosen={provider} onChoose={id => this.choose(id)} />,
     ];

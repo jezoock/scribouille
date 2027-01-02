@@ -180,6 +180,28 @@
       ]
     }
   ],
+  "llm_save_key": [
+    {
+      "provider": "openai",
+      "key": "une-clé"
+    }
+  ],
+  "llm_remove_key": [
+    {
+      "provider": "openai"
+    }
+  ],
+  "llm_read_models": [
+    {
+      "provider": "openai"
+    }
+  ],
+  "llm_choose_model": [
+    {
+      "provider": "openai",
+      "model": "m1"
+    }
+  ],
   "git_status": [
     {
       "project": "p1"

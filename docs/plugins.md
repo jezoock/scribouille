@@ -243,13 +243,13 @@ They are in `plugins/<id>/`, with their tests beside them (`*.spec.ts`, `*.brows
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `screenplay` | The type of the `.fountain`: `index.ts`, the lines that protect a document (`lines.ts`), its page (`style.scss`), its shortcuts in the manifest |
 | `music`      | The player mPlay3r: see [below](#the-music)                                                                                                     |
-| `review`     | The review of a text by a program of the user: see [proposals.md](proposals.md)                                                                 |
+| `review`     | The review of a text by a program or a service of the user: see [proposals.md](proposals.md)                                                    |
 | `github`     | The synchronisation with GitHub: see [below](#github)                                                                                           |
 | `columns`    | The view « Colonnes », in the way of Gingko Writer: see [below](#the-columns)                                                                   |
 
 `version` is `0.1.0` and `app` is `0.1.0` in their manifests, since an application refuses a plugin made for a later one. The release 0.2.0 (T39) puts `version` at `1.0.0` and `app` at `0.2.0`, once the application is at `0.2.0`: `0.1.0` has no plugins.
 
-The page of the application without them is 1576 kB on the disk, and the files of the five are 425 kB. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
+The page of the application without them is 1578 kB on the disk, and the files of the five are 434 kB. **The whole does not get lighter**: less on the screen and less code that runs is what it gains.
 
 ### The music
 
@@ -337,7 +337,7 @@ npx tauri signer generate -w "$HOME/scribouille-2.key"
 
 ### The key of the tests
 
-`test/plugins/protects-nothing.key` is in the repository, without a password: **anyone can sign with it**. The application accepts it with the feature `test-plugin-key` of Cargo only, which `npm run desktop:test` sets for the end-to-end tests. With this feature, `SCRIBOUILLE_TEST_CATALOGUE=<port>` also takes the catalogue from `http://127.0.0.1:<port>/`. Three things keep both out of a release: `desktop:release` does not set the feature, it fails when `scripts/release-keys.mjs` finds one of them in the binary, and a scenario checks that this script finds them in the application of the tests.
+`test/plugins/protects-nothing.key` is in the repository, without a password: **anyone can sign with it**. The application accepts it with the feature `test-plugin-key` of Cargo only, which `npm run desktop:test` sets for the end-to-end tests. With this feature, `SCRIBOUILLE_TEST_CATALOGUE=<port>` also takes the catalogue from `http://127.0.0.1:<port>/`, and `SCRIBOUILLE_TEST_SERVICES=<port>` sends the reviews of the online services there, with keys of their own. Three things keep all of this out of a release: `desktop:release` does not set the feature, it fails when `scripts/release-keys.mjs` finds one of them in the binary, and a scenario checks that this script finds them in the application of the tests.
 
 ### The columns
 
@@ -366,7 +366,6 @@ interface PluginApi {
 ```
 
 - **`move`** and **`trash`** (T37). `create` then also takes the place of the document in the order, and `documents.mount` gives a text to write in, with its message when it waits for a choice.
-- **`needs`** gets `llmApi` (T38: sends a text to a service, with the key in Rust).
 
 ### For other authors, later
 
